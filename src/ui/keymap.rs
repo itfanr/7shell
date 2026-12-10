@@ -123,16 +123,6 @@ fn fixed_bindings() -> Vec<KeyBinding> {
     bindings.push(KeyBinding::new("f2", EditorRenameSymbol, input));
     bindings.push(KeyBinding::new("shift-alt-f", EditorFormatDocument, input));
     bindings.push(KeyBinding::new("shift-f12", EditorFindReferences, input));
-    // The gutter's change markers, on VS Code's chords. Only in an `Input`:
-    // a function key bound for the whole window would never reach the shell,
-    // and the handlers let the key through when the code editor is not the
-    // field that has it.
-    {
-        let input = Some("Input");
-        bindings.push(KeyBinding::new("alt-f5", EditorNextChange, input));
-        bindings.push(KeyBinding::new("shift-alt-f5", EditorPrevChange, input));
-        bindings.push(KeyBinding::new("alt-f3", EditorPeekChange, input));
-    }
     // The code editor's line commands, for the same tie: ⌘/ is the shortcut
     // sheet, ⌘↵ fullscreen, ⌘⇧↵ maximize and ⌥↑/⌥↓ pane focus off macOS, all
     // context-free. Bound on `CodeEditor`, which only a multi-line code
@@ -431,7 +421,6 @@ fn shipped_bindings() -> Vec<(&'static str, &'static str)> {
             per_platform("secondary-w", "secondary-shift-w"),
         ),
         ("RenameTab", ""),
-        ("NewWorktreeTab", ""),
         ("CloseOtherTabs", ""),
         ("CloseTabsToTheRight", ""),
         ("CopyWorkingDirectory", ""),
@@ -627,23 +616,6 @@ fn shipped_bindings() -> Vec<(&'static str, &'static str)> {
             },
         ),
         ("ZoomWindow", ""),
-        // `secondary-enter` is `ToggleFullscreen` on macOS. That is not a
-        // clash: `ScmCommit` binds inside the `ScmCommit` key context, so it
-        // only wins while the caret sits in the commit box.
-        ("ScmCommit", "secondary-enter"),
-        ("ScmCommitAmend", ""),
-        ("ScmStageAll", ""),
-        ("ScmUnstageAll", ""),
-        ("ScmDiscardAll", ""),
-        ("ScmRefresh", ""),
-        ("ScmSync", ""),
-        ("ScmPush", ""),
-        ("ScmPull", ""),
-        ("ScmFetch", ""),
-        ("ScmCheckoutBranch", ""),
-        ("ScmCreateBranch", ""),
-        ("ScmToggleGraph", ""),
-        ("ToggleDiffViewMode", ""),
         ("ToggleSftp", ""),
         ("ShowSshForwards", ""),
         ("ToggleCodePanel", "secondary-shift-e"),
@@ -665,7 +637,6 @@ fn shipped_bindings() -> Vec<(&'static str, &'static str)> {
         ("ShowRightPanelInfo", ""),
         ("ShowRightPanelFiles", ""),
         ("ShowRightPanelSearch", ""),
-        ("ShowRightPanelChanges", ""),
         ("EditorSave", "secondary-s"),
         ("EditorSaveAs", "secondary-shift-s"),
         ("EditorGoToLine", "ctrl-g"),
@@ -713,14 +684,6 @@ fn shipped_bindings() -> Vec<(&'static str, &'static str)> {
         ("EditorJoinLines", ""),
         ("EditorRemoveSurroundingBrackets", ""),
         ("EditorFindReferences", ""),
-        // Alt+F5 / Shift+Alt+F5 (VS Code's) are fixed `Input`-context
-        // bindings: a default on a function key would hide it from the shell.
-        ("EditorNextChange", ""),
-        ("EditorPrevChange", ""),
-        ("EditorRevertChange", ""),
-        ("ToggleEditorGitGutter", ""),
-        // Alt+F3 is a fixed `Input`-context binding, like Alt+F5.
-        ("EditorPeekChange", ""),
         // VS Code's chord for its Problems panel.
         ("ToggleEditorProblems", "secondary-shift-m"),
         ("OpenSshProfiles", ""),
@@ -770,10 +733,6 @@ fn authored_entry(action: &str) -> Option<(CommandGroup, String)> {
         "RenameTab" => (
             CommandGroup::TabsPanes,
             t(L10nKey::CmdRenameTab).to_string(),
-        ),
-        "NewWorktreeTab" => (
-            CommandGroup::TabsPanes,
-            t(L10nKey::CmdNewWorktreeTab).to_string(),
         ),
         "CloseOtherTabs" => (
             CommandGroup::TabsPanes,
@@ -952,10 +911,6 @@ fn authored_entry(action: &str) -> Option<(CommandGroup, String)> {
             CommandGroup::View,
             t(L10nKey::CmdRightPanelInfo).to_string(),
         ),
-        "ShowRightPanelChanges" => (
-            CommandGroup::View,
-            t(L10nKey::CmdRightPanelChanges).to_string(),
-        ),
         "ShowRightPanelFiles" => (
             CommandGroup::View,
             t(L10nKey::CmdRightPanelFiles).to_string(),
@@ -1066,26 +1021,6 @@ fn authored_entry(action: &str) -> Option<(CommandGroup, String)> {
             CommandGroup::Terminal,
             t(L10nKey::EditorNewFile).to_string(),
         ),
-        "EditorNextChange" => (
-            CommandGroup::Terminal,
-            t(L10nKey::EditorGitNextChange).to_string(),
-        ),
-        "EditorPrevChange" => (
-            CommandGroup::Terminal,
-            t(L10nKey::EditorGitPrevChange).to_string(),
-        ),
-        "EditorRevertChange" => (
-            CommandGroup::Terminal,
-            t(L10nKey::EditorGitRevertChange).to_string(),
-        ),
-        "ToggleEditorGitGutter" => (
-            CommandGroup::Terminal,
-            t(L10nKey::EditorGitToggleGutter).to_string(),
-        ),
-        "EditorPeekChange" => (
-            CommandGroup::Terminal,
-            t(L10nKey::EditorGitPeekChange).to_string(),
-        ),
         "ToggleEditorProblems" => (
             CommandGroup::Terminal,
             t(L10nKey::EditorProblemsToggle).to_string(),
@@ -1164,31 +1099,6 @@ fn authored_entry(action: &str) -> Option<(CommandGroup, String)> {
         "Quit" => (
             CommandGroup::Application,
             t(L10nKey::CmdQuitTty7).to_string(),
-        ),
-        // The source control verbs wear their palette names, so the
-        // Keybindings page and the palette agree on what a chord does.
-        "ScmCommit" => (CommandGroup::Git, t(L10nKey::CmdGitCommit).to_string()),
-        "ScmCommitAmend" => (
-            CommandGroup::Git,
-            t(L10nKey::ScmAmendLastCommit).to_string(),
-        ),
-        "ScmStageAll" => (CommandGroup::Git, t(L10nKey::CmdGitStageAll).to_string()),
-        "ScmUnstageAll" => (CommandGroup::Git, t(L10nKey::CmdGitUnstageAll).to_string()),
-        "ScmDiscardAll" => (CommandGroup::Git, t(L10nKey::CmdGitDiscardAll).to_string()),
-        "ScmRefresh" => (CommandGroup::Git, t(L10nKey::ScmRefresh).to_string()),
-        "ScmSync" => (CommandGroup::Git, t(L10nKey::CmdGitSync).to_string()),
-        "ScmPush" => (CommandGroup::Git, t(L10nKey::CmdGitPush).to_string()),
-        "ScmPull" => (CommandGroup::Git, t(L10nKey::CmdGitPull).to_string()),
-        "ScmFetch" => (CommandGroup::Git, t(L10nKey::CmdGitFetch).to_string()),
-        "ScmCheckoutBranch" => (CommandGroup::Git, t(L10nKey::CmdGitCheckoutTo).to_string()),
-        "ScmCreateBranch" => (
-            CommandGroup::Git,
-            t(L10nKey::CmdGitCreateBranch).to_string(),
-        ),
-        "ScmToggleGraph" => (CommandGroup::Git, t(L10nKey::CmdGitToggleGraph).to_string()),
-        "ToggleDiffViewMode" => (
-            CommandGroup::View,
-            t(L10nKey::CmdToggleDiffViewMode).to_string(),
         ),
         _ => return None,
     })
@@ -1653,7 +1563,6 @@ fn action_context(action: &str) -> Option<&'static str> {
         // owns the grid, so this binding is simply absent there and Ctrl+V
         // carries on to the PTY as SYN (#677).
         "AlternatePaste" => Some("Terminal && !alt_screen"),
-        "ScmCommit" | "ScmCommitAmend" => Some("ScmCommit"),
         "EditorGoToSymbol"
         | "EditorNavigateBack"
         | "EditorNavigateForward"
@@ -1676,7 +1585,6 @@ fn make_binding(action: &str, keystroke: &str) -> Option<KeyBinding> {
         "CloseWindow" => KeyBinding::new(keystroke, CloseWindow, None),
         "CloseActiveTab" => KeyBinding::new(keystroke, CloseActiveTab, None),
         "RenameTab" => KeyBinding::new(keystroke, RenameTab, None),
-        "NewWorktreeTab" => KeyBinding::new(keystroke, NewWorktreeTab, None),
         "CloseOtherTabs" => KeyBinding::new(keystroke, CloseOtherTabs, None),
         "CloseTabsToTheRight" => KeyBinding::new(keystroke, CloseTabsToTheRight, None),
         "CopyWorkingDirectory" => KeyBinding::new(keystroke, CopyWorkingDirectory, None),
@@ -1732,23 +1640,8 @@ fn make_binding(action: &str, keystroke: &str) -> Option<KeyBinding> {
         "ToggleLeftPanel" => KeyBinding::new(keystroke, ToggleLeftPanel, None),
         "ToggleRightPanel" => KeyBinding::new(keystroke, ToggleRightPanel, None),
         "ShowRightPanelInfo" => KeyBinding::new(keystroke, ShowRightPanelInfo, None),
-        "ShowRightPanelChanges" => KeyBinding::new(keystroke, ShowRightPanelChanges, None),
         "ShowRightPanelFiles" => KeyBinding::new(keystroke, ShowRightPanelFiles, None),
         "ShowRightPanelSearch" => KeyBinding::new(keystroke, ShowRightPanelSearch, None),
-        "ScmCommit" => KeyBinding::new(keystroke, ScmCommit, action_context(action)),
-        "ScmCommitAmend" => KeyBinding::new(keystroke, ScmCommitAmend, action_context(action)),
-        "ScmStageAll" => KeyBinding::new(keystroke, ScmStageAll, None),
-        "ScmUnstageAll" => KeyBinding::new(keystroke, ScmUnstageAll, None),
-        "ScmDiscardAll" => KeyBinding::new(keystroke, ScmDiscardAll, None),
-        "ScmRefresh" => KeyBinding::new(keystroke, ScmRefresh, None),
-        "ScmSync" => KeyBinding::new(keystroke, ScmSync, None),
-        "ScmPush" => KeyBinding::new(keystroke, ScmPush, None),
-        "ScmPull" => KeyBinding::new(keystroke, ScmPull, None),
-        "ScmFetch" => KeyBinding::new(keystroke, ScmFetch, None),
-        "ScmCheckoutBranch" => KeyBinding::new(keystroke, ScmCheckoutBranch, None),
-        "ScmCreateBranch" => KeyBinding::new(keystroke, ScmCreateBranch, None),
-        "ScmToggleGraph" => KeyBinding::new(keystroke, ScmToggleGraph, None),
-        "ToggleDiffViewMode" => KeyBinding::new(keystroke, ToggleDiffViewMode, None),
         "FindInTerminal" => KeyBinding::new(keystroke, FindInTerminal, action_context(action)),
         "FindNext" => KeyBinding::new(keystroke, FindNext, action_context(action)),
         "FindPrevious" => KeyBinding::new(keystroke, FindPrevious, action_context(action)),
@@ -1828,11 +1721,6 @@ fn make_binding(action: &str, keystroke: &str) -> Option<KeyBinding> {
             KeyBinding::new(keystroke, EditorRemoveSurroundingBrackets, None)
         }
         "EditorFindReferences" => KeyBinding::new(keystroke, EditorFindReferences, None),
-        "EditorNextChange" => KeyBinding::new(keystroke, EditorNextChange, None),
-        "EditorPrevChange" => KeyBinding::new(keystroke, EditorPrevChange, None),
-        "EditorRevertChange" => KeyBinding::new(keystroke, EditorRevertChange, None),
-        "ToggleEditorGitGutter" => KeyBinding::new(keystroke, ToggleEditorGitGutter, None),
-        "EditorPeekChange" => KeyBinding::new(keystroke, EditorPeekChange, None),
         "ToggleEditorProblems" => KeyBinding::new(keystroke, ToggleEditorProblems, None),
         "OpenSshProfiles" => KeyBinding::new(keystroke, OpenSshProfiles, None),
         "RestartSshSession" => KeyBinding::new(keystroke, RestartSshSession, None),
@@ -1908,7 +1796,6 @@ mod tests {
             default_bindings().into_iter().map(|(a, _)| a).collect();
         for action in [
             "ShowRightPanelInfo",
-            "ShowRightPanelChanges",
             "ShowRightPanelFiles",
             "ShowRightPanelSearch",
         ] {
@@ -2079,16 +1966,6 @@ mod tests {
                  anyone who binds a key to it in Settings gets nothing"
             );
         }
-    }
-
-    #[test]
-    fn the_commit_key_only_fires_inside_the_commit_box() {
-        // `secondary-enter` is `ToggleFullscreen` on macOS. The two coexist
-        // only because the commit binding is scoped; drop the context and
-        // committing steals full screen everywhere.
-        assert_eq!(action_context("ScmCommit"), Some("ScmCommit"));
-        assert_eq!(action_context("ScmCommitAmend"), Some("ScmCommit"));
-        assert_eq!(action_context("ToggleFullscreen"), None);
     }
 
     #[test]
@@ -2490,8 +2367,7 @@ mod tests {
         // focus chain outwards, so a chord bound inside a narrow context and
         // again with no context is not a clash — the narrow one wins while
         // that element has focus and the global one applies everywhere else.
-        // `ScmCommit` and `ToggleFullscreen` both take secondary-enter on that
-        // basis. Two bindings sharing a chord *and* a context is still a bug,
+        // Two bindings sharing a chord *and* a context is still a bug,
         // because then which one fires is arbitrary.
         // `same_chord`, not string equality: `secondary-shift-]` and
         // `secondary-}` are two spellings of one keystroke and both install it.
@@ -3150,43 +3026,6 @@ mod gpui_tests {
             assert_eq!(backspace(cx), inherited, "init must not drop them");
             rebind(cx);
             assert_eq!(backspace(cx), inherited, "nor may a rebind");
-        });
-    }
-
-    /// The gutter's next / previous change chords live only in an `Input`:
-    /// the editor gets them, a terminal never loses a function key to them.
-    #[gpui::test]
-    fn editor_change_chords_are_bound_only_in_an_input(cx: &mut TestAppContext) {
-        use gpui::Action as _;
-        cx.update(|cx| {
-            running_on_json(cx, "{}");
-            let hits = |keys: &str, contexts: &[&str]| -> Vec<&'static str> {
-                let input = [Keystroke::parse(keys).expect("the keystroke parses")];
-                let context: Vec<_> = contexts
-                    .iter()
-                    .map(|c| gpui::KeyContext::parse(c).expect("the context parses"))
-                    .collect();
-                cx.key_bindings()
-                    .borrow()
-                    .bindings_for_input(&input, &context)
-                    .0
-                    .iter()
-                    .map(|b| b.action().name())
-                    .collect()
-            };
-            assert_eq!(
-                hits("alt-f5", &["Workspace", "Input"]).first(),
-                Some(&EditorNextChange::name_for_type())
-            );
-            assert_eq!(
-                hits("shift-alt-f5", &["Workspace", "Input"]).first(),
-                Some(&EditorPrevChange::name_for_type())
-            );
-            assert_eq!(
-                hits("alt-f3", &["Workspace", "Input"]).first(),
-                Some(&EditorPeekChange::name_for_type())
-            );
-            assert!(hits("alt-f5", &["Workspace"]).is_empty());
         });
     }
 

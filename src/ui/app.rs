@@ -28,7 +28,6 @@ use crate::ui::host_registry::HostId;
 use crate::ui::i18n::{L10nKey, set_locale, t, t_fmt, t_plural};
 use crate::ui::pane::{CloseOutcome, Dir, Pane, PaneSlot};
 use crate::ui::presets::Fill;
-use crate::ui::scm::ScmIntent;
 use crate::ui::search::{
     Avatar, Catalog, ChromeState, CommandGroup, CommandKind, Item, SearchEvent, SearchTab,
     SearchView,
@@ -561,7 +560,6 @@ pub struct Tab {
     /// looking at another tab and coming back must not lose it (#599). `None`
     /// while the tab is active: then the zoom lives in `Tty7App::maximized`.
     pub(crate) zoomed: Option<Entity<TerminalView>>,
-    pub(crate) diff_overlay: Option<crate::ui::diff_overlay::DiffOverlayState>,
     pub(crate) code: Option<Box<crate::ui::code_editor::TabCode>>,
     /// The pinned sidebar group this tab was put in, by id, or `None` to
     /// leave it to auto grouping. A `Cell` because the sidebar files a tab
@@ -576,7 +574,6 @@ pub struct Tab {
     /// Which pinned folder this tab was last seen inside, so it joins one only
     /// on the way *in* — see [`crate::core::group_key::EntryWatch`].
     pub(crate) folder_watch: std::cell::Cell<crate::core::group_key::EntryWatch>,
-    pub(crate) overlay_top: OverlayTop,
     /// Whether this tab's document fills the workspace or docks beside the
     /// terminal, once the tab has been told. `None` follows `document_layout`
     /// in the config, which is the default a fresh tab starts from and the
@@ -629,12 +626,6 @@ pub(crate) struct Asleep {
     pub(crate) home: Option<std::path::PathBuf>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub(crate) enum OverlayTop {
-    #[default]
-    Code,
-    Diff,
-}
 
 impl Tab {
     pub(crate) fn new(pane: Pane) -> Self {
@@ -643,9 +634,7 @@ impl Tab {
             name: None,
             last_focused: None,
             zoomed: None,
-            diff_overlay: None,
             code: None,
-            overlay_top: OverlayTop::default(),
             document_layout: None,
             group: std::cell::Cell::new(None),
             auto_group: std::cell::RefCell::new(None),
@@ -663,9 +652,7 @@ impl Tab {
             name: tree.name.clone(),
             last_focused: None,
             zoomed: None,
-            diff_overlay: None,
             code: None,
-            overlay_top: OverlayTop::default(),
             document_layout: None,
             group: std::cell::Cell::new(tree.group),
             auto_group: std::cell::RefCell::new(tree.last_auto.clone()),
@@ -817,17 +804,6 @@ impl Tab {
         (view, leaf.display_home(cx))
     }
 
-    pub(crate) fn git_status(
-        &self,
-        window: Option<&Window>,
-        cx: &App,
-    ) -> Option<crate::terminal::git_status::GitStatus> {
-        let leaf = match window {
-            Some(window) => self.pane.focused_or_first(window, cx),
-            None => self.pane.first_leaf().and_then(|s| s.terminal().cloned()),
-        }?;
-        leaf.read(cx).git_status(cx)
-    }
 }
 
 /// What a rename box's contents mean for the tab's name.
@@ -937,7 +913,6 @@ pub struct Tty7App {
     _config_watch: Subscription,
     _keystroke_watch: Subscription,
     _activation_watch: Subscription,
-    _git_status_watch: Subscription,
     _pane_liveness_watch: Subscription,
     _appearance_watch: Subscription,
     pub(crate) search: Option<Entity<SearchView>>,
@@ -948,7 +923,6 @@ pub struct Tty7App {
     theme_preview_restore: Option<String>,
     pub(crate) closed: Vec<SessionTab>,
     pub(crate) renaming: Option<Renaming>,
-    pub(crate) worktree_prompt: Option<crate::ui::worktree_prompt::WorktreePrompt>,
     pub(crate) maximized: Option<Entity<TerminalView>>,
     pub(crate) mod_hint_badges: bool,
     pub(crate) mod_hint_gen: u64,
@@ -967,11 +941,6 @@ pub struct Tty7App {
     pub(crate) loopback_panel: LoopbackForwardPanelState,
     pub(crate) sftp_panel: crate::ui::sftp::SftpPanelState,
     pub(crate) right_panel: crate::ui::right_panel::RightPanelState,
-    pub(crate) scm: crate::ui::scm::ScmPanelState,
-    pub(crate) diff_probes_inflight:
-        std::collections::HashSet<(crate::ui::host_ops::HostId, std::path::PathBuf)>,
-    pub(crate) diff_probes_restale:
-        std::collections::HashSet<(crate::ui::host_ops::HostId, std::path::PathBuf)>,
     pub(crate) file_tree: crate::ui::file_tree::FileTreeState,
     pub(crate) panel_search: crate::ui::panel_search::PanelSearchState,
     pub(crate) editor: crate::ui::code_editor::EditorPanelState,
@@ -1514,18 +1483,10 @@ impl Tty7App {
         let right_panel_visible = cx.global::<Config>().right_panel_visible;
         let right_panel_tab =
             crate::ui::right_panel::shown_tab(cx.global::<Config>().right_panel_tab);
-        let scm_graph_expanded = cx.global::<Config>().scm_graph_expanded;
         let sidebar_collapsed = cx.global::<Config>().sidebar_collapsed;
         let config_watch = cx.observe_global_in::<Config>(window, |this, window, cx| {
             this.reload_from_config(window, cx)
         });
-        cx.default_global::<crate::terminal::git_status::GitStatusCache>();
-        let git_status_watch =
-            cx.observe_global::<crate::terminal::git_status::GitStatusCache>(|this, cx| {
-                this.maybe_refresh_diff_overlay(cx);
-                this.right_panel_refresh_changes(cx);
-                cx.notify();
-            });
         cx.default_global::<crate::terminal::pane_liveness::PaneLivenessCache>();
         let pane_liveness_watch = cx
             .observe_global::<crate::terminal::pane_liveness::PaneLivenessCache>(|_this, cx| {
@@ -1543,7 +1504,6 @@ impl Tty7App {
             this.switcher_release_hold(cx);
             if window.is_window_active() {
                 WorkspaceStore::focus(cx, this.workspace);
-                this.refresh_git_status_all(cx);
             }
         });
         let this = cx.weak_entity();
@@ -1637,7 +1597,6 @@ impl Tty7App {
             _config_watch: config_watch,
             _keystroke_watch: keystroke_watch,
             _activation_watch: activation_watch,
-            _git_status_watch: git_status_watch,
             _pane_liveness_watch: pane_liveness_watch,
             _appearance_watch: appearance_watch,
             search: None,
@@ -1645,7 +1604,6 @@ impl Tty7App {
             theme_preview_restore: None,
             closed: Vec::new(),
             renaming: None,
-            worktree_prompt: None,
             maximized: None,
             mod_hint_badges: false,
             mod_hint_gen: 0,
@@ -1670,15 +1628,6 @@ impl Tty7App {
             },
             sftp_panel,
             right_panel: Default::default(),
-            scm: crate::ui::scm::ScmPanelState {
-                graph: crate::ui::scm::GraphState {
-                    expanded: scm_graph_expanded,
-                    ..Default::default()
-                },
-                ..Default::default()
-            },
-            diff_probes_inflight: Default::default(),
-            diff_probes_restale: Default::default(),
             file_tree,
             panel_search,
             editor,
@@ -1741,13 +1690,6 @@ impl Tty7App {
         let app_id = cx.entity_id();
         cx.on_release(move |_, cx| crate::ui::lsp::LspStore::sync_window(app_id, Vec::new(), cx))
             .detach();
-        cx.on_release(move |_, cx| {
-            if cx.has_global::<crate::terminal::git_data::ScmData>() {
-                cx.global_mut::<crate::terminal::git_data::ScmData>()
-                    .release_window(app_id.as_u64());
-            }
-        })
-        .detach();
         cx.on_app_quit(|app, cx| {
             app.save_session(cx);
             crate::core::window_state::WindowState::from_bounds(app.window_bounds).save();
@@ -2204,9 +2146,7 @@ impl Tty7App {
                 name: st.name,
                 last_focused: None,
                 zoomed: None,
-                diff_overlay: None,
                 code: None,
-                overlay_top: OverlayTop::default(),
                 document_layout: None,
                 group: std::cell::Cell::new(st.group),
                 auto_group: std::cell::RefCell::new(st.last_auto),
@@ -3972,10 +3912,6 @@ impl Tty7App {
             window.focus(&self.home_focus, cx);
             return;
         };
-        if let Some(overlay) = tab.diff_overlay.as_ref() {
-            window.focus(&overlay.focus_handle, cx);
-            return;
-        }
         if let Some(leaf) = tab.focus_target() {
             let handle = leaf.focus_handle(cx);
             window.focus(&handle, cx);
@@ -4132,12 +4068,6 @@ impl Tty7App {
         cx.notify();
     }
 
-    fn refresh_git_status_all(&mut self, cx: &mut Context<Self>) {
-        for leaf in self.tabs.iter().flat_map(|tab| tab.pane.terminals()) {
-            leaf.update(cx, |view, cx| view.refresh_git_status_now(cx));
-        }
-    }
-
     fn new_tab_insert_at(&self, cx: &App) -> usize {
         match cx.global::<Config>().new_tab_position {
             NewTabPosition::AfterCurrent => (self.active + 1).min(self.tabs.len()),
@@ -4203,7 +4133,7 @@ impl Tty7App {
         match source {
             Some((Some(spec), remote, cwd)) => {
                 let start_dir = inherited_start_dir(OpenedFrom::SameSshHost, cwd, true);
-                let place = self.spawn_group(None, cx).on_host(remote.map(|r| r.target));
+                let place = self.spawn_group(None).on_host(remote.map(|r| r.target));
                 let spec = crate::ui::ssh_connect::resolve_persisted_ssh_spec(spec, cx);
                 let before = self.tabs.len();
                 self.open_native_ssh_tab(spec, start_dir, window, cx);
@@ -4218,8 +4148,11 @@ impl Tty7App {
             // only reachable by typing the same command again, from the
             // directory it was typed in.
             Some((None, Some(remote), cwd)) if remote.kind == RemoteKind::Ssh => {
-                let line = crate::terminal::git_data::shell_quote(&remote.argv);
-                let place = self.spawn_group(None, cx).on_host(Some(remote.target));
+                let line = crate::core::shell_quote::quote_for_shell(
+                    &remote.argv.join(" "),
+                    None,
+                );
+                let place = self.spawn_group(None).on_host(Some(remote.target));
                 if let Some(slot) = self.new_tab_slot(cwd, None, window, cx) {
                     if let Some(tab) = self.tabs.get(self.active) {
                         place.seat(tab);
@@ -4330,7 +4263,7 @@ impl Tty7App {
         if !self.guard_local_spawn(window, cx) {
             return None;
         }
-        let group = self.spawn_group(cwd.as_deref(), cx);
+        let group = self.spawn_group(cwd.as_deref());
         let tab = match new_terminal(
             self.window_workspace(cx),
             Some(self.workspace),
@@ -4917,9 +4850,6 @@ impl Tty7App {
             (Some(code), Some(theirs)) => code.adopt(&theirs.all_files()),
             (Some(_), None) => {}
         }
-        if host.diff_overlay.is_none() {
-            host.diff_overlay = moved.diff_overlay;
-        }
         self.editor_forget_tab(merged_id, cx);
         if self
             .renaming
@@ -5087,7 +5017,7 @@ impl Tty7App {
         let cwd = slot
             .terminal()
             .and_then(|view| view.read(cx).spawnable_cwd());
-        let group = self.spawn_group(cwd.as_deref(), cx);
+        let group = self.spawn_group(cwd.as_deref());
         let fresh = Tab::new(crate::ui::pane::Pane::leaf(slot));
         group.seat(&fresh);
         let at = at.min(self.tabs.len());
@@ -5156,8 +5086,8 @@ impl Tty7App {
     }
 
     /// Declare to the pane registry which terminals are on screen this
-    /// frame: the active tab's, nobody else's. Stated per frame rather than
-    /// maintained at every tab operation, the way `scm_sync_watchers` is.
+    /// frame: the active tab's, nobody else's. Stated per frame rather
+    /// than maintained at every tab operation.
     /// Entity ids only — reading the entities here would put them into the
     /// window's tracked set, which is exactly what the registry routes
     /// around.
@@ -5248,7 +5178,6 @@ impl Tty7App {
                     .iter()
                     .any(|l| l.entity_id() == leaf.entity_id())
             });
-            self.maybe_refresh_diff_overlay(cx);
             self.sidebar_reveal
                 .set(Some(self.tabs[index].tree_id.get()));
             if self.code_panel_visible() {
@@ -5566,7 +5495,6 @@ impl Tty7App {
         let closing = self.tabs[index].tree_id.get();
         self.editor_close_tab_files(index, cx);
         self.editor_forget_tab(closing, cx);
-        let worktree_cwd = self.tab_host_cwd(index, window, cx);
         let snapshot = tab_to_session(&self.tabs[index], cx);
         let leaves: Vec<(u64, crate::terminal::PaneRoute, bool)> = self.tabs[index]
             .pane
@@ -5638,7 +5566,6 @@ impl Tty7App {
             }
         }
         cx.notify();
-        self.offer_worktree_cleanup(worktree_cwd, cx);
     }
 
     /// Keep a closed tab in this window's own list, for a machine that keeps
@@ -5648,111 +5575,6 @@ impl Tty7App {
         if self.closed.len() > MAX_CLOSED_TABS {
             self.closed.remove(0);
         }
-    }
-
-    fn offer_worktree_cleanup(
-        &mut self,
-        cwd: Option<(crate::ui::host_ops::SharedHost, std::path::PathBuf)>,
-        cx: &mut Context<Self>,
-    ) {
-        let Some((host, cwd)) = cwd else { return };
-        let id = host.id();
-        let open_cwds: Vec<std::path::PathBuf> = self
-            .tabs
-            .iter()
-            .flat_map(|tab| tab.pane.terminals())
-            .filter_map(|leaf| {
-                let view = leaf.read(cx);
-                (view.host_id() == id).then(|| view.host_cwd())?
-            })
-            .collect();
-        let remove_host = host.clone();
-        crate::ui::host_ops::HostOps::run(
-            host,
-            cx,
-            move |h| {
-                crate::core::worktree::managed(h, &cwd)
-                    .filter(|wt| !crate::core::worktree::occupied(h, &wt.path, &open_cwds))
-            },
-            move |_this, found, cx| {
-                let Some(wt) = found else { return };
-                let path = wt.path.display().to_string();
-                let name = wt
-                    .path
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_default();
-                let detail = if wt.dirty {
-                    t_fmt(
-                        L10nKey::AppWorktreeRemoveDetailDirty,
-                        &[("path", &path), ("name", &name)],
-                    )
-                } else {
-                    t_fmt(L10nKey::AppWorktreeRemoveDetailClean, &[("path", &path)])
-                };
-                let title = t_fmt(L10nKey::AppWorktreeRemoveTitle, &[("branch", &wt.branch)]);
-                let level = if wt.dirty {
-                    PromptLevel::Warning
-                } else {
-                    PromptLevel::Info
-                };
-                let remove_label = if wt.dirty {
-                    t(L10nKey::AppWorktreeDiscardAndRemove)
-                } else {
-                    t(L10nKey::AppWorktreeRemove)
-                };
-                cx.spawn(async move |this, cx| {
-                    let Ok(answer) = this.update_in(cx, |_, window, cx| {
-                        window.prompt(
-                            level,
-                            &title,
-                            Some(&detail),
-                            &crate::ui::confirm_answers(remove_label, t(L10nKey::AppWorktreeKeep)),
-                            cx,
-                        )
-                    }) else {
-                        return;
-                    };
-                    if !matches!(answer.await, Ok(0)) {
-                        return;
-                    }
-                    let force = wt.dirty;
-                    let branch = wt.branch.clone();
-                    let _ = this.update_in(cx, |_, window, cx| {
-                        crate::ui::host_ops::HostOps::run_in(
-                            remove_host,
-                            window,
-                            cx,
-                            move |h| crate::core::worktree::remove(h, &wt, force),
-                            move |_this, result, window, cx| match result {
-                                Ok(removed) => window.push_notification(
-                                    t_fmt(
-                                        if removed.branch_kept {
-                                            L10nKey::AppWorktreeRemovedBranchKept
-                                        } else {
-                                            L10nKey::AppWorktreeRemoved
-                                        },
-                                        &[("branch", &branch)],
-                                    ),
-                                    cx,
-                                ),
-                                Err(e) => window.push_notification(
-                                    crate::ui::host_ops::failure(
-                                        t_fmt(
-                                            L10nKey::AppWorktreeRemoveFailed,
-                                            &[("error", &e.to_string())],
-                                        ),
-                                        &e,
-                                    ),
-                                    cx,
-                                ),
-                            },
-                        );
-                    });
-                })
-                .detach();
-            },
-        );
     }
 
     pub(crate) fn close_other_tabs(
@@ -5914,112 +5736,6 @@ impl Tty7App {
     pub(crate) fn check_for_updates_now(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         crate::core::update::spawn_check_forced(cx);
         self.open_settings_section(SettingsSection::About, window, cx);
-    }
-
-    fn tab_host_cwd(
-        &self,
-        index: usize,
-        window: &Window,
-        cx: &App,
-    ) -> Option<(crate::ui::host_ops::SharedHost, std::path::PathBuf)> {
-        let leaf = self.tabs.get(index)?.pane.focused_or_first(window, cx)?;
-        let view = leaf.read(cx);
-        Some((view.host(cx)?, view.host_cwd()?))
-    }
-
-    pub(crate) fn tab_is_in_repo(&self, index: usize, window: &Window, cx: &App) -> bool {
-        let Some(leaf) = self
-            .tabs
-            .get(index)
-            .and_then(|t| t.pane.focused_or_first(window, cx))
-        else {
-            return false;
-        };
-        let view = leaf.read(cx);
-        let Some(cwd) = view.git_status_cwd() else {
-            return false;
-        };
-        cx.try_global::<crate::terminal::git_status::GitStatusCache>()
-            .and_then(|cache| cache.known_repo_for(view.host_id(), cwd))
-            .flatten()
-            .is_some()
-    }
-
-    pub(crate) fn new_worktree_tab(
-        &mut self,
-        index: usize,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some((host, cwd)) = self.tab_host_cwd(index, window, cx) else {
-            window.push_notification(t(L10nKey::AppTabNoWorkingDirectory), cx);
-            return;
-        };
-        let sheet_host = host.clone();
-        let probe_cwd = cwd.clone();
-        crate::ui::host_ops::HostOps::run_in(
-            host,
-            window,
-            cx,
-            move |h| crate::core::worktree::defaults(h, &probe_cwd),
-            move |this, result, window, cx| match result {
-                Ok(defaults) => this.open_worktree_prompt(sheet_host, cwd, defaults, window, cx),
-                Err(e) => window.push_notification(
-                    crate::ui::host_ops::failure(
-                        t_fmt(L10nKey::AppNewWorktreeFailed, &[("error", &e.to_string())]),
-                        &e,
-                    ),
-                    cx,
-                ),
-            },
-        );
-    }
-
-    /// Open `wt` in a new tab named after its branch, typing `first` — its
-    /// setup — into the shell there.
-    pub(crate) fn open_worktree_tab(
-        &mut self,
-        wt: crate::core::worktree::NewWorktree,
-        first: Option<String>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let view = match new_terminal(
-            self.window_workspace(cx),
-            Some(self.workspace),
-            self.font_size,
-            Some(wt.path),
-            None,
-            None,
-            window,
-            cx,
-        ) {
-            Ok(view) => view,
-            Err(e) => {
-                log::error!("worktree tab spawn failed: {e}");
-                window.push_notification(
-                    crate::ui::host_ops::failure(
-                        t_fmt(L10nKey::AppOpenTerminalFailed, &[("error", &e.to_string())]),
-                        &e,
-                    ),
-                    cx,
-                );
-                return;
-            }
-        };
-        if let Some(first) = first {
-            Self::run_when_ready(&view, first, cx);
-        }
-        self.remember_active_pane(window, cx);
-        self.maximized = None;
-        let insert_at = self.new_tab_insert_at(cx);
-        let mut tab = Tab::new(Pane::leaf(view));
-        tab.name = Some(wt.branch);
-        self.tabs.insert(insert_at, tab);
-        self.active = insert_at;
-        self.focus_active(window, cx);
-        self.save_session(cx);
-        cx.notify();
     }
 
     pub(crate) fn apply_tab_order(&mut self, order: &[usize], cx: &mut Context<Self>) {
@@ -6541,7 +6257,6 @@ impl Tty7App {
             }
             ReopenClosedTab => self.reopen_closed_tab(window, cx),
             RenameTab => self.start_rename(self.active, window, cx),
-            NewWorktreeTab => self.new_worktree_tab(self.active, window, cx),
             NewGroup => self.new_empty_group(window, cx),
             OpenFolderAsGroup => self.open_folder_as_group(cx),
             CloseOtherTabs => self.close_other_tabs(self.active, window, cx),
@@ -6631,17 +6346,6 @@ impl Tty7App {
             SaveQuickConnect(target) => self.open_ssh_profile_new_from_target(target, window, cx),
             SaveSshSessionAsHost => self.save_ssh_session_as_host(window, cx),
             OpenSshProfiles => self.open_settings_section(SettingsSection::Ssh, window, cx),
-            ScmCommit => self.run_scm_action(ScmIntent::Commit, window, cx),
-            ScmStageAll => self.run_scm_action(ScmIntent::StageAll, window, cx),
-            ScmUnstageAll => self.run_scm_action(ScmIntent::UnstageAll, window, cx),
-            ScmDiscardAll => self.run_scm_action(ScmIntent::DiscardAll, window, cx),
-            ScmPush => self.run_scm_action(ScmIntent::Push, window, cx),
-            ScmPull => self.run_scm_action(ScmIntent::Pull, window, cx),
-            ScmFetch => self.run_scm_action(ScmIntent::Fetch, window, cx),
-            ScmSync => self.run_scm_action(ScmIntent::Sync, window, cx),
-            ScmCreateBranch => self.run_scm_action(ScmIntent::CreateBranch, window, cx),
-            OpenBranchPicker => self.run_scm_action(ScmIntent::CheckoutBranch, window, cx),
-            ToggleDiffViewMode => self.toggle_diff_view_mode(cx),
             // Both are the search's own, and handled inside it.
             OpenThemePicker => {}
             SearchHosts => self.open_search(SearchTab::Hosts, "", window, cx),
@@ -6686,9 +6390,6 @@ impl Tty7App {
             }
             L10nKey::SettingsSidebarGrouping => {
                 self.set_sidebar_auto_grouping(defaults.sidebar_auto_grouping, cx)
-            }
-            L10nKey::SettingsEditorGitGutter => {
-                self.set_editor_git_gutter(defaults.editor_git_gutter, cx)
             }
             L10nKey::SettingsEditorLsp => self.set_editor_lsp(defaults.editor_lsp, cx),
             L10nKey::SettingsEditorSoftWrap => {
@@ -8663,7 +8364,6 @@ impl Render for Tty7App {
         self.touch_active_tab();
         self.declare_displayed_panes(cx);
         self.declare_zoomed_pane(cx);
-        self.scm_sync_watchers(window, cx);
         self.editor_sync(window, cx);
         // Keeps looking for new listening ports on the pane in front, panel
         // open or not — a port that appears while the panel is shut is exactly
@@ -8856,12 +8556,10 @@ impl Render for Tty7App {
                 |this, el| this.child(el),
             );
 
-        // One decision for the whole document surface. Docked, exactly one of
-        // the two surfaces is drawn — a column has one child, and two `flex_1`
-        // siblings would split it and fight — so `overlay_top` stops ordering a
-        // pair and starts choosing between them. Filling, nothing changes: both
-        // are rendered, ordered by `overlay_top`, and the front one wins on
-        // paint order as it always has.
+        // One decision for the whole document surface. Docked, exactly one
+        // surface is drawn: a column has one child, and two `flex_1` siblings
+        // would split it and fight. Filling, the one overlay renders over the
+        // terminal.
         let document_dock_px = self.document_dock_px(window, cx);
         // Where the docked header sits. Everywhere but macOS the title bar
         // spans the workspace and leaves the strip above the column empty, so
@@ -8882,31 +8580,13 @@ impl Render for Tty7App {
                 self.render_document_column(w, document_chrome, window, cx),
             ),
             None => {
-                let diff_overlay = self.render_diff_overlay(
-                    crate::ui::document_column::DocumentChrome::Fill,
-                    window,
-                    cx,
-                );
                 let code_overlay = self.render_code_overlay(
                     crate::ui::document_column::DocumentChrome::Fill,
                     window,
                     cx,
                 );
-                let mut pair = vec![
-                    (OverlayTop::Diff, diff_overlay),
-                    (OverlayTop::Code, code_overlay),
-                ];
-                if self
-                    .tabs
-                    .get(self.active)
-                    .is_some_and(|t| t.overlay_top == OverlayTop::Diff)
-                {
-                    pair.reverse();
-                }
                 (
-                    pair.into_iter()
-                        .filter_map(|(_, el)| el)
-                        .collect::<Vec<gpui::AnyElement>>(),
+                    code_overlay.into_iter().collect::<Vec<gpui::AnyElement>>(),
                     None,
                 )
             }
@@ -9255,20 +8935,11 @@ impl Render for Tty7App {
                 .on_action(cx.listener(|this, _: &ShowRightPanelInfo, _window, cx| {
                     this.set_right_panel_tab(crate::core::config::RightPanelTab::Info, cx)
                 }))
-                .on_action(cx.listener(|this, _: &ShowRightPanelChanges, _window, cx| {
-                    this.set_right_panel_tab(crate::core::config::RightPanelTab::Scm, cx)
-                }))
                 .on_action(cx.listener(|this, _: &ShowRightPanelFiles, _window, cx| {
                     this.set_right_panel_tab(crate::core::config::RightPanelTab::Files, cx)
                 }))
                 .on_action(cx.listener(|this, _: &ShowRightPanelSearch, _window, cx| {
                     this.set_right_panel_tab(crate::core::config::RightPanelTab::Search, cx)
-                }))
-                .on_action(
-                    cx.listener(|this, _: &ScmToggleGraph, _window, cx| this.scm_toggle_graph(cx)),
-                )
-                .on_action(cx.listener(|this, _: &ToggleDiffViewMode, _window, cx| {
-                    this.toggle_diff_view_mode(cx)
                 }))
                 .on_action(cx.listener(|this, _: &ToggleDocumentFill, _window, cx| {
                     this.toggle_document_fill(cx)
@@ -9289,42 +8960,6 @@ impl Render for Tty7App {
                 }))
                 .on_action(cx.listener(|this, _: &ToggleDocumentWrap, window, cx| {
                     this.toggle_document_wrap(window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ScmCommit, window, cx| {
-                    this.run_scm_action(ScmIntent::Commit, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ScmCommitAmend, window, cx| {
-                    this.run_scm_action(ScmIntent::CommitAmend, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ScmStageAll, window, cx| {
-                    this.run_scm_action(ScmIntent::StageAll, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ScmUnstageAll, window, cx| {
-                    this.run_scm_action(ScmIntent::UnstageAll, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ScmDiscardAll, window, cx| {
-                    this.run_scm_action(ScmIntent::DiscardAll, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ScmRefresh, window, cx| {
-                    this.run_scm_action(ScmIntent::Refresh, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ScmSync, window, cx| {
-                    this.run_scm_action(ScmIntent::Sync, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ScmPush, window, cx| {
-                    this.run_scm_action(ScmIntent::Push, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ScmPull, window, cx| {
-                    this.run_scm_action(ScmIntent::Pull, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ScmFetch, window, cx| {
-                    this.run_scm_action(ScmIntent::Fetch, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ScmCheckoutBranch, window, cx| {
-                    this.run_scm_action(ScmIntent::CheckoutBranch, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ScmCreateBranch, window, cx| {
-                    this.run_scm_action(ScmIntent::CreateBranch, window, cx)
                 }))
                 .on_action(cx.listener(|this, _: &OpenSettings, window, cx| {
                     this.toggle_settings(window, cx)
@@ -9406,31 +9041,6 @@ impl Render for Tty7App {
                 .on_action(cx.listener(|this, _: &EditorNewFile, window, cx| {
                     this.editor_new_file(window, cx)
                 }))
-                // The gutter's change markers. Each one lets the chord through
-                // when the editor is not focused or has nothing to do.
-                .on_action(cx.listener(|this, _: &EditorNextChange, window, cx| {
-                    if !this.editor_gutter_step(true, window, cx) {
-                        cx.propagate();
-                    }
-                }))
-                .on_action(cx.listener(|this, _: &EditorPrevChange, window, cx| {
-                    if !this.editor_gutter_step(false, window, cx) {
-                        cx.propagate();
-                    }
-                }))
-                .on_action(cx.listener(|this, _: &EditorRevertChange, window, cx| {
-                    if !this.editor_gutter_revert_at_cursor(window, cx) {
-                        cx.propagate();
-                    }
-                }))
-                .on_action(cx.listener(|this, _: &ToggleEditorGitGutter, _, cx| {
-                    this.toggle_editor_git_gutter(cx)
-                }))
-                .on_action(cx.listener(|this, _: &EditorPeekChange, window, cx| {
-                    if !this.editor_gutter_peek_at_cursor(window, cx) {
-                        cx.propagate();
-                    }
-                }))
                 .on_action(cx.listener(|this, _: &ToggleEditorProblems, _, cx| {
                     if !this.code_panel_visible() {
                         cx.propagate();
@@ -9449,9 +9059,6 @@ impl Render for Tty7App {
                 }))
                 .on_action(cx.listener(|this, _: &RenameTab, window, cx| {
                     this.start_rename(this.active, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &NewWorktreeTab, window, cx| {
-                    this.new_worktree_tab(this.active, window, cx)
                 }))
                 .on_action(cx.listener(|this, _: &CloseOtherTabs, window, cx| {
                     this.close_other_tabs(this.active, window, cx)
@@ -9497,14 +9104,6 @@ impl Render for Tty7App {
                 // in.
                 .when_some(detach_caret, |this, caret| this.child(caret))
                 .when_some(settings_overlay, |this, overlay| this.child(overlay))
-                // Window-level, like the switcher and the palette: the prompt
-                // blocks the whole app, so its scrim has to reach the title bar
-                // and the side panels too. Parented to `body_area` it was
-                // clipped to the terminal area, which read as "only the
-                // terminal is busy".
-                .when_some(self.render_worktree_prompt_overlay(cx), |this, el| {
-                    this.child(el)
-                })
                 // Same reason, and the ssh prompt has more claim to it than any
                 // of them: nothing in the window can proceed until the password
                 // is answered, so the scrim has to cover the whole window and
@@ -9784,9 +9383,7 @@ fn tabs_from_session(
             name: st.name.clone(),
             last_focused: None,
             zoomed: None,
-            diff_overlay: None,
             code: None,
-            overlay_top: OverlayTop::default(),
             document_layout: None,
             group: std::cell::Cell::new(st.group),
             // The hint the tree kept: the tab is drawn in its auto group from
@@ -11686,32 +11283,14 @@ pub(crate) mod test_window {
     ///
     /// Both of a `render_idle` test's clocks have to be pumped here, and they
     /// are pumped differently.
-    ///
-    /// The pane runs its own git pipeline, separate from whatever panel is on
-    /// screen, and it hangs off a 300ms timer on the *virtual* clock — so it
-    /// never starts at all unless a test advances that clock. It used to be
-    /// `draws_while_idle`'s own `advance_clock` that started it, which put the
-    /// pane's first real `git` run, and the repaint it lands with, inside the
-    /// window being counted. Whether that repaint arrived before or after the
-    /// count then came down to how fast git ran, which is why these tests were
-    /// green here and red on a loaded CI runner (issue #523).
-    ///
-    /// What that repaint sets off in turn is timed on the *real* clock: the
-    /// landing opens a `GIT_WATCH_DEBOUNCE` burst, and closing the burst costs
-    /// another frame 250ms later. So the sleep below is load-bearing too, and
-    /// a round that drew nothing is not on its own enough to stop on — a burst
-    /// still open is a frame already owed.
-    pub(crate) fn quiesce(vcx: &mut VisualTestContext, cwd: Option<&std::path::Path>) {
-        use crate::terminal::git_data::ScmData;
-        use crate::terminal::git_status::GitStatusCache;
+    pub(crate) fn quiesce(vcx: &mut VisualTestContext) {
         use crate::ui::app::render_probe;
-        use crate::ui::host_ops::HostId;
 
         /// How long quiet has to hold before it counts as quiet.
         ///
         /// Real time, and the only defence against the third clock in play:
         /// the kernel's. The file tree keeps a real `inotify`/`FSEvents`
-        /// watch, and the writes a test makes while setting up its repository
+        /// watch, and the writes a test makes while setting up its fixtures
         /// are still being delivered long after every future the test can wait
         /// on has resolved. They arrive on the channel, sit in a 200ms debounce
         /// on the virtual clock, and are released by the next `advance_clock`
@@ -11727,18 +11306,7 @@ pub(crate) mod test_window {
             vcx.executor()
                 .advance_clock(std::time::Duration::from_millis(300));
             vcx.background_executor.run_until_parked();
-            let quiet = render_probe::draws() == 0
-                && vcx.update(|_, cx| {
-                    let owed = cx
-                        .try_global::<ScmData>()
-                        .is_some_and(ScmData::is_debouncing);
-                    let answered = cwd.is_none_or(|cwd| {
-                        cx.try_global::<GitStatusCache>()
-                            .and_then(|cache| cache.known_repo_for(HostId::LOCAL, cwd))
-                            .is_some()
-                    });
-                    !owed && answered
-                });
+            let quiet = render_probe::draws() == 0;
             match quiet {
                 false => quiet_since = None,
                 true => {

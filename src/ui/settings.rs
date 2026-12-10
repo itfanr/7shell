@@ -607,11 +607,7 @@ fn settings_search_entries() -> &'static [SearchEntry] {
             title: SettingsSidebarGrouping,
             keywords: SettingsSearchSidebarGroupingKeywords,
         },
-        SearchEntry {
-            section: General,
-            title: SettingsEditorGitGutter,
-            keywords: SettingsSearchEditorGitGutterKeywords,
-        },
+
         SearchEntry {
             section: General,
             title: SettingsEditorLsp,
@@ -715,7 +711,7 @@ impl SearchEntry {
             L10nKey::SettingsConfirmClose => "confirm_close",
             L10nKey::SettingsTabBarPosition => "tab_bar_position",
             L10nKey::SettingsSidebarGrouping => "sidebar_auto_grouping",
-            L10nKey::SettingsEditorGitGutter => "editor_git_gutter",
+
             L10nKey::SettingsEditorLsp => "editor_lsp",
             L10nKey::SettingsEditorSoftWrap => "editor_soft_wrap",
             L10nKey::SettingsEditorMarkdownPreview => "editor_markdown_preview",
@@ -834,7 +830,7 @@ impl SearchEntry {
             L10nKey::SettingsConfirmClose => t(L10nKey::SettingsConfirmCloseDesc),
             L10nKey::SettingsTabBarPosition => t(L10nKey::SettingsTabBarPositionDesc),
             L10nKey::SettingsSidebarGrouping => t(L10nKey::SettingsSidebarGroupingDesc),
-            L10nKey::SettingsEditorGitGutter => t(L10nKey::SettingsEditorGitGutterDesc),
+
             L10nKey::SettingsEditorLsp => t(L10nKey::SettingsEditorLspDesc),
             L10nKey::SettingsEditorSoftWrap => t(L10nKey::SettingsEditorSoftWrapDesc),
             L10nKey::SettingsEditorMarkdownPreview => t(L10nKey::SettingsEditorMarkdownPreviewDesc),
@@ -888,7 +884,7 @@ impl SearchEntry {
             L10nKey::SettingsSidebarGrouping => {
                 cfg.sidebar_auto_grouping != defaults.sidebar_auto_grouping
             }
-            L10nKey::SettingsEditorGitGutter => cfg.editor_git_gutter != defaults.editor_git_gutter,
+
             L10nKey::SettingsEditorLsp => cfg.editor_lsp != defaults.editor_lsp,
             L10nKey::SettingsEditorSoftWrap => cfg.editor_soft_wrap != defaults.editor_soft_wrap,
             L10nKey::SettingsEditorMarkdownPreview => {
@@ -1028,7 +1024,7 @@ fn entry_matches(entry: &SearchEntry, query: &str) -> bool {
 ///
 /// The label is what the page shows and what someone searching for a feature
 /// will type; the action name is what the docs and `keybindings.json` spell, so
-/// `ScmSync` finds the row a reader arrived from the configuration page with.
+/// `ToggleSftp` finds the row a reader arrived from the configuration page with.
 pub(crate) fn keybinding_matches_query(action: &str, query: &str) -> bool {
     if query.is_empty() {
         return false;
@@ -2879,7 +2875,7 @@ mod tests {
 
         // The action name is what the docs and `keybindings.json` spell, so a
         // reader arriving from either finds the row they read about.
-        assert!(keybinding_matches_query("ScmSync", "scmsync"));
+        assert!(keybinding_matches_query("ToggleSftp", "togglesftp"));
 
         // An empty query matches no row, or clearing the box would filter the
         // page down to nothing rather than back to every row. (The count above

@@ -69,7 +69,6 @@ pub(crate) fn set_menus(cx: &mut App) {
         Menu::new(t(L10nKey::AppMenuFile)).items([
             MenuItem::action(t(L10nKey::AppMenuNewTab), NewTab),
             MenuItem::action(t(L10nKey::AppMenuNewWorkspace), NewWorkspace),
-            MenuItem::action(t(L10nKey::AppMenuNewWorktreeTab), NewWorktreeTab),
             MenuItem::separator(),
             // SSH is one of the reasons to pick tty7 and it had no entry in the
             // menu bar at all — the only routes were ⌘P and Settings, both of
@@ -715,10 +714,6 @@ pub(crate) fn apply_theme(mut window: Option<&mut Window>, cx: &mut App) {
     cx.set_global(surfaces.clone());
     cx.set_global(interaction);
     cx.set_global(presets::ActiveAccent(m.accent));
-    // Same treatment as `Surfaces`: derived once here rather than recomputed
-    // in `render`, because the graph reads it once per visible row per frame
-    // and each entry costs a contrast bisection on three surfaces.
-    cx.set_global(presets::ActiveLanes(theme.lanes()));
 
     if !cx.has_global::<StockUiFont>() {
         let stock = Theme::global(cx).font_family.clone();

@@ -26,7 +26,7 @@ use std::rc::Rc;
 use crate::core::config::{
     Config, DOCUMENT_RATIO_MAX, DOCUMENT_RATIO_MIN, DOCUMENT_RATIO_STOPS, DocumentLayout,
 };
-use crate::ui::app::{DOCUMENT_MIN_W, OverlayTop, TERMINAL_MIN_W, Tty7App, document_column_px};
+use crate::ui::app::{DOCUMENT_MIN_W, TERMINAL_MIN_W, Tty7App, document_column_px};
 use crate::ui::i18n::{L10nKey, t};
 use crate::ui::right_panel::RESIZE_HANDLE_WIDTH;
 
@@ -175,47 +175,6 @@ pub(crate) fn glyph_fill(ink: gpui::Hsla) -> gpui::AnyElement {
                 .bg(ink),
         )
         .into_any_element()
-}
-
-/// Split / Unified: the patch's two sides as two frames, side by side or
-/// stacked.
-///
-/// Two separate frames rather than one frame with a stroke through it: Dock is
-/// already a frame with a vertical stroke, and the two switches stand next to
-/// each other in the diff header, so a divided frame read as Dock drawn twice.
-fn glyph_two_panes(ink: gpui::Hsla, side_by_side: bool) -> gpui::AnyElement {
-    const GAP: f32 = 2.;
-    let (w, h) = match side_by_side {
-        true => ((SWITCH_FRAME_W - GAP) / 2., SWITCH_FRAME_H),
-        false => (SWITCH_FRAME_W, (SWITCH_FRAME_H - GAP) / 2.),
-    };
-    let pane = || {
-        div()
-            .w(px(w))
-            .h(px(h))
-            .border_1()
-            .border_color(ink)
-            .rounded(px(1.5))
-    };
-    div()
-        .flex()
-        .when(!side_by_side, |d| d.flex_col())
-        .w(px(SWITCH_FRAME_W))
-        .h(px(SWITCH_FRAME_H))
-        .gap(px(GAP))
-        .child(pane())
-        .child(pane())
-        .into_any_element()
-}
-
-/// Split: the two sides next to each other.
-pub(crate) fn glyph_split(ink: gpui::Hsla) -> gpui::AnyElement {
-    glyph_two_panes(ink, true)
-}
-
-/// Unified: the two sides stacked, one above the other.
-pub(crate) fn glyph_unified(ink: gpui::Hsla) -> gpui::AnyElement {
-    glyph_two_panes(ink, false)
 }
 
 /// The sunken track the two cells sit on.
@@ -385,21 +344,12 @@ impl Tty7App {
             .unwrap_or_else(|| cx.global::<Config>().document_layout)
     }
 
-    /// Which of the two surfaces the docked column shows.
-    ///
-    /// `overlay_top` orders a *pair* of overlays in fill mode, where both are
-    /// painted and the front one wins on paint order. A column has one child,
-    /// so the ordering has to become a choice: the surface on top, unless it is
-    /// closed, in which case there is no front and the survivor is it.
-    pub(crate) fn document_front(&self) -> Option<OverlayTop> {
-        let tab = self.tabs.get(self.active)?;
-        let code = tab.code.as_ref().is_some_and(|c| c.visible);
-        let diff = tab.diff_overlay.is_some();
-        match (tab.overlay_top, code, diff) {
-            (_, false, false) => None,
-            (OverlayTop::Code, true, _) | (OverlayTop::Diff, true, false) => Some(OverlayTop::Code),
-            (OverlayTop::Diff, _, true) | (OverlayTop::Code, false, true) => Some(OverlayTop::Diff),
-        }
+    /// Whether the code surface is on screen at all; it is the one document
+    /// front there is, docked or filling.
+    pub(crate) fn document_front(&self) -> bool {
+        self.tabs
+            .get(self.active)
+            .is_some_and(|t| t.code.as_ref().is_some_and(|c| c.visible))
     }
 
     /// What the document column has reserved, from a side panel's point of
@@ -409,7 +359,7 @@ impl Tty7App {
     /// from the *effective* layout, which is derived from the widths this feeds
     /// and would close the loop on itself.
     pub(crate) fn document_floor(&self, cx: &gpui::App) -> f32 {
-        if self.document_layout(cx) == DocumentLayout::Dock && self.document_front().is_some() {
+        if self.document_layout(cx) == DocumentLayout::Dock && self.document_front() {
             DOCUMENT_MIN_W
         } else {
             0.
@@ -439,7 +389,7 @@ impl Tty7App {
     /// surface is closed, the user chose fill, or the window is too narrow to
     /// seat both.
     pub(crate) fn document_dock_px(&self, window: &Window, cx: &gpui::App) -> Option<f32> {
-        if self.document_layout(cx) != DocumentLayout::Dock || self.document_front().is_none() {
+        if self.document_layout(cx) != DocumentLayout::Dock || !self.document_front() {
             return None;
         }
         document_column_px(self.document_body_px(window, cx), self.document_ratio.get())
@@ -533,7 +483,7 @@ impl Tty7App {
         )
     }
 
-    /// The column itself: the surface `overlay_top` selects, sized, bordered,
+    /// The column itself: sized, bordered,
     /// and given the divider on its left edge.
     /// The header on its own, for the strip above the column — see
     /// [`DocumentChrome::DockHoisted`]. Returns `None` for the layouts that
@@ -547,10 +497,10 @@ impl Tty7App {
         if chrome.renders_own_header() {
             return None;
         }
-        match self.document_front()? {
-            OverlayTop::Code => Some(self.render_editor_header_only(chrome, window, cx)),
-            OverlayTop::Diff => self.render_diff_header_only(chrome, window, cx),
+        if !self.document_front() {
+            return None;
         }
+        Some(self.render_editor_header_only(chrome, window, cx))
     }
 
     pub(crate) fn render_document_column(
@@ -561,9 +511,10 @@ impl Tty7App {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let body = self.document_body_px(window, cx);
-        let surface = match self.document_front()? {
-            OverlayTop::Code => self.render_code_overlay(chrome, window, cx),
-            OverlayTop::Diff => self.render_diff_overlay(chrome, window, cx),
+        let surface = if self.document_front() {
+            self.render_code_overlay(chrome, window, cx)
+        } else {
+            None
         }?;
         let (backing, handle) = self.document_resize(body, cx);
         Some(
@@ -1164,9 +1115,9 @@ mod gpui_tests {
             app.toggle_code_panel(window, cx);
         });
         vcx.run_until_parked();
-        assert_eq!(
-            app.update_in(&mut vcx, |app, _, _| app.document_front()),
-            None
+        assert!(
+            !app.update_in(&mut vcx, |app, _, _| app.document_front()),
+            "the closed surface is not the front"
         );
         assert_eq!(dock_px(&app, &mut vcx), None);
         assert_eq!(

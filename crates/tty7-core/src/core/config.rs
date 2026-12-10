@@ -233,10 +233,6 @@ pub struct Config {
     pub right_panel_width: f32,
     #[serde(default, deserialize_with = "de_lenient")]
     pub right_panel_tab: RightPanelTab,
-    /// Global, not per-overlay — the same call VS Code's
-    /// `diffEditor.renderSideBySide` makes.
-    #[serde(default, deserialize_with = "de_lenient")]
-    pub diff_view: DiffViewMode,
     /// How the code / diff surface shares the window with the terminal — for a
     /// tab that has not been told otherwise. The choice itself is per tab, made
     /// on the document header's context menu; this is the value a fresh tab
@@ -251,17 +247,6 @@ pub struct Config {
     /// layout narrows it further when the terminal's floor needs the width.
     #[serde(default = "default_document_ratio")]
     pub document_ratio: f32,
-    /// The source control panel's history section starts collapsed: a graph
-    /// unfurling the first time someone opens the panel is a worse first
-    /// impression than one they asked for.
-    #[serde(default)]
-    pub scm_graph_expanded: bool,
-    /// Whether the source control panel lists changed files as a directory
-    /// tree rather than one flat run per group. Off by default: the flat list
-    /// is what a handful of changes reads best as, and the tree is for the
-    /// agent run that touched sixty files across a dozen modules.
-    #[serde(default)]
-    pub scm_changes_tree: bool,
     /// Whether the Files tree and its name search list dotfiles. Off by
     /// default, the way Finder and `ls` start; flipped by the eye button in the
     /// Files search row, the tree's context menu or the Settings switch, and kept
@@ -285,12 +270,6 @@ pub struct Config {
     /// a language whose server is not installed simply goes without.
     #[serde(default = "default_true")]
     pub editor_lsp: bool,
-    /// Whether the code editor marks lines that differ from the file's
-    /// staged (index) version in its gutter. On by default; flipped by the
-    /// `ToggleEditorGitGutter` command and remembered like
-    /// [`Self::editor_soft_wrap`].
-    #[serde(default = "default_true")]
-    pub editor_git_gutter: bool,
     /// Whether the sidebar files tabs nobody pinned into groups of its own —
     /// by repository, and by host for an SSH pane. Off, those tabs sit in one
     /// flat list below the pinned groups, which are the user's and show
@@ -430,10 +409,6 @@ pub struct Config {
     #[serde(default)]
     pub command_frecency: HashMap<String, ProfileUsage>,
 
-    /// Approved `.tty7/setup` scripts: repo (`worktree::setup::trust_key`) to
-    /// the sha256 of the content approved. A changed script asks again.
-    #[serde(default)]
-    pub worktree_setup_trust: HashMap<String, String>,
     /// Give each pane its own shell history instead of one file every pane
     /// appends to and reads back.
     ///
@@ -797,16 +772,12 @@ impl Default for Config {
             right_panel_visible: false,
             right_panel_width: default_right_panel_width(),
             right_panel_tab: RightPanelTab::Info,
-            diff_view: DiffViewMode::Split,
             document_layout: DocumentLayout::default(),
             document_ratio: default_document_ratio(),
-            scm_graph_expanded: false,
-            scm_changes_tree: false,
             files_show_hidden: false,
             editor_soft_wrap: false,
             editor_markdown_preview: false,
             editor_lsp: true,
-            editor_git_gutter: true,
             sidebar_auto_grouping: true,
             notify_on_command_finish: NotifyMode::Unfocused,
             check_for_updates: true,
@@ -846,7 +817,6 @@ impl Default for Config {
             ssh_profile_frecency: HashMap::new(),
             shell_frecency: HashMap::new(),
             command_frecency: HashMap::new(),
-            worktree_setup_trust: HashMap::new(),
             per_pane_history: false,
             quarantined: false,
             servers_unreadable: false,
@@ -1495,12 +1465,6 @@ fn default_prefix() -> String {
 pub enum RightPanelTab {
     #[default]
     Info,
-    /// The source control panel. Renamed from `Changes` in place rather than
-    /// added alongside it: `rename` works in both directions, so a config
-    /// written by this version still says `"changes"` and an older build reads
-    /// it back unchanged.
-    #[serde(rename = "changes", alias = "scm", alias = "git")]
-    Scm,
     Files,
     /// Project-wide content search. Added as a tab of its own, which costs a
     /// rolled-back build one thing: it does not know `"search"`, falls through
@@ -1520,16 +1484,6 @@ pub enum LinkFileOpen {
     System,
     /// [`Config::link_file_command`], for people who want their own editor.
     Command,
-}
-
-/// How the diff overlay lays a file out. Side-by-side is the default because
-/// that is what everyone already sees.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum DiffViewMode {
-    #[default]
-    Split,
-    Unified,
 }
 
 /// The detail panel's resting width: the v4 design's 280px column, which is

@@ -5823,7 +5823,7 @@ mod tests {
                 id: tab_id,
                 name: Some("build".into()),
                 group: Some(GroupId::new()),
-                last_auto: Some(AutoKey::Repo("/work".into())),
+                last_auto: Some(AutoKey::SshHost("work".into())),
                 root: PaneNode::Split {
                     axis: TreeAxis::Vertical,
                     ratio: 0.3,
@@ -5862,7 +5862,7 @@ mod tests {
         assert_eq!(tab.name.as_deref(), Some("build"));
         assert_eq!(
             tab.last_auto,
-            Some(AutoKey::Repo("/work".into())),
+            Some(AutoKey::SshHost("work".into())),
             "the auto-group hint rides along, so the tab is drawn in its group at once"
         );
         let SessionPane::Split { ratio, a, b, .. } = &tab.pane else {

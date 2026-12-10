@@ -25,7 +25,6 @@ pub enum CommandKind {
     SplitDown,
     ClosePane,
     RenameTab,
-    NewWorktreeTab,
     NewGroup,
     OpenFolderAsGroup,
     CloseOtherTabs,
@@ -94,17 +93,6 @@ pub enum CommandKind {
     EditorJoinLines,
     EditorRemoveSurroundingBrackets,
     RestartSshSession,
-    ScmCommit,
-    ScmStageAll,
-    ScmUnstageAll,
-    ScmDiscardAll,
-    ScmPush,
-    ScmPull,
-    ScmFetch,
-    ScmSync,
-    ScmCreateBranch,
-    OpenBranchPicker,
-    ToggleDiffViewMode,
     OpenThemePicker,
     /// Moves the search to its Hosts tab, where typing an address connects.
     SearchHosts,
@@ -176,7 +164,6 @@ impl CommandKind {
             SplitDown => "split-down",
             ClosePane => "close-pane",
             RenameTab => "rename-tab",
-            NewWorktreeTab => "new-worktree-tab",
             NewGroup => "new-sidebar-group",
             OpenFolderAsGroup => "open-folder-as-group",
             CloseOtherTabs => "close-other-tabs",
@@ -207,9 +194,6 @@ impl CommandKind {
             ToggleLeftPanel => "left-sidebar",
             ToggleRightPanel => "right-panel",
             ShowRightPanel(RightPanelTab::Info) => "right-panel-info",
-            // Frecency is keyed by this string, so it stays `right-panel-changes`
-            // even though the panel is now called Source Control.
-            ShowRightPanel(RightPanelTab::Scm) => "right-panel-changes",
             ShowRightPanel(RightPanelTab::Files) => "right-panel-files",
             ShowRightPanel(RightPanelTab::Search) => "right-panel-search",
             ClearTerminal => "clear-scrollback",
@@ -253,17 +237,6 @@ impl CommandKind {
             EditorNavigateForward => "editor-go-forward",
             EditorSplitRight => "editor-split-right",
             RestartSshSession => "ssh-reconnect",
-            ScmCommit => "git-commit",
-            ScmStageAll => "git-stage-all",
-            ScmUnstageAll => "git-unstage-all",
-            ScmDiscardAll => "git-discard-all",
-            ScmPush => "git-push",
-            ScmPull => "git-pull",
-            ScmFetch => "git-fetch",
-            ScmSync => "git-sync",
-            ScmCreateBranch => "git-create-branch",
-            OpenBranchPicker => "git-checkout",
-            ToggleDiffViewMode => "diff-view-mode",
             OpenThemePicker => "change-theme",
             SearchHosts => "ssh-add-connection",
             QuickOpenFile => "go-to-file",
@@ -308,7 +281,6 @@ impl CommandKind {
             SplitDown => "SplitDown",
             ClosePane => "CloseActiveTab",
             RenameTab => "RenameTab",
-            NewWorktreeTab => "NewWorktreeTab",
             CloseOtherTabs => "CloseOtherTabs",
             CloseTabsToTheRight => "CloseTabsToTheRight",
             CopyWorkingDirectory => "CopyWorkingDirectory",
@@ -340,7 +312,6 @@ impl CommandKind {
             ToggleRightPanel => "ToggleRightPanel",
             ShowRightPanel(tab) => match tab {
                 RightPanelTab::Info => "ShowRightPanelInfo",
-                RightPanelTab::Scm => "ShowRightPanelChanges",
                 RightPanelTab::Files => "ShowRightPanelFiles",
                 RightPanelTab::Search => "ShowRightPanelSearch",
             },
@@ -379,17 +350,6 @@ impl CommandKind {
             EditorSplitRight => "EditorSplitRight",
             RestartSshSession => "RestartSshSession",
             OpenSshProfiles => "OpenSshProfiles",
-            ScmCommit => "ScmCommit",
-            ScmStageAll => "ScmStageAll",
-            ScmUnstageAll => "ScmUnstageAll",
-            ScmDiscardAll => "ScmDiscardAll",
-            ScmPush => "ScmPush",
-            ScmPull => "ScmPull",
-            ScmFetch => "ScmFetch",
-            ScmSync => "ScmSync",
-            ScmCreateBranch => "ScmCreateBranch",
-            OpenBranchPicker => "ScmCheckoutBranch",
-            ToggleDiffViewMode => "ToggleDiffViewMode",
             QuickOpenFile => "QuickOpenFile",
             CopyRaw => "CopyRaw",
             CopyText
@@ -425,18 +385,16 @@ pub enum CommandGroup {
     TabsPanes,
     Workspaces,
     View,
-    Git,
     Terminal,
     Ssh,
     Application,
 }
 
 impl CommandGroup {
-    pub(crate) const ORDER: [CommandGroup; 7] = [
+    pub(crate) const ORDER: [CommandGroup; 6] = [
         CommandGroup::TabsPanes,
         CommandGroup::Workspaces,
         CommandGroup::View,
-        CommandGroup::Git,
         CommandGroup::Terminal,
         CommandGroup::Ssh,
         CommandGroup::Application,
@@ -447,7 +405,6 @@ impl CommandGroup {
             CommandGroup::TabsPanes => t(L10nKey::CmdGroupTabsPanes),
             CommandGroup::Workspaces => t(L10nKey::CmdGroupWorkspaces),
             CommandGroup::View => t(L10nKey::CmdGroupView),
-            CommandGroup::Git => t(L10nKey::CmdGroupGit),
             CommandGroup::Terminal => t(L10nKey::CmdGroupTerminal),
             CommandGroup::Ssh => t(L10nKey::CmdGroupSsh),
             CommandGroup::Application => t(L10nKey::CmdGroupApplication),
@@ -569,8 +526,6 @@ impl Item {
 
         let tabs = [
             Item::localized(L10nKey::CmdNewTab, NewTab),
-            Item::localized(L10nKey::CmdNewWorktreeTab, NewWorktreeTab)
-                .with_subtitle(t(L10nKey::CmdNewWorktreeTabSubtitle)),
             Item::localized(L10nKey::CmdRenameTab, RenameTab),
             Item::localized(L10nKey::CmdSplitRight, SplitRight),
             Item::localized(L10nKey::CmdSplitDown, SplitDown),
@@ -664,31 +619,9 @@ impl Item {
                 L10nKey::CmdRightPanelSearch,
                 ShowRightPanel(RightPanelTab::Search),
             ),
-            Item::localized(
-                L10nKey::CmdRightPanelChanges,
-                ShowRightPanel(RightPanelTab::Scm),
-            ),
             Item::localized(L10nKey::CmdChangeTheme, OpenThemePicker),
             Item::localized(L10nKey::CmdResetFontSize, ResetFontSize),
             Item::localized(L10nKey::CmdEnterFullScreen, ToggleFullscreen),
-            Item::localized(L10nKey::CmdToggleDiffViewMode, ToggleDiffViewMode),
-        ];
-
-        // Their own group rather than more entries under View: View is a list
-        // of things to show and hide, and ten git verbs in it would drown that.
-        let git = [
-            Item::localized(L10nKey::CmdGitCommit, ScmCommit),
-            Item::localized(L10nKey::CmdGitStageAll, ScmStageAll),
-            Item::localized(L10nKey::CmdGitUnstageAll, ScmUnstageAll),
-            Item::localized(L10nKey::CmdGitDiscardAll, ScmDiscardAll)
-                .with_subtitle(t(L10nKey::CmdGitDiscardAllSubtitle)),
-            Item::localized(L10nKey::CmdGitCheckoutTo, OpenBranchPicker),
-            Item::localized(L10nKey::CmdGitCreateBranch, ScmCreateBranch),
-            Item::localized(L10nKey::CmdGitSync, ScmSync)
-                .with_subtitle(t(L10nKey::CmdGitSyncSubtitle)),
-            Item::localized(L10nKey::CmdGitPush, ScmPush),
-            Item::localized(L10nKey::CmdGitPull, ScmPull),
-            Item::localized(L10nKey::CmdGitFetch, ScmFetch),
         ];
 
         let terminal = [
@@ -741,7 +674,6 @@ impl Item {
         push(tabs.into(), CommandGroup::TabsPanes);
         push(workspaces.into(), CommandGroup::Workspaces);
         push(view.into(), CommandGroup::View);
-        push(git.into(), CommandGroup::Git);
         push(terminal.into(), CommandGroup::Terminal);
         push(ssh.into(), CommandGroup::Ssh);
         push(application.into(), CommandGroup::Application);
@@ -889,30 +821,6 @@ mod gpui_tests {
                     .unwrap_or_else(|| panic!("`{}` has no stable id", cmd.title));
                 assert!(seen.insert(id), "two commands claim the id {id:?}");
             }
-        });
-    }
-
-    #[gpui::test]
-    fn the_git_group_is_its_own_section(cx: &mut TestAppContext) {
-        crate::core::config::pin_test_config_dir();
-        cx.update(|cx| {
-            cx.set_global(Config::default());
-            crate::ui::i18n::set_locale("en");
-            let chrome = ChromeState {
-                rail_collapsed: false,
-                right_panel_visible: false,
-                document_filled: false,
-                remote_server: None,
-            };
-            let cmds = Item::actions(cx, chrome);
-            let git = cmds
-                .iter()
-                .filter(|c| c.group == Some(CommandGroup::Git))
-                .count();
-            assert_eq!(git, 10, "the git section should hold ten verbs");
-            // View stays a list of things to show and hide.
-            assert!(!cmds.iter().any(|c| c.group == Some(CommandGroup::View)
-                && c.kind.id().unwrap_or("").starts_with("git-")),);
         });
     }
 

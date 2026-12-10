@@ -107,10 +107,6 @@ impl PinnedGroup {
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(from = "AutoKeyWire", into = "AutoKeyWire")]
 pub enum AutoKey {
-    /// The repository home a tab's cwd resolved to. A linked worktree resolves
-    /// to the repo it belongs to, and a submodule to itself — so a submodule
-    /// gets its own group, and a worktree sits with its main checkout.
-    Repo(PathBuf),
     /// The host an SSH pane is on, as its `user@host` target.
     ///
     /// By host and not by remote path: two machines' `/home/ubuntu` are not
@@ -119,8 +115,10 @@ pub enum AutoKey {
     SshHost(String),
 }
 
-/// The spelling [`AutoKey`] is stored in. A repo root goes down as a lossy
-/// string for the reason [`PinnedGroup::folder`] is one.
+/// The spelling [`AutoKey`] is stored in. The old `Repo` spelling stays
+/// readable so a tree file written by a build that grouped tabs by repository
+/// still loads; the key it becomes matches nothing, so the stale fold is
+/// inert.
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum AutoKeyWire {
@@ -131,7 +129,7 @@ enum AutoKeyWire {
 impl From<AutoKeyWire> for AutoKey {
     fn from(w: AutoKeyWire) -> Self {
         match w {
-            AutoKeyWire::Repo(p) => AutoKey::Repo(PathBuf::from(p)),
+            AutoKeyWire::Repo(_) => AutoKey::SshHost(String::new()),
             AutoKeyWire::SshHost(h) => AutoKey::SshHost(h),
         }
     }
@@ -140,7 +138,6 @@ impl From<AutoKeyWire> for AutoKey {
 impl From<AutoKey> for AutoKeyWire {
     fn from(k: AutoKey) -> Self {
         match k {
-            AutoKey::Repo(p) => AutoKeyWire::Repo(p.to_string_lossy().into_owned()),
             AutoKey::SshHost(h) => AutoKeyWire::SshHost(h),
         }
     }
@@ -237,33 +234,25 @@ impl WorkspaceGroups {
 
     /// The pinned folder group a cwd is inside, if any — see
     /// [`pinned_folder_for`].
-    pub fn folder_for(&self, cwd: Option<&Path>, repo_home: Option<&Path>) -> Option<GroupId> {
-        pinned_folder_for(&self.pinned, cwd, repo_home)
+    pub fn folder_for(&self, cwd: Option<&Path>) -> Option<GroupId> {
+        pinned_folder_for(&self.pinned, cwd)
     }
 }
 
-/// The pinned folder group a tab sitting in `cwd` (whose repo home, when it is
-/// in one, is `repo_home`) belongs in.
+/// The pinned folder group a tab sitting in `cwd` belongs in.
 ///
-/// A folder counts when the cwd is inside it, or when the cwd's repo home *is*
-/// it: a linked worktree usually lives outside the checkout it was made from
-/// (`~/wt/feature` for `~/src/tty7`), and pinning the repo is a statement about
-/// all of its checkouts. When folders nest the deepest one wins, so pinning a
-/// monorepo root and one package inside it files the package's tabs under the
-/// package. Depth is counted in path components; two folders at the same depth
-/// cannot both contain one cwd unless they are the same folder, and then the
-/// first in the list wins.
-pub fn pinned_folder_for(
-    pinned: &[PinnedGroup],
-    cwd: Option<&Path>,
-    repo_home: Option<&Path>,
-) -> Option<GroupId> {
+/// A folder counts when the cwd is inside it. When folders nest the deepest
+/// one wins, so pinning a monorepo root and one package inside it files the
+/// package's tabs under the package. Depth is counted in path components; two
+/// folders at the same depth cannot both contain one cwd unless they are the
+/// same folder, and then the first in the list wins.
+pub fn pinned_folder_for(pinned: &[PinnedGroup], cwd: Option<&Path>) -> Option<GroupId> {
     let mut best: Option<(usize, GroupId)> = None;
     for group in pinned {
         let Some(folder) = group.folder_path() else {
             continue;
         };
-        let inside = cwd.is_some_and(|c| c.starts_with(folder)) || repo_home == Some(folder);
+        let inside = cwd.is_some_and(|c| c.starts_with(folder));
         if !inside {
             continue;
         }
@@ -278,20 +267,14 @@ pub fn pinned_folder_for(
 /// The auto group a tab resolves to, from what is known about it right now.
 ///
 /// `ssh_host` is the target of an SSH pane — one whose shell runs on a machine
-/// no `Host` of ours reaches, so there is no repo to probe and its cwd names a
-/// directory on a box the other tabs are not on. It outranks everything: the
-/// host is the only thing about such a tab that is certain.
-///
-/// Otherwise `known` is the repo cache's three-valued answer for the tab's cwd:
-/// `Some(Some(home))` a repo, `Some(None)` a directory that is known not to be
-/// in one (Ungrouped), and `None` a probe that has not landed. That last one is
-/// no decision at all, answered as `None`, so the caller keeps whatever it had
-/// rather than bouncing the tab through Ungrouped mid-probe.
-pub fn auto_key(ssh_host: Option<&str>, known: Option<Option<PathBuf>>) -> Option<Option<AutoKey>> {
-    if let Some(host) = ssh_host.map(str::trim).filter(|h| !h.is_empty()) {
-        return Some(Some(AutoKey::SshHost(host.to_string())));
-    }
-    Some(known?.map(AutoKey::Repo))
+/// no `Host` of ours reaches, so its cwd names a directory on a box the other
+/// tabs are not on. It is the only thing about such a tab that is certain;
+/// every other tab sits Ungrouped until the user pins it somewhere.
+pub fn auto_key(ssh_host: Option<&str>) -> Option<AutoKey> {
+    ssh_host
+        .map(str::trim)
+        .filter(|h| !h.is_empty())
+        .map(|h| AutoKey::SshHost(h.to_string()))
 }
 
 /// Where a tab is drawn, given the pinned group it names (if any), the auto
@@ -381,25 +364,11 @@ pub fn pinned_names(pinned: &[PinnedGroup]) -> Vec<String> {
         .collect()
 }
 
-/// What each auto group's header reads, in `keys` order.
-///
-/// Only repo roots go through [`group_names`]. They are paths, so two of them
-/// can perfectly well end in the same component and need lengthening until
-/// they differ. A host group reads its `user@host` target as it is.
+/// What each auto group's header reads, in `keys` order: its `user@host`
+/// target as it is.
 pub fn auto_names(keys: &[&AutoKey]) -> Vec<String> {
-    let roots: Vec<&PathBuf> = keys
-        .iter()
-        .filter_map(|k| match k {
-            AutoKey::Repo(p) => Some(p),
-            AutoKey::SshHost(_) => None,
-        })
-        .collect();
-    let mut disambiguated = group_names(&roots).into_iter();
     keys.iter()
         .map(|k| match k {
-            AutoKey::Repo(_) => disambiguated
-                .next()
-                .expect("group_names answers one name per root"),
             AutoKey::SshHost(host) => host.clone(),
         })
         .collect()
@@ -466,7 +435,7 @@ mod tests {
     #[test]
     fn nested_pinned_folders_file_a_tab_under_the_deepest() {
         let pinned = folders(&["/w/mono", "/w/mono/pkg/app", "/w/mono/pkg"]);
-        let at = |cwd: &str| pinned_folder_for(&pinned, Some(Path::new(cwd)), None);
+        let at = |cwd: &str| pinned_folder_for(&pinned, Some(Path::new(cwd)));
         assert_eq!(at("/w/mono/pkg/app/src"), Some(pinned[1].id));
         assert_eq!(at("/w/mono/pkg/lib"), Some(pinned[2].id));
         assert_eq!(at("/w/mono/docs"), Some(pinned[0].id));
@@ -479,7 +448,7 @@ mod tests {
     fn the_deepest_folder_wins_whichever_was_pinned_first() {
         let pinned = folders(&["/w/mono/pkg", "/w/mono"]);
         assert_eq!(
-            pinned_folder_for(&pinned, Some(Path::new("/w/mono/pkg/x")), None),
+            pinned_folder_for(&pinned, Some(Path::new("/w/mono/pkg/x"))),
             Some(pinned[0].id)
         );
     }
@@ -490,38 +459,8 @@ mod tests {
     fn a_sibling_sharing_a_prefix_is_not_inside() {
         let pinned = folders(&["/w/tty7"]);
         assert_eq!(
-            pinned_folder_for(&pinned, Some(Path::new("/w/tty7-old")), None),
+            pinned_folder_for(&pinned, Some(Path::new("/w/tty7-old"))),
             None
-        );
-    }
-
-    /// A worktree lives outside the checkout it came from, but its repo home
-    /// is that checkout — pinning the repo keeps its worktrees too.
-    #[test]
-    fn a_worktree_joins_the_folder_its_repo_home_is_pinned_as() {
-        let pinned = folders(&["/w/tty7"]);
-        assert_eq!(
-            pinned_folder_for(
-                &pinned,
-                Some(Path::new("/tmp/wt/feature/src")),
-                Some(Path::new("/w/tty7"))
-            ),
-            Some(pinned[0].id)
-        );
-    }
-
-    /// The repo home counts as the folder itself, so a deeper folder the cwd
-    /// is inside still wins over it.
-    #[test]
-    fn a_deeper_folder_beats_a_repo_home_match() {
-        let pinned = folders(&["/w/tty7", "/tmp/wt/feature"]);
-        assert_eq!(
-            pinned_folder_for(
-                &pinned,
-                Some(Path::new("/tmp/wt/feature/src")),
-                Some(Path::new("/w/tty7"))
-            ),
-            Some(pinned[1].id)
         );
     }
 
@@ -529,7 +468,7 @@ mod tests {
     #[test]
     fn a_label_group_never_pulls_a_tab_in() {
         let pinned = vec![PinnedGroup::label("work")];
-        assert_eq!(pinned_folder_for(&pinned, Some(Path::new("/")), None), None);
+        assert_eq!(pinned_folder_for(&pinned, Some(Path::new("/"))), None);
     }
 
     #[test]
@@ -585,21 +524,18 @@ mod tests {
     /// The same remote path on two machines is two directories.
     #[test]
     fn ssh_tabs_on_two_hosts_with_one_path_land_apart() {
-        let one = auto_key(Some("ubuntu@alpha"), Some(Some(p("/home/ubuntu"))));
-        let two = auto_key(Some("ubuntu@beta"), Some(Some(p("/home/ubuntu"))));
-        assert_eq!(one, Some(Some(AutoKey::SshHost("ubuntu@alpha".into()))));
-        assert_eq!(two, Some(Some(AutoKey::SshHost("ubuntu@beta".into()))));
+        let one = auto_key(Some("ubuntu@alpha"));
+        let two = auto_key(Some("ubuntu@beta"));
+        assert_eq!(one, Some(AutoKey::SshHost("ubuntu@alpha".into())));
+        assert_eq!(two, Some(AutoKey::SshHost("ubuntu@beta".into())));
         assert_ne!(one, two);
     }
 
+    /// A blank host is no group at all, not a group named blank.
     #[test]
-    fn a_probe_that_has_not_landed_is_no_decision() {
-        assert_eq!(auto_key(None, None), None);
-        assert_eq!(auto_key(None, Some(None)), Some(None), "known: no repo");
-        assert_eq!(
-            auto_key(None, Some(Some(p("/w/r")))),
-            Some(Some(AutoKey::Repo(p("/w/r"))))
-        );
+    fn a_blank_ssh_host_is_no_group() {
+        assert_eq!(auto_key(None), None);
+        assert_eq!(auto_key(Some("  ")), None);
     }
 
     #[test]
@@ -608,14 +544,14 @@ mod tests {
         let work = PinnedGroup::label("work");
         let id = work.id;
         groups.pinned.push(work);
-        let repo = Some(AutoKey::Repo(p("/w/r")));
+        let host = Some(AutoKey::SshHost("u@h".into()));
         assert_eq!(
-            place(Some(id), &groups, true, repo.clone()),
+            place(Some(id), &groups, true, host.clone()),
             Some(GroupKey::Pinned(id))
         );
         assert_eq!(
-            place(None, &groups, true, repo),
-            Some(GroupKey::Auto(AutoKey::Repo(p("/w/r"))))
+            place(None, &groups, true, host),
+            Some(GroupKey::Auto(AutoKey::SshHost("u@h".into())))
         );
     }
 
@@ -624,10 +560,10 @@ mod tests {
     #[test]
     fn a_tab_naming_a_deleted_group_is_filed_automatically() {
         let groups = WorkspaceGroups::default();
-        let repo = Some(AutoKey::Repo(p("/w/r")));
+        let host = Some(AutoKey::SshHost("u@h".into()));
         assert_eq!(
-            place(Some(GroupId::new()), &groups, true, repo),
-            Some(GroupKey::Auto(AutoKey::Repo(p("/w/r"))))
+            place(Some(GroupId::new()), &groups, true, host),
+            Some(GroupKey::Auto(AutoKey::SshHost("u@h".into())))
         );
     }
 
@@ -638,10 +574,10 @@ mod tests {
         let work = PinnedGroup::label("work");
         let id = work.id;
         groups.pinned.push(work);
-        let repo = Some(AutoKey::Repo(p("/w/r")));
-        assert_eq!(place(None, &groups, false, repo.clone()), None);
+        let host = Some(AutoKey::SshHost("u@h".into()));
+        assert_eq!(place(None, &groups, false, host.clone()), None);
         assert_eq!(
-            place(Some(id), &groups, false, repo),
+            place(Some(id), &groups, false, host),
             Some(GroupKey::Pinned(id))
         );
     }
@@ -652,17 +588,20 @@ mod tests {
         let work = PinnedGroup::label("work");
         let id = work.id;
         groups.pinned.push(work);
-        let repo = GroupKey::Auto(AutoKey::Repo(p("/w/r")));
+        let host = GroupKey::Auto(AutoKey::SshHost("u@h".into()));
         let pinned = GroupKey::Pinned(id);
-        for key in [Some(&repo), Some(&pinned), None] {
+        for key in [Some(&host), Some(&pinned), None] {
             assert!(!groups.is_folded(key));
             groups.toggle_folded(key);
             assert!(groups.is_folded(key));
         }
-        assert_eq!(groups.auto_collapsed, vec![AutoKey::Repo(p("/w/r"))]);
+        assert_eq!(
+            groups.auto_collapsed,
+            vec![AutoKey::SshHost("u@h".into())]
+        );
         assert!(groups.pinned[0].collapsed);
         assert!(groups.ungrouped_collapsed);
-        groups.toggle_folded(Some(&repo));
+        groups.toggle_folded(Some(&host));
         assert!(groups.auto_collapsed.is_empty(), "unfolding takes it out");
     }
 
@@ -678,9 +617,8 @@ mod tests {
             .push(PinnedGroup::folder(Path::new("/w/tty7")));
         groups.pinned.push(PinnedGroup::label("工作"));
         groups.auto_collapsed.push(AutoKey::SshHost("u@h".into()));
-        groups.auto_collapsed.push(AutoKey::Repo(p("/w/r")));
         let text = serde_json::to_string(&groups).unwrap();
-        assert!(text.contains(r#"{"repo":"/w/r"}"#), "{text}");
+        assert!(text.contains(r#"{"ssh_host":"u@h"}"#), "{text}");
         let back: WorkspaceGroups = serde_json::from_str(&text).unwrap();
         assert_eq!(back, groups);
     }

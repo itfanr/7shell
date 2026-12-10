@@ -450,7 +450,6 @@ pub struct TerminalView {
     last_typeahead_blocked: bool,
     running_since: Option<std::time::Instant>,
     running_title: String,
-    git_status_cwd: Option<std::path::PathBuf>,
     cmd: CmdEditor,
     /// Mirrors `Config::prompt_editor`. Cached rather than read from the global
     /// because the ownership question ("does this keystroke belong to the local
@@ -666,13 +665,6 @@ const INTEGRATION_GRACE: std::time::Duration = std::time::Duration::from_secs(8)
 
 const INTEGRATION_NOTICE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
 
-const OPPORTUNISTIC_GIT_GAP: std::time::Duration = std::time::Duration::from_millis(1500);
-
-/// How long a pane with an unknown or negative repository answer waits
-/// before asking again. Discovery can miss temporarily unavailable metadata;
-/// retry without issuing a request on every poll tick.
-const GIT_RETRY_GAP: std::time::Duration = std::time::Duration::from_secs(10);
-
 /// How long a title the program set has to stand before the tab adopts it.
 ///
 /// Long enough that a command which is over almost as soon as it started never
@@ -801,15 +793,6 @@ fn read_shell_history_over_sftp(route: &crate::ui::sftp::SftpRoute) -> Vec<(Stri
             }
         })
         .collect()
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum GitRefresh {
-    Edge,
-    Opportunistic,
-    /// Nothing happened; the cache just has no answer for this pane's cwd
-    /// yet, or the last probe found no repository. Throttled by [`GIT_RETRY_GAP`].
-    Retry,
 }
 
 fn known_pty_shim(fg: &str) -> Option<&'static str> {
@@ -1965,7 +1948,6 @@ impl TerminalView {
             last_typeahead_blocked: false,
             running_since: None,
             running_title: String::new(),
-            git_status_cwd: None,
             cmd: CmdEditor::new(),
             prompt_editor,
             typeahead: Typeahead::new(),
@@ -2236,59 +2218,20 @@ impl TerminalView {
         }))
     }
 
-    pub fn git_status(&self, cx: &App) -> Option<crate::terminal::git_status::GitStatus> {
-        let cwd = self.git_status_cwd.as_ref()?;
-        cx.try_global::<crate::terminal::git_status::GitStatusCache>()?
-            .status_for(self.host_id, cwd)
-    }
-
-    pub fn git_status_cwd(&self) -> Option<&std::path::Path> {
-        self.git_status_cwd.as_deref()
-    }
-
-    /// Retry unknown and negative repo answers. A transient discovery failure
-    /// must not leave an idle pane in Ungrouped until it moves or restarts.
-    ///
-    /// Read-only on purpose: this runs on every poll tick, and the cache is a
-    /// global whose every mutable touch redraws the window — while a probe is
-    /// in flight or throttled, the answer has to be "no" at no cost.
-    fn git_retry_due(&self, cx: &App) -> bool {
-        let Some(cwd) = self.git_status_cwd.as_deref() else {
-            return false;
-        };
-        let Some(cache) = cx.try_global::<crate::terminal::git_status::GitStatusCache>() else {
-            return false;
-        };
-        cache.retry_due(self.host_id, cwd, GIT_RETRY_GAP)
-    }
-
-    /// Plant the cwd the git-status poll would have found. For tests that
-    /// need a pane to look like it is sitting somewhere known — a real poll
-    /// needs a live shell reporting a directory, which a quiet test pane has
-    /// no way to do.
-    #[cfg(test)]
-    pub(crate) fn set_git_status_cwd_for_test(&mut self, cwd: Option<std::path::PathBuf>) {
-        self.git_status_cwd = cwd;
-    }
-
     /// The directory this pane's *work* is happening in — what every panel
     /// that answers "where am I?" should show.
     ///
-    /// The git-status poll keeps the freshest directory answer in
-    /// `git_status_cwd`; this reads it back out under a name that doesn't
-    /// imply it's only about git.
-    ///
-    /// `git_status_cwd` is only ever set for a pane whose paths belong to its
+    /// `cwd` is only ever set for a pane whose paths belong to its
     /// host, so the fallback here is what decides that: this one takes any
     /// cwd, [`Self::effective_host_cwd`] takes only one the host can resolve.
     pub fn effective_cwd(&self) -> Option<std::path::PathBuf> {
-        self.git_status_cwd.clone().or_else(|| self.cwd())
+        self.cwd()
     }
 
     /// [`Self::effective_cwd`], restricted to paths the pane's host can act
     /// on — for callers that will hand the result to a `Host` call.
     pub fn effective_host_cwd(&self) -> Option<std::path::PathBuf> {
-        self.git_status_cwd.clone().or_else(|| self.host_cwd())
+        self.host_cwd()
     }
 
     /// The directory the Files panel roots its tree at — see [`files_cwd`].
@@ -2300,13 +2243,6 @@ impl TerminalView {
         );
         let cwd = self.cwd();
         files_cwd(self.effective_host_cwd(), distro.as_deref(), cwd)
-    }
-
-    pub fn refresh_git_status_now(&mut self, cx: &mut Context<Self>) {
-        let cwd = self.git_status_cwd.clone();
-        if cwd.is_some() {
-            self.refresh_git_status(cwd, GitRefresh::Opportunistic, cx);
-        }
     }
 
     pub fn run_command_line(&self, cmd: &str) {
@@ -4097,7 +4033,6 @@ impl TerminalView {
         }
 
         let running = !at_prompt;
-        let cmd_finished = self.running_since.is_some() && !running;
         match (self.running_since, running) {
             (None, true) => {
                 self.running_since = Some(std::time::Instant::now());
@@ -4119,44 +4054,7 @@ impl TerminalView {
             _ => {}
         }
 
-        let cwd_now = self.cwd_is_on_host().then(|| self.cwd()).flatten();
-        if cwd_now.as_ref() != self.git_status_cwd.as_ref() || cmd_finished {
-            if cmd_finished {
-                self.mark_repo_changed(cwd_now.as_deref(), cx);
-            }
-            self.refresh_git_status(cwd_now, GitRefresh::Edge, cx);
-        } else if self.git_retry_due(cx) {
-            self.refresh_git_status(cwd_now, GitRefresh::Retry, cx);
-        }
-
         self.follow_history_scope(cx);
-    }
-
-    /// Tell the source control cache that a command just ran here.
-    ///
-    /// The `.git` watch catches anything that writes the repository, and the
-    /// file tree catches edits in the directories it is showing. What is left
-    /// is the common case neither sees: a command that edits a file somewhere
-    /// the tree is not looking. A command boundary is the cheapest honest
-    /// signal that that may have happened.
-    ///
-    /// Only the epoch moves. Scheduling the debounced re-read needs the app
-    /// entity, which a pane does not hold — but `refresh_git_status` below
-    /// writes `GitStatusCache`, the app observes that global, and the panel's
-    /// next render finds the repository stale and asks. One notify, not two.
-    fn mark_repo_changed(&self, cwd: Option<&std::path::Path>, cx: &mut Context<Self>) {
-        use crate::terminal::git_data::ScmData;
-        use crate::terminal::git_status::GitStatusCache;
-
-        let Some(cwd) = cwd else { return };
-        let Some(root) = cx
-            .try_global::<GitStatusCache>()
-            .and_then(|cache| cache.repo_root_for(self.host_id, cwd))
-            .map(std::path::Path::to_path_buf)
-        else {
-            return;
-        };
-        cx.default_global::<ScmData>().bump(self.host_id, &root);
     }
 
     fn desired_history_scope(&self) -> super::history::Scope {
@@ -4369,71 +4267,6 @@ impl TerminalView {
             .map(|name| (std::sync::Arc::clone(&host), host.join(&home, name)))
             .collect()
     }
-
-    fn refresh_git_status(
-        &mut self,
-        cwd: Option<std::path::PathBuf>,
-        trigger: GitRefresh,
-        cx: &mut Context<Self>,
-    ) {
-        use crate::terminal::git_status::GitStatusCache;
-
-        let changed = self.git_status_cwd != cwd;
-        self.git_status_cwd = cwd.clone();
-        let Some(cwd) = cwd else {
-            if changed {
-                cx.notify();
-            }
-            return;
-        };
-        let id = self.host_id;
-        let Some(host) = self.host(cx) else {
-            if changed {
-                cx.notify();
-            }
-            return;
-        };
-        if !host.is_connected() {
-            if changed {
-                cx.notify();
-            }
-            return;
-        }
-        cx.default_global::<GitStatusCache>();
-        let claimed = cx.update_global::<GitStatusCache, _>(|cache, _| match trigger {
-            GitRefresh::Edge => cache.begin_probe(id, &cwd),
-            GitRefresh::Opportunistic => {
-                cache.begin_probe_throttled(id, &cwd, OPPORTUNISTIC_GIT_GAP)
-            }
-            GitRefresh::Retry => cache.begin_probe_throttled(id, &cwd, GIT_RETRY_GAP),
-        });
-        if !claimed {
-            return;
-        }
-        let probe_cwd = cwd.clone();
-        let pane = cx.weak_entity();
-        crate::ui::host_ops::HostOps::run_detached(
-            host,
-            cx,
-            move |h| crate::terminal::git_status::probe_repo(h, &probe_cwd),
-            move |cx, result| {
-                use crate::terminal::git_status::RepoProbe;
-                let rerun = cx.update_global::<GitStatusCache, _>(|cache, _| match result {
-                    RepoProbe::Repo(snap) => cache.finish_probe(id, &cwd, Some(snap)),
-                    RepoProbe::NotARepo => cache.finish_probe(id, &cwd, None),
-                    RepoProbe::Failed => cache.fail_probe(id, &cwd),
-                });
-                if rerun {
-                    let _ = pane.update(cx, |view, cx| {
-                        if view.git_status_cwd.as_deref() == Some(&cwd) {
-                            view.refresh_git_status(Some(cwd), GitRefresh::Edge, cx);
-                        }
-                    });
-                }
-            },
-        );
-    }
-
 
     fn at_shell_prompt(&self) -> bool {
         self.terminal.at_prompt()
@@ -6807,20 +6640,6 @@ impl TerminalView {
                 .as_ref()
                 .is_some_and(|(asked_for, _)| asked_for == cwd)
         {
-            return;
-        }
-        // The git-status probe asks this same question about this same
-        // directory on its own schedule and files the answer per host, so a
-        // hit there costs nothing and saves a round trip. Only a hit: the
-        // cache cannot tell "asked, and there is no repository" apart from
-        // "never asked", and treating the second as the first would nail a
-        // pane to one root forever.
-        let cached = cx
-            .try_global::<crate::terminal::git_status::GitStatusCache>()
-            .and_then(|cache| cache.repo_root_for(self.host_id, cwd))
-            .map(std::path::Path::to_path_buf);
-        if let Some(root) = cached {
-            self.link_repo_root = Some((cwd.to_path_buf(), Some(root)));
             return;
         }
         let Some(host) = self.host(cx) else {
