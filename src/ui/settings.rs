@@ -27,15 +27,12 @@ use crate::core::ssh_profile::{
 use crate::ui::app::{
     FONT_SIZE_STEP, LINE_HEIGHT_STEP, TITLE_BAR_HEIGHT, ThemeEdit, Tty7App, UI_FONT_SIZE_STEP,
 };
-use crate::ui::host_ops::HostId;
 use crate::ui::i18n::{L10nKey, t, t_fmt, t_plural};
 use crate::ui::presets;
 
-mod agents;
 mod editor;
 mod hosts;
 pub(crate) mod kit;
-pub(crate) mod mobile;
 mod pages;
 mod shell;
 mod shortcuts;
@@ -222,21 +219,17 @@ pub(crate) enum SettingsSection {
     Terminal,
     KeyboardMouse,
     Ssh,
-    Mobile,
-    Agents,
     Keybindings,
     About,
 }
 
 impl SettingsSection {
-    pub(crate) const ALL: [SettingsSection; 8] = [
+    pub(crate) const ALL: [SettingsSection; 6] = [
         SettingsSection::General,
         SettingsSection::Appearance,
         SettingsSection::Terminal,
         SettingsSection::KeyboardMouse,
         SettingsSection::Ssh,
-        SettingsSection::Mobile,
-        SettingsSection::Agents,
         SettingsSection::About,
     ];
 
@@ -254,8 +247,6 @@ impl SettingsSection {
             Self::Terminal => L10nKey::SettingsNavTerminal,
             Self::KeyboardMouse => L10nKey::SettingsNavInput,
             Self::Ssh => L10nKey::SettingsNavSsh,
-            Self::Mobile => L10nKey::SettingsNavMobile,
-            Self::Agents => L10nKey::SettingsNavAgents,
             Self::Keybindings => L10nKey::SettingsNavKeybindings,
             Self::About => L10nKey::SettingsNavAbout,
         }
@@ -268,8 +259,6 @@ impl SettingsSection {
             Self::Terminal => "icons/settings/terminal.svg",
             Self::KeyboardMouse | Self::Keybindings => "icons/settings/keyboard.svg",
             Self::Ssh => "icons/settings/ssh.svg",
-            Self::Mobile => "icons/settings/mobile.svg",
-            Self::Agents => "icons/settings/integrations.svg",
             Self::About => "icons/settings/about.svg",
         }
     }
@@ -281,8 +270,6 @@ impl SettingsSection {
             SettingsSection::Terminal => "settings:terminal",
             SettingsSection::KeyboardMouse => "settings:keyboard-mouse",
             SettingsSection::Ssh => "settings:ssh",
-            SettingsSection::Mobile => "settings:mobile",
-            SettingsSection::Agents => "settings:agents",
             SettingsSection::Keybindings => "settings:keybindings",
             SettingsSection::About => "settings:about",
         }
@@ -581,121 +568,6 @@ fn settings_search_entries() -> &'static [SearchEntry] {
             keywords: SettingsSearchWarnBeforeClosingKeywords,
         },
         SearchEntry {
-            section: Agents,
-            title: SettingsAgentClaudeCode,
-            keywords: SettingsSearchClaudeCodeKeywords,
-        },
-        SearchEntry {
-            section: Agents,
-            title: SettingsAgentCodex,
-            keywords: SettingsSearchCodexKeywords,
-        },
-        SearchEntry {
-            section: Agents,
-            title: SettingsAgentTraeCode,
-            keywords: SettingsSearchTraeCodeKeywords,
-        },
-        SearchEntry {
-            section: Agents,
-            title: SettingsAgentCopilotCli,
-            keywords: SettingsSearchCopilotCliKeywords,
-        },
-        SearchEntry {
-            section: Agents,
-            title: SettingsAgentOpencode,
-            keywords: SettingsSearchOpencodeKeywords,
-        },
-        SearchEntry {
-            section: Agents,
-            title: SettingsAgentPi,
-            keywords: SettingsSearchPiKeywords,
-        },
-        SearchEntry {
-            section: Agents,
-            title: SettingsAgentGrokBuild,
-            keywords: SettingsSearchGrokBuildKeywords,
-        },
-        SearchEntry {
-            section: Agents,
-            title: SettingsAgentOhMyPi,
-            keywords: SettingsSearchOhMyPiKeywords,
-        },
-        SearchEntry {
-            section: Agents,
-            title: SettingsAgentGemini,
-            keywords: SettingsSearchGeminiKeywords,
-        },
-        SearchEntry {
-            section: Agents,
-            title: SettingsAgentDroid,
-            keywords: SettingsSearchDroidKeywords,
-        },
-        SearchEntry {
-            section: Agents,
-            title: SettingsAgentQwenCode,
-            keywords: SettingsSearchQwenCodeKeywords,
-        },
-        SearchEntry {
-            section: Agents,
-            title: SettingsAgentGoose,
-            keywords: SettingsSearchGooseKeywords,
-        },
-        SearchEntry {
-            section: Agents,
-            title: SettingsAgentKimiCode,
-            keywords: SettingsSearchKimiCodeKeywords,
-        },
-        SearchEntry {
-            section: Agents,
-            title: SettingsAgentQoderCLI,
-            keywords: SettingsSearchQoderCLIKeywords,
-        },
-        SearchEntry {
-            section: Agents,
-            title: SettingsAgentQoderCn,
-            keywords: SettingsSearchQoderCnKeywords,
-        },
-        SearchEntry {
-            section: Agents,
-            title: SettingsAgentCrush,
-            keywords: SettingsSearchCrushKeywords,
-        },
-        SearchEntry {
-            section: Agents,
-            title: SettingsAgentCodeBuddy,
-            keywords: SettingsSearchCodeBuddyKeywords,
-        },
-        SearchEntry {
-            section: Agents,
-            title: SettingsAgentCursorCli,
-            keywords: SettingsSearchCursorCliKeywords,
-        },
-        SearchEntry {
-            section: Agents,
-            title: SettingsAgentPrimeAgent,
-            keywords: SettingsSearchPrimeAgentKeywords,
-        },
-        SearchEntry {
-            section: Agents,
-            title: SettingsAgentAntigravity,
-            keywords: SettingsSearchAntigravityKeywords,
-        },
-        SearchEntry {
-            section: Agents,
-            title: SettingsAgentEmpryo,
-            keywords: SettingsSearchEmpryoKeywords,
-        },
-        SearchEntry {
-            section: Agents,
-            title: SettingsAgentJcode,
-            keywords: SettingsSearchJcodeKeywords,
-        },
-        SearchEntry {
-            section: Agents,
-            title: SettingsAgentMuse,
-            keywords: SettingsSearchMuseKeywords,
-        },
-        SearchEntry {
             section: General,
             title: SettingsStartupWindow,
             keywords: SettingsSearchStartupWindowKeywords,
@@ -800,21 +672,6 @@ fn settings_search_entries() -> &'static [SearchEntry] {
             title: SettingsAutoDownload,
             keywords: SettingsSearchAutoDownloadKeywords,
         },
-        SearchEntry {
-            section: Agents,
-            title: SettingsInstallCliOnPath,
-            keywords: SettingsSearchCommandLineToolKeywords,
-        },
-        SearchEntry {
-            section: Mobile,
-            title: SettingsMobileAccess,
-            keywords: SettingsSearchMobileKeywords,
-        },
-        SearchEntry {
-            section: Mobile,
-            title: SettingsMobilePair,
-            keywords: SettingsSearchMobileKeywords,
-        },
     ]
 }
 
@@ -888,7 +745,6 @@ impl SearchEntry {
             L10nKey::SettingsCheckUpdatesOnLaunch => "check_for_updates",
             L10nKey::SettingsAutoDownload => "auto_download_updates",
             L10nKey::SettingsUpdateChannel => "update_channel",
-            L10nKey::SettingsMobileAccess => "mobile_access",
             L10nKey::DetectUrls => "link_url",
             L10nKey::ForwardSshLoopbackLinks => "ssh_loopback_forward",
             L10nKey::SettingsVerifyHostKeys => "verify_host_keys",
@@ -916,7 +772,6 @@ impl SearchEntry {
             L10nKey::SettingsAppHttpProxy => "http_proxy",
             L10nKey::SettingsOpenFilesCommand => "link_file_command",
             L10nKey::OpenFilesWith => "link_file_open",
-            L10nKey::SettingsInstallCliOnPath => "install_cli_on_path",
             L10nKey::SettingsSearchKeybindingsTitle => "keybindings",
             L10nKey::SettingsHosts => "ssh_profiles",
             _ => "",
@@ -1050,7 +905,6 @@ impl SearchEntry {
             L10nKey::SettingsRestoreLastLayout => cfg.restore_session != defaults.restore_session,
             L10nKey::SettingsPerPaneHistory => cfg.per_pane_history != defaults.per_pane_history,
             L10nKey::SettingsShowTrayIcon => cfg.show_tray_icon != defaults.show_tray_icon,
-            L10nKey::SettingsMobileAccess => cfg.mobile_access != defaults.mobile_access,
             L10nKey::SettingsOptionAsMeta => {
                 cfg.macos_option_as_alt != defaults.macos_option_as_alt
             }
@@ -1312,29 +1166,9 @@ pub(crate) struct SettingsState {
     /// The host whose ssh command was just copied, for the moment the button
     /// says so.
     pub(crate) ssh_copied: Option<Uuid>,
-    /// Settings → Mobile: the pairing code on screen, if one is.
-    pub(crate) mobile_pairing: Option<mobile::Pairing>,
-    /// The phone the last pairing on screen ended with, said once.
-    pub(crate) mobile_paired: Option<String>,
-    pub(crate) mobile_copied: bool,
-    /// Phone access was just switched on and no gateway is serving yet.
-    pub(crate) mobile_starting: bool,
     pub(crate) ssh_filter: Entity<InputState>,
     pub(crate) ssh_collapsed_groups: std::collections::HashSet<String>,
     pub(crate) ssh_list_scroll: gpui::ScrollHandle,
-    pub(crate) agent_hooks_host: HostId,
-    pub(crate) agent_hooks_states: AgentHooksView,
-    pub(crate) agent_hooks_seq: u64,
-    pub(crate) agent_hooks_note: Option<(crate::core::agent_hooks::HookAgent, String)>,
-    pub(crate) agent_query: Entity<InputState>,
-    pub(crate) agent_list_scroll: gpui::ScrollHandle,
-    /// Every agent, not just the ones installed on the selected machine.
-    pub(crate) agent_show_all: bool,
-    /// Agents acted on since the list was last narrowed, kept in view so a row
-    /// does not vanish under the pointer the moment it is uninstalled.
-    pub(crate) agent_touched: std::collections::HashSet<crate::core::agent_hooks::HookAgent>,
-    /// Agents with an install or removal in flight.
-    pub(crate) agent_busy: std::collections::HashSet<crate::core::agent_hooks::HookAgent>,
     pub(crate) _subs: Vec<Subscription>,
 }
 
@@ -1343,26 +1177,6 @@ pub(crate) struct KeyConflict {
     pub(crate) action: String,
     pub(crate) spec: String,
     pub(crate) other: String,
-}
-
-#[derive(Clone)]
-pub(crate) enum AgentHooksView {
-    Loading,
-    Ready(Vec<AgentHookRow>),
-    Unavailable(String),
-}
-
-#[derive(Clone)]
-pub(crate) struct AgentHookRow {
-    pub(crate) agent: crate::core::agent_hooks::HookAgent,
-    pub(crate) state: crate::core::agent_hooks::HooksState,
-    pub(crate) target: String,
-}
-
-#[derive(Clone)]
-pub(crate) struct AgentHooksMachine {
-    pub(crate) host: HostId,
-    pub(crate) label: String,
 }
 
 /// The Appearance page's three ways of choosing a theme.
@@ -2933,7 +2747,7 @@ mod tests {
             );
             assert!(SettingsSection::ALL.contains(&entry.section));
         }
-        assert_eq!(SettingsSection::ALL.len(), 8);
+        assert_eq!(SettingsSection::ALL.len(), 6);
         assert!(!SettingsSection::ALL.contains(&SettingsSection::Keybindings));
     }
 
@@ -3424,8 +3238,6 @@ mod tests {
             ("open files with", Terminal),
             ("bell", Terminal),
             ("known_hosts", Ssh),
-            ("claude", Agents),
-            ("symlink", Agents),
             // Rows the index had no entry for at all, so the query counted
             // nothing, no badge appeared and no row lit up: the whole Updates
             // group, and Smooth scrolling between two rows that were both
@@ -3459,18 +3271,6 @@ mod tests {
         }
     }
 
-    /// The `tty7` CLI exists so scripts and coding agents can drive tty7, so it
-    /// lives with the other agent integrations rather than under About.
-    #[test]
-    fn command_line_tool_is_searchable_under_agents() {
-        let entry = settings_search_entries()
-            .iter()
-            .find(|entry| entry.title == L10nKey::SettingsInstallCliOnPath)
-            .expect("the CLI setting should be searchable");
-
-        assert_eq!(entry.section.profile_label(), "settings:agents");
-    }
-
     #[test]
     fn index_titles_match_rendered_row_labels() {
         for title in [
@@ -3485,7 +3285,6 @@ mod tests {
             "Dim inactive panes",
             "Show title bar buttons on hover",
             "Option (⌥) acts as Meta",
-            "Install the tty7 command on PATH",
         ] {
             if title == "Option (⌥) acts as Meta" && !cfg!(target_os = "macos") {
                 continue;
@@ -3495,20 +3294,6 @@ mod tests {
                     .iter()
                     .any(|e| t(e.title) == title),
                 "no index entry titled {title:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn agent_rows_are_in_the_search_index() {
-        for agent in crate::core::agent_hooks::HookAgent::ALL {
-            assert!(
-                settings_search_entries()
-                    .iter()
-                    .any(|e| e.section == SettingsSection::Agents
-                        && t(e.title) == agent.display_name()),
-                "no Agents index entry titled {:?}",
-                agent.display_name()
             );
         }
     }
@@ -3824,105 +3609,6 @@ mod gpui_tests {
         (app, vcx)
     }
 
-    #[gpui::test]
-    fn agent_list_scroll_hands_off_only_when_event_starts_at_edge(cx: &mut TestAppContext) {
-        use crate::core::agent_hooks::{HookAgent, HooksState};
-        use gpui::{ScrollDelta, ScrollWheelEvent, point};
-
-        let (app, mut vcx) = harness(cx);
-        app.update_in(&mut vcx, |app, window, cx| {
-            app.open_settings_section(SettingsSection::Agents, window, cx);
-        });
-        vcx.run_until_parked();
-        let (inner, outer) = app.update_in(&mut vcx, |app, _, cx| {
-            let s = app.active_settings_mut().unwrap();
-            // Invalidate any hook discovery still in flight. No real hook files
-            // or installed agents are needed for this input-dispatch regression.
-            s.agent_hooks_seq += 1;
-            s.agent_show_all = true;
-            s.agent_hooks_states = super::AgentHooksView::Ready(
-                HookAgent::ALL
-                    .iter()
-                    .map(|&agent| super::AgentHookRow {
-                        agent,
-                        state: HooksState::NotInstalled,
-                        target: String::new(),
-                    })
-                    .collect(),
-            );
-            let handles = (s.agent_list_scroll.clone(), s.content_scroll.clone());
-            cx.notify();
-            handles
-        });
-        vcx.simulate_resize(size(px(1100.), px(700.)));
-        vcx.run_until_parked();
-        assert!(inner.max_offset().y > px(30.));
-        assert!(outer.max_offset().y > px(60.));
-
-        let place = |vcx: &mut VisualTestContext, y| {
-            inner.set_offset(point(px(0.), y));
-            outer.set_offset(point(px(0.), px(-30.)));
-            vcx.update(|window, _| window.refresh());
-            vcx.run_until_parked();
-        };
-        let wheel = |vcx: &mut VisualTestContext, delta| {
-            let bounds = inner.bounds().intersect(&outer.bounds());
-            vcx.simulate_mouse_move(bounds.center(), None, Default::default());
-            vcx.simulate_event(ScrollWheelEvent {
-                position: bounds.center(),
-                delta,
-                modifiers: Default::default(),
-                touch_phase: Default::default(),
-            });
-            vcx.run_until_parked();
-        };
-
-        place(&mut vcx, -inner.max_offset().y + px(10.));
-        wheel(&mut vcx, ScrollDelta::Pixels(point(px(0.), px(-30.))));
-        assert_eq!(inner.offset().y, -inner.max_offset().y);
-        assert_eq!(
-            outer.offset().y,
-            px(-30.),
-            "no remainder passes to the page"
-        );
-        wheel(&mut vcx, ScrollDelta::Pixels(point(px(0.), px(-30.))));
-        assert_eq!(inner.offset().y, -inner.max_offset().y);
-        assert_eq!(
-            outer.offset().y,
-            px(-60.),
-            "the next event belongs to the page"
-        );
-        wheel(&mut vcx, ScrollDelta::Pixels(point(px(0.), px(10.))));
-        assert_eq!(inner.offset().y, -inner.max_offset().y + px(10.));
-        assert_eq!(outer.offset().y, px(-60.), "reversing returns to the list");
-
-        place(&mut vcx, px(-10.));
-        wheel(&mut vcx, ScrollDelta::Pixels(point(px(0.), px(30.))));
-        assert_eq!(inner.offset().y, px(0.));
-        assert_eq!(outer.offset().y, px(-30.));
-        wheel(&mut vcx, ScrollDelta::Pixels(point(px(0.), px(20.))));
-        assert_eq!(inner.offset().y, px(0.));
-        assert_eq!(outer.offset().y, px(-10.));
-
-        place(&mut vcx, px(-30.));
-        wheel(&mut vcx, ScrollDelta::Lines(point(0., -1.)));
-        assert!(inner.offset().y < px(-30.));
-        assert_eq!(outer.offset().y, px(-30.), "wheel detents also stay inside");
-
-        // Filtering a scrolled list down to one row clamps the offset and
-        // immediately lets the page receive scrolling in either direction.
-        app.update_in(&mut vcx, |app, window, cx| {
-            app.active_settings()
-                .unwrap()
-                .agent_query
-                .clone()
-                .update(cx, |input, cx| input.set_value("Claude", window, cx));
-            cx.notify();
-        });
-        vcx.run_until_parked();
-        assert_eq!(inner.max_offset().y, px(0.));
-        assert_eq!(inner.offset().y, px(0.));
-    }
 
     /// #1221: the SSH page's "Show all" list scrolls on its own, and only an
     /// event that starts at its edge moves the page.

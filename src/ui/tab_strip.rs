@@ -14,12 +14,11 @@ use gpui_component::{
 use unicode_segmentation::UnicodeSegmentation as _;
 
 use crate::core::actions::{
-    CloseActiveTab, CloseOtherTabs, CloseTabsToTheRight, CopyAgentSessionId, CopyWorkingDirectory,
-    ForkAgentSession, HibernateTab, MarkTabUnread, NewWorktreeTab, RenameTab, SelectWorkspace1,
-    SelectWorkspace2, SelectWorkspace3, SelectWorkspace4, SelectWorkspace5, SelectWorkspace6,
-    SelectWorkspace7, SelectWorkspace8, SelectWorkspace9, SplitDown, SplitRight,
+    CloseActiveTab, CloseOtherTabs, CloseTabsToTheRight, CopyWorkingDirectory, HibernateTab,
+    NewWorktreeTab, RenameTab, SelectWorkspace1, SelectWorkspace2, SelectWorkspace3,
+    SelectWorkspace4, SelectWorkspace5, SelectWorkspace6, SelectWorkspace7, SelectWorkspace8,
+    SelectWorkspace9, SplitDown, SplitRight,
 };
-use crate::core::cli_agent::CLIAgent;
 use crate::core::config::{Config, RightPanelTab};
 use crate::core::shells::DetectedShell;
 use crate::daemon::protocol::ShellSpec;
@@ -148,7 +147,7 @@ pub(crate) fn short_title(raw: &str, home: Option<&std::path::Path>) -> String {
 /// The one place a tab gets its displayed name, whichever surface is asking.
 ///
 /// `label()` ranks the evidence — a given name, then the title the pane is
-/// showing, then an agent, then the working directory, then the process it is
+/// showing, then the working directory, then the process it is
 /// running — and this renders whatever came back. Both callers arrive with a
 /// [`TabView`](crate::ui::machine_mirror::TabView): the switcher reads one out
 /// of the machine tree for a window it does not own, and the strip builds one
@@ -195,7 +194,6 @@ pub(crate) fn label_of(
         // full where the one beside it says "…/dir" would be the same
         // disagreement in a new place.
         TabLabel::Osc(title) => shortened(title),
-        TabLabel::Agent(agent) => agent.display_name().to_string(),
         TabLabel::Cwd(cwd) => shortened(cwd),
         TabLabel::Process(title) => title.to_string(),
         TabLabel::Unknown => unnamed(),
@@ -220,7 +218,7 @@ fn tooltip_of(
     use crate::ui::machine_mirror::TabLabel;
 
     // The other rungs are never shortened: a given name and a process name are
-    // printed whole, and an agent's is a word.
+    // printed whole.
     let raw = match view.label() {
         TabLabel::Osc(title) => title,
         TabLabel::Cwd(cwd) => cwd,
@@ -612,10 +610,8 @@ pub(crate) const BUTTON_ICON_SCALE: f32 = 0.75;
 /// the full title-bar size so opening a panel does not resize its controls.
 pub(crate) const RAIL_TILE: f32 = 26.;
 
-/// A sidebar row's trailing status dot, and the box it is centred in (wide
-/// enough for the unread pill that replaces it).
+/// A sidebar row's trailing status dot.
 pub(crate) const ROW_STATUS_DOT: f32 = 5.;
-pub(crate) const ROW_STATUS_SLOT: f32 = 14.;
 pub(crate) const RAIL_TILE_GLYPH: f32 = 14.;
 pub(crate) const RAIL_TILE_RADIUS: f32 = 6.;
 
@@ -670,14 +666,12 @@ pub(crate) fn chrome_tile(button: Button, selected: bool, cx: &gpui::App) -> But
 
 /// The right panel's tabs, left to right, by name. Info leads as the default
 /// and the pane's overview; then the project's files, and its version
-/// control, local to remote (Changes, GitHub). GitHub is last so that hiding
-/// it for a repository without a GitHub remote moves nothing. Search is not
-/// among them: the Files tab searches names and contents in one field.
-const RIGHT_PANEL_TABS: [(RightPanelTab, L10nKey); 4] = [
+/// control. Search is not among them: the Files tab searches names and
+/// contents in one field.
+const RIGHT_PANEL_TABS: [(RightPanelTab, L10nKey); 3] = [
     (RightPanelTab::Info, L10nKey::PanelInfoTitle),
     (RightPanelTab::Files, L10nKey::PanelFilesTitle),
     (RightPanelTab::Scm, L10nKey::PanelChangesTitle),
-    (RightPanelTab::GitHub, L10nKey::PanelGitHubTitle),
 ];
 
 fn right_panel_tab_size(window: &Window) -> f32 {
@@ -767,14 +761,6 @@ const MENU_HOSTS: usize = 6;
 /// click" — and the rest of the rows go to whatever has actually been opened,
 /// by frecency. Everything else is one row away, in the search.
 const MENU_SHELLS: usize = 3;
-
-/// How many agents the New Tab menu names.
-///
-/// The same cap as [`MENU_SHELLS`], and for the same reason: the agents
-/// someone actually runs are two or three, and a menu is not a search field.
-/// Only agents that have been run are named — there is no "default agent" to
-/// lead the way shells' default does. Everything else is one row away.
-const MENU_AGENTS: usize = 3;
 
 /// The Search Everywhere button in the middle of the title bar: the width of
 /// a field that reads as one, and the 28px of the rail's own search.
@@ -871,14 +857,13 @@ const MENU_W: Pixels = px(360.);
 
 /// How tall, before it starts scrolling.
 ///
-/// The lists are capped — [`MENU_SHELLS`] shells, [`MENU_AGENTS`] agents and
-/// [`MENU_HOSTS`] hosts — so the menu's full hand is a fixed number of rows:
-/// those, the three headings, the row closing each section, the separators and
-/// the modifier hint, at the 26px a row occupies. The Agents section is absent
-/// when nothing is offered, and this still leaves room above the full hand for
-/// a seam row or two more, so it always arrives whole and never scrolls on its
-/// own. It is capped again against the window in [`NewTabMenu::build`], since
-/// a menu taller than what it hangs off is worse than one that scrolls.
+/// The lists are capped — [`MENU_SHELLS`] shells and [`MENU_HOSTS`] hosts — so
+/// the menu's full hand is a fixed number of rows: those, the two headings, the
+/// row closing each section, the separators and the modifier hint, at the 26px
+/// a row occupies. This still leaves room above the full hand for a seam row
+/// or two more, so it always arrives whole and never scrolls on its own. It is
+/// capped again against the window in [`NewTabMenu::build`], since a menu
+/// taller than what it hangs off is worse than one that scrolls.
 const MENU_H: Pixels = px(720.);
 
 /// What the row closing the Local section types into the search's Terminals
@@ -899,14 +884,6 @@ const MENU_H: Pixels = px(720.);
 /// ([`L10nKey::AppCmdShellTitle`], the same word in every language we ship),
 /// so this lands on exactly the shells, default first and then by frecency.
 const SEARCH_SHELL_QUERY: &str = "shell";
-
-/// What the row closing the Agents section types into the search's Terminals
-/// tab.
-///
-/// The same seam as [`SEARCH_SHELL_QUERY`]. Every quick-launch row is titled
-/// `Agent: {name}` ([`L10nKey::AppCmdAgentLaunchTitle`], the same word in every
-/// language), so this lands on exactly the agents.
-const SEARCH_AGENT_QUERY: &str = "agent";
 
 /// How this platform spells the key that turns a New Tab row into a split.
 fn split_modifier() -> &'static str {
@@ -935,13 +912,6 @@ struct NewTabMenu {
     /// Saved host, its display name, and the `user@host:port` beside it —
     /// empty when the name already says it.
     hosts: Vec<(uuid::Uuid, SharedString, SharedString)>,
-    /// Agents the menu names — at most [`MENU_AGENTS`], and only ones that
-    /// have actually been run.
-    agents: Vec<CLIAgent>,
-    /// The window can offer agents the menu does not name, so the section
-    /// closes with a row into the palette. Also the reason the section exists
-    /// when nothing has been run yet: the installed agents are all in there.
-    more_agents: bool,
 }
 
 impl NewTabMenu {
@@ -1065,44 +1035,6 @@ impl NewTabMenu {
             }
         }));
 
-        // A peer of Local and SSH, and absent when this machine has no agent
-        // to offer — an empty heading would be a section about nothing. The
-        // rows are the ones actually run; the seam holds the rest, already
-        // filtered, the way Other Shells does.
-        if !self.agents.is_empty() || self.more_agents {
-            menu = menu
-                .item(PopupMenuItem::separator())
-                .item(PopupMenuItem::label(t(L10nKey::CmdGroupAgents)));
-            for agent in self.agents.iter().copied() {
-                let app = self.app.clone();
-                menu = menu.item(PopupMenuItem::new(agent.display_name()).on_click(
-                    move |_, window, cx| {
-                        let at = SpawnWhere::from_modifiers(window.modifiers());
-                        if let Some(app) = app.upgrade() {
-                            app.update(cx, |this, cx| this.launch_agent(agent, at, window, cx));
-                        }
-                    },
-                ));
-            }
-            if self.more_agents {
-                let app = self.app.clone();
-                menu = menu.item(PopupMenuItem::new(t(L10nKey::TabMenuOtherAgents)).on_click(
-                    move |_, window, cx| {
-                        if let Some(app) = app.upgrade() {
-                            app.update(cx, |this, cx| {
-                                this.open_search(
-                                    SearchTab::Terminals,
-                                    SEARCH_AGENT_QUERY,
-                                    window,
-                                    cx,
-                                )
-                            });
-                        }
-                    },
-                ));
-            }
-        }
-
         // The one place ⌥ is spelled out. Nothing else in the app teaches it,
         // and a modifier nobody is told about is a feature nobody has. No rule
         // above it: a separator divides two lists of things to pick, and this
@@ -1160,27 +1092,6 @@ fn menu_shells<'a>(
             *i == 0 || s.label == default || usage.get(&s.label).is_some_and(|u| u.score(now) > 0.0)
         })
         .map(|(_, s)| *s)
-        .collect()
-}
-
-/// The agents the menu names, off the front of the frecency-ordered list
-/// quick launch already built: only those that have actually been run, at
-/// most [`MENU_AGENTS`].
-///
-/// An agent nobody has run is not named just because it is installed and
-/// there is room. A zero count is not a use either — launching stamps
-/// recency before the pane reports the agent, and the count is what says it
-/// really ran. `offered` is already most-used-first; this does not reorder.
-fn menu_agents(
-    offered: &[CLIAgent],
-    usage: &std::collections::HashMap<String, crate::core::config::ProfileUsage>,
-    now: u64,
-) -> Vec<CLIAgent> {
-    offered
-        .iter()
-        .copied()
-        .filter(|agent| usage.get(agent.slug()).is_some_and(|u| u.score(now) > 0.0))
-        .take(MENU_AGENTS)
         .collect()
 }
 
@@ -1279,19 +1190,6 @@ const MENU_NOTE_W: Pixels = px(150.);
 /// What the panel spends on either side of a row's content: its own 5px
 /// inset and the row's 8px padding, twice.
 const MENU_ROW_INSET: Pixels = px(26.);
-
-/// The words behind the status dot's colour.
-pub(crate) fn agent_status_label(
-    status: Option<crate::core::cli_agent::AgentStatus>,
-) -> Option<&'static str> {
-    use crate::core::cli_agent::AgentStatus;
-    match status? {
-        AgentStatus::Idle => None,
-        AgentStatus::Working => Some(t(L10nKey::AgentStatusWorking)),
-        AgentStatus::Waiting => Some(t(L10nKey::AgentStatusWaiting)),
-        AgentStatus::Done => Some(t(L10nKey::AgentStatusDone)),
-    }
-}
 
 pub(crate) const LIVE_DOT: u32 = 0x22C55E;
 pub(crate) const UNKNOWN_DOT: u32 = 0x9AA0A6;
@@ -1538,182 +1436,45 @@ impl Tty7App {
             .collect()
     }
 
-    /// Working and Done differ only in hue (blue vs green), and Waiting vs Done
-    /// — the pair that actually decides whether you go and look — is amber vs
-    /// green, the pair red-green colour vision separates worst. Give Waiting a
-    /// hole so it is a different *shape*, not just a different colour.
-    fn status_dot(
-        rgb: u32,
-        unread: usize,
-        size: f32,
-        ring: gpui::Hsla,
-        hollow: bool,
-        faded: bool,
-    ) -> gpui::AnyElement {
+    /// A dot hung off an avatar's corner: the SSH mark, ringed in the
+    /// theme's background so it reads as a badge on the disc rather than a
+    /// notch bitten out of it.
+    fn status_dot(rgb: u32, size: f32, ring: gpui::Hsla) -> gpui::AnyElement {
         let d = (size * 0.42).max(7.);
         // The halo was the surface itself, which is only a ring while the
         // surface is light — on a dark theme it went near-black and read as a
         // notch bitten out of the avatar rather than a badge sitting on it.
         // Light themes already ring the dot in white; give the dark ones the
-        // same white edge, and the hollow Waiting dot the same white hole.
+        // same white edge.
         let bg = match crate::ui::presets::surface_is_dark(ring) {
             true => gpui::white(),
             false => ring,
         };
-        // The dim beat of a blink is a paler fill, still opaque: fading the
-        // whole badge let the avatar show through the dot and its ring.
-        let fill: gpui::Hsla = match faded {
-            true => bg.blend(gpui::Hsla::from(gpui::rgb(rgb)).opacity(0.4)),
-            false => gpui::rgb(rgb).into(),
-        };
-        if unread > 0 {
-            let nd = (size * 0.72).max(13.0);
-            let label = unread.min(9).to_string();
-            div()
-                .absolute()
-                .right(px(-(nd - d) / 2.0 - d * 0.22))
-                .bottom(px(-(nd - d) / 2.0 - d * 0.22))
-                .size(px(nd))
-                .rounded_full()
-                .border_1()
-                .border_color(bg)
-                .bg(fill)
-                .flex()
-                .items_center()
-                .justify_center()
-                .text_size(px((nd * 0.62).round()))
-                .font_weight(FontWeight::BOLD)
-                .text_color(gpui::white())
-                .child(label)
-                .into_any_element()
-        } else {
-            div()
-                .absolute()
-                .right(px(-(d * 0.22)))
-                .bottom(px(-(d * 0.22)))
-                .size(px(d))
-                .rounded_full()
-                .border_2()
-                .border_color(bg)
-                .bg(fill)
-                .when(hollow, |dot| {
-                    dot.flex()
-                        .items_center()
-                        .justify_center()
-                        .child(div().size(px((d * 0.36).max(2.5))).rounded_full().bg(bg))
-                })
-                .into_any_element()
-        }
+        div()
+            .absolute()
+            .right(px(-(d * 0.22)))
+            .bottom(px(-(d * 0.22)))
+            .size(px(d))
+            .rounded_full()
+            .border_2()
+            .border_color(bg)
+            .bg(gpui::rgb(rgb))
+            .into_any_element()
     }
 
+    /// A tab row's avatar: the terminal glyph disc, with the SSH mark hung
+    /// off its corner when the tab runs on a remote host.
     pub(crate) fn tab_avatar(
         &self,
         id: impl Into<gpui::ElementId>,
-        agent: Option<crate::core::cli_agent::CLIAgent>,
-        status: Option<crate::core::cli_agent::AgentStatus>,
-        unread: usize,
         ssh: Option<u32>,
         size: f32,
-        cx: &App,
-    ) -> gpui::AnyElement {
-        self.tab_avatar_badged(id, agent, status, unread, ssh, size, true, cx)
-    }
-
-    /// The avatar without the agent's status badge, for a row that says the
-    /// status at its trailing end instead (see [`row_status_dot`]). The
-    /// tooltip still names the state; the SSH dot on a shell stays, since it
-    /// describes the connection rather than an agent's run.
-    ///
-    /// [`row_status_dot`]: Self::row_status_dot
-    pub(crate) fn tab_avatar_plain(
-        &self,
-        id: impl Into<gpui::ElementId>,
-        agent: Option<crate::core::cli_agent::CLIAgent>,
-        status: Option<crate::core::cli_agent::AgentStatus>,
-        ssh: Option<u32>,
-        size: f32,
-        cx: &App,
-    ) -> gpui::AnyElement {
-        self.tab_avatar_badged(id, agent, status, 0, ssh, size, false, cx)
-    }
-
-    /// A row's trailing status mark: a 5px dot in the state's colour, hollow
-    /// while the agent waits on the user, blinking while it works — or the
-    /// unread count in a small pill once there is something to read. `None`
-    /// for a row with nothing to report.
-    pub(crate) fn row_status_dot(
-        &self,
-        status: Option<crate::core::cli_agent::AgentStatus>,
-        unread: usize,
-        surface: gpui::Hsla,
-    ) -> Option<gpui::AnyElement> {
-        let rgb = status.and_then(|s| s.dot_rgb())?;
-        let hollow = status == Some(crate::core::cli_agent::AgentStatus::Waiting);
-        let faded =
-            status == Some(crate::core::cli_agent::AgentStatus::Working) && !self.working_dot_on;
-        let ink: gpui::Hsla = gpui::rgb(rgb).into();
-        let fill = match faded {
-            true => surface.blend(ink.opacity(0.4)),
-            false => ink,
-        };
-        let slot = div()
-            .flex_shrink_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .min_w(px(ROW_STATUS_SLOT));
-        Some(
-            match unread > 0 {
-                true => slot.child(
-                    div()
-                        .h(px(14.))
-                        .min_w(px(14.))
-                        .px(px(3.))
-                        .rounded_full()
-                        .bg(fill)
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .text_size(px(9.))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(gpui::white())
-                        .child(unread.min(9).to_string()),
-                ),
-                false => slot.child(
-                    div()
-                        .size(px(ROW_STATUS_DOT))
-                        .rounded_full()
-                        .when(!hollow, |d| d.bg(fill))
-                        .when(hollow, |d| d.border_1().border_color(fill)),
-                ),
-            }
-            .into_any_element(),
-        )
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn tab_avatar_badged(
-        &self,
-        id: impl Into<gpui::ElementId>,
-        agent: Option<crate::core::cli_agent::CLIAgent>,
-        status: Option<crate::core::cli_agent::AgentStatus>,
-        unread: usize,
-        ssh: Option<u32>,
-        size: f32,
-        badge: bool,
         cx: &App,
     ) -> gpui::AnyElement {
         avatar_disc(
             id,
-            crate::ui::search::Avatar {
-                agent,
-                status,
-                unread,
-                ssh,
-            },
+            crate::ui::search::Avatar { ssh },
             size,
-            self.working_dot_on,
-            badge,
             cx,
         )
     }
@@ -1821,7 +1582,6 @@ impl Tty7App {
             TabLabel::Osc(title) | TabLabel::Cwd(title) => {
                 abbreviate_home(strip_host_prefix(title.trim()), home.as_deref()).into_owned()
             }
-            TabLabel::Agent(agent) => agent.display_name().to_string(),
             TabLabel::Named(name) => name.to_string(),
             TabLabel::Process(title) => title.to_string(),
             TabLabel::Unknown => String::new(),
@@ -1898,8 +1658,6 @@ impl Tty7App {
         let now = crate::core::config::unix_now();
         let sorted = shells_by_frecency(&self.shells.shells, &default_shell, usage, now);
         let shells = menu_shells(&sorted, &default_shell, usage, now);
-        let offered = self.offered_agents(cx);
-        let agents = menu_agents(&offered, &cx.global::<Config>().agent_frecency, now);
         NewTabMenu {
             app,
             more_shells: shells.len() < sorted.len(),
@@ -1909,8 +1667,6 @@ impl Tty7App {
                 .collect(),
             default_shell: SharedString::from(default_shell),
             hosts: menu_hosts(crate::ui::ssh_connect::ssh_profiles_by_frecency(cx)),
-            more_agents: agents.len() < offered.len(),
-            agents,
         }
     }
 
@@ -1988,21 +1744,6 @@ impl Tty7App {
         );
 
         let tab = this.tabs.get(index);
-        if tab.is_some_and(|t| t.agent(cx).is_some()) {
-            let done = tab.and_then(|t| t.agent_status(cx))
-                == Some(crate::core::cli_agent::AgentStatus::Done);
-            menu = menu.item(
-                PopupMenuItem::new(t(L10nKey::TabContextMarkUnread))
-                    .action(Box::new(MarkTabUnread))
-                    .disabled(!done)
-                    .on_click({
-                        let app = app.clone();
-                        move |_, _window, cx| {
-                            let _ = app.update(cx, |this, cx| this.mark_tab_unread(index, cx));
-                        }
-                    }),
-            );
-        }
 
         // Sleep and wake (#762). Waking is also what selecting the tab does;
         // the item is here for waking one without leaving the tab on screen.
@@ -2117,37 +1858,6 @@ impl Tty7App {
             );
         }
 
-        let agent_session = this.tab_agent_session(index, window, cx);
-        if let Some((source, session)) = &agent_session
-            && let Some(label) = session.fork_label
-        {
-            if !in_repo {
-                menu = menu.separator();
-            }
-            let forkable = session.forkable();
-            menu = menu.item(
-                PopupMenuItem::new(label)
-                    .action(Box::new(ForkAgentSession))
-                    .disabled(!forkable)
-                    .on_click({
-                        let app = app.clone();
-                        let source = source.clone();
-                        move |_, window, cx| {
-                            let source = source.clone();
-                            let _ = app.update(cx, |this, cx| {
-                                this.fork_agent_session(
-                                    index,
-                                    source,
-                                    crate::ui::app::ForkPlacement::NewTab,
-                                    window,
-                                    cx,
-                                )
-                            });
-                        }
-                    }),
-            );
-        }
-
         // The connection this tab is on, editable from the tab itself. A
         // hostname or password typed wrong used to be fixable only by finding
         // the same host again in Settings, and right-clicking the connection —
@@ -2206,19 +1916,6 @@ impl Tty7App {
                     }
                 }),
         );
-
-        if let Some(session_id) = agent_session.map(|(_, s)| s.session_id) {
-            menu = menu.item(
-                PopupMenuItem::new(t(L10nKey::AppMenuCopySessionId))
-                    .action(Box::new(CopyAgentSessionId))
-                    .disabled(session_id.is_none())
-                    .on_click(move |_, _window, cx| {
-                        if let Some(id) = session_id.as_ref() {
-                            cx.write_to_clipboard(gpui::ClipboardItem::new_string(id.clone()));
-                        }
-                    }),
-            );
-        }
 
         menu.separator()
             .item(
@@ -2369,9 +2066,6 @@ impl Tty7App {
             let full_title = self.tab_title_tooltip(tab, i, Some(window), cx);
             let ssh_dot = self.tab_ssh_dot(tab, cx);
             let asleep = tab.is_asleep();
-            let agent = tab.agent(cx).or_else(|| tab.asleep_agent());
-            let agent_status = tab.agent_status(cx);
-            let agent_unread = tab.agent_unread_count(cx);
             let zoomed = self.tab_is_zoomed(i);
 
             let rename_input = self
@@ -2497,17 +2191,6 @@ impl Tty7App {
                             .rounded_full()
                             .bg(gpui::rgb(rgb)),
                     )
-                })
-                .when_some(agent, |chip, agent| {
-                    chip.child(self.tab_avatar(
-                        ("tab-avatar", i),
-                        Some(agent),
-                        agent_status,
-                        agent_unread,
-                        None,
-                        18.,
-                        cx,
-                    ))
                 })
                 // Leading, beside the other state marks: the trailing end of a
                 // chip belongs to the badge and to the close button that fades
@@ -2816,29 +2499,21 @@ impl Tty7App {
 ///
 /// Ungated: `test_window::harness` and `quiet_test_pane` both run on Windows,
 /// and a `unix` gate here would skip the one platform this was written on.
-/// A tab's avatar — agent disc and status dot, or the terminal glyph — for
-/// surfaces that draw a tab without owning the strip. It does not blink: a
-/// working agent's dot holds steady outside the strip's own clock.
+/// A tab's avatar — the terminal glyph disc, with the SSH mark hung off its
+/// corner — for surfaces that draw a tab without owning the strip.
 pub(crate) fn avatar(
     id: impl Into<gpui::ElementId>,
     avatar: crate::ui::search::Avatar,
     size: f32,
     cx: &App,
 ) -> gpui::AnyElement {
-    avatar_disc(id, avatar, size, true, true, cx)
+    avatar_disc(id, avatar, size, cx)
 }
 
 fn avatar_disc(
     id: impl Into<gpui::ElementId>,
-    crate::ui::search::Avatar {
-        agent,
-        status,
-        unread,
-        ssh,
-    }: crate::ui::search::Avatar,
+    crate::ui::search::Avatar { ssh }: crate::ui::search::Avatar,
     size: f32,
-    blink_on: bool,
-    badge: bool,
     cx: &App,
 ) -> gpui::AnyElement {
     // The wrapper positions; the disc below carries the radius.
@@ -2857,79 +2532,18 @@ fn avatar_disc(
             .justify_center()
             .rounded_full()
     };
-    match agent {
-        Some(agent) => {
-            let hollow = status == Some(crate::core::cli_agent::AgentStatus::Waiting);
-            let dot = status
-                .filter(|_| badge)
-                .and_then(|s| s.dot_rgb())
-                .map(|rgb| {
-                    // A working agent's dot blinks, so a column of tabs
-                    // says at a glance which ones are still going.
-                    let faded =
-                        status == Some(crate::core::cli_agent::AgentStatus::Working) && !blink_on;
-                    Tty7App::status_dot(rgb, unread, size, cx.theme().background, hollow, faded)
-                });
-            // Which agent this is, and what it wants, were carried entirely
-            // by a brand hue and a nine-pixel dot. Say it in words too.
-            let tip = match agent_status_label(status) {
-                Some(state) => format!("{} — {state}", agent.display_name()),
-                None => agent.display_name().to_string(),
-            };
-            // The disc is a solid fill of the agent's brand on every
-            // row, lit or not: a tint reads as a disabled tab, and the
-            // colour is how the eye tells one agent from another down a
-            // column of twenty.
-            let accent = agent.accent_rgb();
-            let surface = cx.theme().background;
-            base.child(
-                disc()
-                    .bg(gpui::rgb(accent))
-                    // Codex and Grok are both pure black, which is the
-                    // window fill on a dark theme — the disc dissolves and
-                    // leaves the glyph floating. A hairline keeps it a disc
-                    // in any theme.
-                    .when(crate::ui::presets::needs_edge(accent, surface), |d| {
-                        d.border_1().border_color(cx.theme().border)
-                    })
-                    .child(
-                        gpui::svg()
-                            .path(agent.icon_path())
-                            .size(px(size * 0.54))
-                            // SVG assets render as a single-colour mask, so
-                            // the mark's colour comes from the agent rather
-                            // than from the file. The tray icon reads the
-                            // same answer.
-                            .text_color(gpui::rgb(agent.icon_rgb())),
-                    ),
-            )
-            .when_some(dot, |b, dot| b.child(dot))
-            .tooltip(move |window, cx| {
-                gpui_component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
-            })
-            .into_any_element()
-        }
-        None => base
-            .child(
-                disc().bg(cx.theme().muted).child(
-                    gpui::svg()
-                        .path("icons/terminal.svg")
-                        .size(px(size * 0.56))
-                        .text_color(cx.theme().foreground.opacity(0.65)),
-                ),
-            )
-            .when_some(ssh, |b, rgb| {
-                b.child(Tty7App::status_dot(
-                    rgb,
-                    0,
-                    size,
-                    cx.theme().background,
-                    false,
-                    false,
-                ))
-            })
-            .into_any_element(),
-    }
+    base.child(
+        disc().bg(cx.theme().muted).child(
+            gpui::svg()
+                .path("icons/terminal.svg")
+                .size(px(size * 0.56))
+                .text_color(cx.theme().foreground.opacity(0.65)),
+        ),
+    )
+    .when_some(ssh, |b, rgb| {
+        b.child(Tty7App::status_dot(rgb, size, cx.theme().background))
+    })
+    .into_any_element()
 }
 
 #[cfg(test)]
@@ -3297,49 +2911,6 @@ mod tests {
             SpawnWhere::from_modifiers(Modifiers::shift()),
             SpawnWhere::NewTab
         );
-    }
-
-    #[test]
-    fn every_visible_agent_state_has_words_for_it() {
-        use crate::core::cli_agent::AgentStatus;
-        crate::ui::i18n::set_locale("en");
-        // Idle draws no dot, so it has nothing to name.
-        assert_eq!(agent_status_label(None), None);
-        assert_eq!(agent_status_label(Some(AgentStatus::Idle)), None);
-        // Every state that does draw a dot can be read out loud.
-        for status in [
-            AgentStatus::Working,
-            AgentStatus::Waiting,
-            AgentStatus::Done,
-        ] {
-            assert!(status.dot_rgb().is_some());
-            assert!(
-                agent_status_label(Some(status)).is_some_and(|s| !s.is_empty()),
-                "{status:?} paints a dot with no words behind it"
-            );
-        }
-        // Waiting is the state worth acting on; it must not read as Done.
-        assert_ne!(
-            agent_status_label(Some(AgentStatus::Waiting)),
-            agent_status_label(Some(AgentStatus::Done))
-        );
-    }
-
-    #[test]
-    fn a_brand_disc_that_matches_the_window_gets_an_edge() {
-        use crate::ui::presets::needs_edge;
-        let dark: gpui::Hsla = gpui::rgb(0x111111).into();
-        let light: gpui::Hsla = gpui::rgb(0xffffff).into();
-        let codex = crate::core::cli_agent::CLIAgent::Codex.accent_rgb();
-        let claude = crate::core::cli_agent::CLIAgent::Claude.accent_rgb();
-
-        assert_eq!(codex, 0x000000, "Codex's disc is pure black");
-        assert!(
-            needs_edge(codex, dark),
-            "a black disc on a dark window is not a disc"
-        );
-        assert!(!needs_edge(codex, light));
-        assert!(!needs_edge(claude, dark) && !needs_edge(claude, light));
     }
 
     #[test]
@@ -3840,8 +3411,6 @@ mod tests {
             title: crate::terminal::view::DEFAULT_TITLE.to_string(),
             osc_title: None,
             cwd: None,
-            agent: None,
-            status: None,
             live: true,
             panes: 1,
         }
@@ -3988,8 +3557,6 @@ mod tests {
                 title: "zsh".into(),
                 osc_title: None,
                 cwd: Some("/work/repo".into()),
-                agent: None,
-                status: None,
                 live: true,
                 panes: 1,
             };
@@ -4211,51 +3778,5 @@ mod tests {
             !more(&[], &[]),
             "no inventory: the fallback row, nothing more"
         );
-    }
-
-    #[test]
-    fn the_new_tab_menu_names_agents_that_have_actually_been_run() {
-        use crate::core::cli_agent::CLIAgent;
-        let now = 100_000_000u64;
-        let day = 86_400u64;
-        // Already most-used-first, the way `offered_agents` hands them over,
-        // except Amp has never been run and sits between two that have — the
-        // filter has to skip it rather than stop.
-        let offered = [
-            CLIAgent::Claude,
-            CLIAgent::Amp,
-            CLIAgent::Codex,
-            CLIAgent::Gemini,
-            CLIAgent::Aider,
-        ];
-        let usage = used(&[
-            ("claude", 12, now - 2 * day),
-            ("codex", 3, now - day),
-            ("gemini", 1, now - 30 * day),
-            ("aider", 0, now),
-        ]);
-        let named = menu_agents(&offered, &usage, now);
-        assert_eq!(
-            named,
-            vec![CLIAgent::Claude, CLIAgent::Codex, CLIAgent::Gemini],
-            "three that have run fill the cap; a zero count is not a use, and a gap is skipped"
-        );
-        assert!(named.len() < offered.len(), "the rest are the seam row's");
-
-        let none = used(&[]);
-        let named = menu_agents(&offered, &none, now);
-        assert!(named.is_empty(), "installed but never run is not named");
-        assert!(
-            named.len() < offered.len(),
-            "so the section is only the seam"
-        );
-        assert!(menu_agents(&[], &usage, now).is_empty());
-
-        // Every offered agent has been run and they fit: no seam row.
-        let few = [CLIAgent::Claude, CLIAgent::Codex];
-        let two = used(&[("claude", 4, now), ("codex", 1, now)]);
-        let named = menu_agents(&few, &two, now);
-        assert_eq!(named, vec![CLIAgent::Claude, CLIAgent::Codex]);
-        assert_eq!(named.len(), few.len());
     }
 }

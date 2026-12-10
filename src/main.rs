@@ -588,33 +588,13 @@ fn handle_external_opens(urls: Vec<String>, cx: &mut App) {
 
 fn main() {
     let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
-    {
-        if args.first().map(std::ffi::OsString::as_os_str)
-            == Some(std::ffi::OsStr::new("agent-hook"))
-        {
-            if let (Some(agent), Some(event)) = (
-                args.get(1).and_then(|arg| arg.to_str()),
-                args.get(2).and_then(|arg| arg.to_str()),
-            ) {
-                crate::core::agent_hooks::run_agent_hook(agent, event);
-            }
-            return;
-        }
-    }
 
     apply_config_dir_arg(&args);
 
     let daemon = args
         .iter()
         .any(|arg| arg == std::ffi::OsStr::new("--daemon"));
-    let mobile_helper = args
-        .iter()
-        .any(|arg| arg == std::ffi::OsStr::new(tty7_core::daemon::mobile::GATEWAY_FLAG));
-    let role = match (daemon, mobile_helper) {
-        (true, _) => "daemon",
-        (false, true) => "mobile",
-        (false, false) => "gui",
-    };
+    let role = if daemon { "daemon" } else { "gui" };
     crate::core::crash::install(role);
     crate::core::logfile::install(role);
 
@@ -639,17 +619,6 @@ fn main() {
         if let Err(error) = result {
             log::error!("the Explorer context-menu update failed: {error}");
             std::process::exit(1);
-        }
-        return;
-    }
-
-    // The daemon's mobile gateway, run by the daemon as its child: see
-    // `tty7_core::daemon::mobile`.
-    if mobile_helper {
-        let served = tty7_gateway::state::State::open_default()
-            .and_then(tty7_gateway::service::serve_until_stdin_closes);
-        if let Err(e) = served {
-            log::warn!("mobile gateway: {e:#}");
         }
         return;
     }
@@ -719,12 +688,6 @@ fn main() {
     let gui_language = config.gui_language.clone();
     #[cfg(target_os = "macos")]
     apply_font_thicken(config.font_thicken);
-
-    // After the PATH enrichment above, which is what makes the candidate scan
-    // see the user's real PATH rather than the stub a Finder launch inherits —
-    // and before the daemon below, which forks every pane and so must already
-    // carry the CLI's directory in its environment.
-    crate::core::cli_install::install(config.install_cli_on_path);
 
     // Give desktop toasts the tty7 icon and name instead of notify-rust's
     // PowerShell fallback. Best-effort; no-op off Windows.
@@ -814,12 +777,6 @@ fn main() {
         crate::ui::theme::apply_cursor_hide_mode(cx);
         spawn_config_watcher(cx);
         crate::core::update::spawn_check(cx);
-        crate::core::update::install_image_client(cx);
-        cx.background_executor()
-            .spawn(async {
-                crate::core::agent_hooks::refresh_hooks_at_launch();
-            })
-            .detach();
         keymap::init(cx);
         crate::ui::local_link::LocalLink::install(cx);
 

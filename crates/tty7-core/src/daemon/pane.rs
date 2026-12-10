@@ -472,10 +472,6 @@ fn pane_environment(
     let mut env = vec![
         ("TERM".to_string(), "xterm-256color".to_string()),
         ("COLORTERM".to_string(), "truecolor".to_string()),
-        (
-            crate::core::agent_hooks::TTY7_ENV_MARKER.to_string(),
-            version.to_string(),
-        ),
         ("TERM_PROGRAM".to_string(), TERM_PROGRAM_NAME.to_string()),
         ("TERM_PROGRAM_VERSION".to_string(), version.to_string()),
         // tty7 renders OSC 8 links, but `supports-hyperlinks` (Claude Code,
@@ -816,10 +812,6 @@ struct PaneState {
     /// `shell` above, which is the shell-integration state.
     shell_spec: Option<ShellSpec>,
     remote: Option<RemoteContext>,
-    agent: Option<crate::core::cli_agent::CLIAgent>,
-    agent_argv: Option<Vec<String>>,
-    agent_session: Option<crate::core::cli_agent::AgentSessionState>,
-    agent_clock: AgentClock,
     alive: bool,
     exit_code: Option<i32>,
     /// When a reattach last made the program on this pane repaint; see
@@ -827,100 +819,12 @@ struct PaneState {
     last_redraw_nudge: Option<std::time::Instant>,
 }
 
-/// When the agent session last heard from the agent, for the two conclusions
-/// tty7 draws from silence: a turn the user interrupted, and a turn whose end
-/// was lost.
-#[derive(Default)]
-struct AgentClock {
-    /// Bumped by every hook event and every session reset, so a pending
-    /// interrupt can tell whether anything spoke after the key it was armed by.
-    generation: u64,
-    /// The last hook event, or when the sweep first saw a turn it had no
-    /// event time for (a pane carried across a daemon handoff).
-    last_event: Option<std::time::Instant>,
-    /// An interrupt key is already waiting out [`INTERRUPT_SETTLE`].
-    interrupt_pending: bool,
-}
-
-/// How long after an interrupt key a real hook event still gets to speak
-/// first. Agents that do report an interrupt (Kimi's `Interrupt`, a `Stop`
-/// racing the key) do it well inside this.
-const INTERRUPT_SETTLE: Duration = Duration::from_millis(1000);
-
-/// How long a turn may stay on working with no hook event at all before the
-/// status is given up on. Far past any single quiet stretch a live turn has:
-/// Claude's longest tool call is capped at ten minutes, and every other event
-/// — a tool finishing, a permission prompt — resets the clock.
-pub(crate) const AGENT_STALE_AFTER: Duration = Duration::from_secs(30 * 60);
-
-/// Whether one input write is the user asking a running agent to stop: a bare
-/// <kbd>Esc</kbd> or <kbd>Ctrl+C</kbd>, in the legacy encoding or in the
-/// kitty keyboard protocol and xterm `modifyOtherKeys` forms a TUI may have
-/// switched the terminal into. Only a whole write counts — the key arrives on
-/// its own, and a paste that happens to hold `0x03` is not a keypress.
-#[cfg(test)]
-fn is_interrupt_key(bytes: &[u8]) -> bool {
-    interrupt_key(bytes).is_some()
-}
-
-/// Which interrupt key one input write is — see [`is_interrupt_key`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum InterruptKey {
-    Escape,
-    CtrlC,
-}
-
-/// Whether `bytes` stops `agent`'s turn. Grok Build takes only Ctrl+C for
-/// that: its Esc leaves a running turn running, and counting it would call
-/// the turn over while it still works.
-fn interrupts(agent: Option<crate::core::cli_agent::CLIAgent>, bytes: &[u8]) -> bool {
-    match interrupt_key(bytes) {
-        Some(InterruptKey::Escape) => agent != Some(crate::core::cli_agent::CLIAgent::Grok),
-        Some(InterruptKey::CtrlC) => true,
-        None => false,
-    }
-}
-
-fn interrupt_key(bytes: &[u8]) -> Option<InterruptKey> {
-    match bytes {
-        b"\x1b" => return Some(InterruptKey::Escape),
-        b"\x03" | b"\x1b[27;5;99~" => return Some(InterruptKey::CtrlC),
-        _ => {}
-    }
-    let body = bytes
-        .strip_prefix(b"\x1b[")
-        .and_then(|b| b.strip_suffix(b"u"))
-        .and_then(|b| std::str::from_utf8(b).ok())?;
-    let mut fields = body.split(';');
-    let code = fields
-        .next()
-        .and_then(|f| f.split(':').next())
-        .and_then(|c| c.parse::<u32>().ok())?;
-    let mut modifiers = fields.next().unwrap_or("1").split(':');
-    let mods = modifiers
-        .next()
-        .and_then(|m| m.parse::<u32>().ok())
-        .unwrap_or(1);
-    let event = modifiers.next().map_or(Some(1), |e| e.parse::<u32>().ok());
-    if event != Some(1) {
-        return None;
-    }
-    // Caps Lock and Num Lock ride along in the mask without changing the key.
-    const LOCKS: u32 = 64 | 128;
-    let mods = mods.saturating_sub(1) & !LOCKS;
-    match (code, mods) {
-        (27, 0) => Some(InterruptKey::Escape),
-        (99, 4) => Some(InterruptKey::CtrlC),
-        _ => None,
-    }
-}
-
 fn notify(st: &mut PaneState, msg: DaemonMsg) {
     if let Some(sub) = &st.subscriber {
         let _ = sub.send(msg.clone());
     }
     // Status traffic is charged the same budget as output. These messages are
-    // small, but an agent pane emits AgentStatus often enough that an observer
+    // small, but a busy pane emits status frames often enough that an observer
     // which stopped draining would still queue without bound. Being over the
     // line already disqualifies it; the message is not sized individually.
     st.observers.retain(|obs| send_to_observer(obs, &msg, 0));
@@ -1128,7 +1032,6 @@ struct ForegroundProbes {
     /// answer differently.
     group: Box<dyn Fn() -> Option<i32> + Send>,
     remote: Box<dyn Fn() -> Option<RemoteContext> + Send>,
-    agent: Box<dyn Fn() -> Option<Option<(crate::core::cli_agent::CLIAgent, Vec<String>)>> + Send>,
     cwd: Box<dyn Fn() -> Option<PathBuf> + Send>,
 }
 
@@ -1229,7 +1132,6 @@ impl DeathReporter {
             return;
         }
         let subscribed = st.subscriber.is_some();
-        drop_agent_prompt(&mut st);
         notify(&mut st, DaemonMsg::Exited { code });
         drop(st);
         crate::core::machine::observe_pane(pane, |p| p.live = false);
@@ -1433,8 +1335,8 @@ fn lift_out_of_band<'a>(
 ///
 /// The descriptor number and the child pid are the half the kernel keeps for
 /// us. Everything else here was in memory, and memory is exactly what `exec`
-/// replaces — so a pane's screen, its cwd, its prompt state and its agent are
-/// carried across by hand or not at all. See `daemon::handoff`.
+/// replaces — so a pane's screen, its cwd and its prompt state are carried
+/// across by hand or not at all. See `daemon::handoff`.
 #[cfg(unix)]
 pub struct Carried {
     pub id: u64,
@@ -1455,9 +1357,6 @@ pub struct Carried {
     pub at_prompt: bool,
     pub last_exit: Option<i32>,
     pub remote: Option<RemoteContext>,
-    pub agent: Option<crate::core::cli_agent::CLIAgent>,
-    pub agent_argv: Option<Vec<String>>,
-    pub agent_session: Option<crate::core::cli_agent::AgentSessionState>,
     /// The modes the ring dropped off its front, as bytes that switch them
     /// back on. A program sets them once at startup, so after an `exec` a
     /// long-running TUI would otherwise lose its alternate screen, mouse, 2031
@@ -1893,10 +1792,6 @@ impl DaemonPane {
                 modes: TerminalModes::default(),
                 shell_spec: spawn.shell.clone(),
                 remote: spawn.remote.clone(),
-                agent: None,
-                agent_session: None,
-                agent_argv: None,
-                agent_clock: AgentClock::default(),
                 alive: true,
                 exit_code: None,
                 last_redraw_nudge: None,
@@ -1990,7 +1885,6 @@ impl DaemonPane {
         let fg_master = master.clone();
         let group_master = master.clone();
         let remote_master = master.clone();
-        let agent_master = master.clone();
         let cwd_master = master.clone();
         let reader = Self::spawn_reader(
             state,
@@ -2002,7 +1896,6 @@ impl DaemonPane {
             ForegroundProbes {
                 group: Box::new(move || pty_foreground_pgid(&group_master)),
                 remote: Box::new(move || foreground_remote_context(&remote_master)),
-                agent: Box::new(move || foreground_agent(&agent_master)),
                 cwd: Box::new(move || foreground_cwd(&cwd_master, shell_pid)),
             },
             death,
@@ -2049,9 +1942,6 @@ impl DaemonPane {
             at_prompt: st.shell.at_prompt,
             last_exit: st.shell.last_exit_code,
             remote: st.remote.clone(),
-            agent: st.agent,
-            agent_argv: st.agent_argv.clone(),
-            agent_session: st.agent_session.clone(),
             head_modes: st.ring.head_modes.restore_bytes(),
         })
     }
@@ -2131,10 +2021,6 @@ impl DaemonPane {
                 ssh_phase: None,
                 modes,
                 remote: carried.remote,
-                agent: carried.agent,
-                agent_session: carried.agent_session,
-                agent_argv: carried.agent_argv,
-                agent_clock: AgentClock::default(),
                 alive: true,
                 exit_code: None,
                 last_redraw_nudge: None,
@@ -2197,10 +2083,6 @@ impl DaemonPane {
             ssh_phase: None,
             modes: TerminalModes::default(),
             remote: Some(remote),
-            agent: None,
-            agent_session: None,
-            agent_argv: None,
-            agent_clock: AgentClock::default(),
             alive: true,
             exit_code: None,
             last_redraw_nudge: None,
@@ -2249,7 +2131,6 @@ impl DaemonPane {
             ForegroundProbes {
                 group: Box::new(|| None),
                 remote: Box::new(|| None),
-                agent: Box::new(|| None),
                 cwd: Box::new(|| None),
             },
             death,
@@ -2300,7 +2181,6 @@ impl DaemonPane {
         let ForegroundProbes {
             group: foreground_group,
             remote: foreground_remote,
-            agent: foreground_agent_fn,
             cwd: foreground_cwd_fn,
         } = probes;
         std::thread::Builder::new()
@@ -2412,12 +2292,12 @@ impl DaemonPane {
                             let back_at_prompt = signals.shell.iter().any(|s| s.at_prompt);
                             // A new foreground group is a new program in front
                             // — probe for it on its first output. The interval
-                            // alone missed an agent that drew its whole first
+                            // alone missed a program that drew its whole first
                             // screen within it of the prompt it was typed at
                             // and then sat waiting for a key: a launch that
-                            // types the command the moment the shell is up
-                            // did that every time, and the pane never learned
-                            // it was running an agent until something else
+                            // types a full-screen command the moment the shell
+                            // is up did that every time, and the pane never
+                            // learned what it was running until something else
                             // printed.
                             let group = foreground_group();
                             let group_changed = group != last_group;
@@ -2440,17 +2320,13 @@ impl DaemonPane {
                             } else {
                                 None
                             };
-                            let agent = poll_now.then(&foreground_agent_fn).flatten();
                             let probed_cwd = poll_now.then(&foreground_cwd_fn).flatten();
 
                             let tr1 = trace.then(std::time::Instant::now);
                             let may_change_facts = signals.cwd.is_some()
                                 || signals.title.is_some()
-                                || !signals.agent_events.is_empty()
-                                || signals.notification.is_some()
                                 || !signals.shell.is_empty()
                                 || remote.is_some()
-                                || agent.is_some()
                                 || probed_cwd.is_some();
                             // Read off `signals` before `apply_signals` consumes
                             // it; spent after the hop below — see the function.
@@ -2471,9 +2347,6 @@ impl DaemonPane {
                             // must stop us honoring host-local object names. Cheap
                             // and only meaningful when a probe follows.
                             graphics.set_local(st.remote.is_none());
-                            if let Some(agent) = agent {
-                                apply_agent(&mut st, agent);
-                            }
                             apply_probed_cwd(&mut st, probed_cwd);
                             if let Some(tr1) = tr1 {
                                 tr_disp_t += tr1.elapsed();
@@ -2677,69 +2550,6 @@ impl DaemonPane {
         self.state.lock().unwrap().subscriber_epoch == epoch
     }
 
-    pub fn agent_state(&self) -> Option<crate::daemon::control::PaneAgentState> {
-        agent_state_snapshot(&self.state.lock().unwrap())
-    }
-
-    /// See [`expire_stale_agent`].
-    pub fn expire_stale_agent(&self) {
-        expire_stale_agent(&mut self.state.lock().unwrap(), std::time::Instant::now());
-    }
-
-    /// Apply an agent hook's report that came over the socket rather than
-    /// through the pane's output (`ClientMsg::AgentEvent`), exactly as if the
-    /// reader had found it there — once `pid`, the hook, is shown to run
-    /// under this pane's shell. The pane id the hook named came from its
-    /// environment, and a detached `tmux` server or the like carries that
-    /// into processes this pane does not own.
-    pub fn report_agent_event(&self, pid: u32, body: &str) -> Result<(), String> {
-        let shell = self
-            .pty()
-            .and_then(|pty| pty.shell_pid)
-            .ok_or_else(|| format!("pane {} runs no local process", self.id))?;
-        let event = crate::core::cli_agent::parse_agent_event_body(body.as_bytes())
-            .ok_or_else(|| "not an agent event".to_string())?;
-        let running = self.state.lock().unwrap().agent;
-        if !crate::daemon::procinfo::descends_from(pid, shell)
-            && !owns_detached_report(event.agent, running)
-        {
-            return Err(format!("process {pid} does not run in pane {}", self.id));
-        }
-        self.apply_reported_agent_event(event)
-    }
-
-    /// Apply a hook's report this pane was found to own some other way than
-    /// by where the hook runs — see [`codex_report_target`].
-    pub fn apply_reported_agent_event(
-        &self,
-        event: crate::core::cli_agent::AgentEvent,
-    ) -> Result<(), String> {
-        let mut st = self.state.lock().unwrap();
-        if !st.alive {
-            return Err(format!("pane {} is not running", self.id));
-        }
-        let before = observed_facts(&st);
-        apply_agent_signals(&mut st, vec![event], None);
-        let after = observed_facts(&st);
-        drop(st);
-        if !self.shutting_down.load(Ordering::SeqCst) && facts_changed(&before, &after) {
-            publish_facts(self.id, true, after);
-        }
-        Ok(())
-    }
-
-    /// This pane as a report from `agent`'s shared server sees it, for
-    /// [`codex_report_target`].
-    pub fn codex_candidate(&self, agent: crate::core::cli_agent::CLIAgent) -> CodexCandidate {
-        let st = self.state.lock().unwrap();
-        CodexCandidate {
-            pane: self.id,
-            runs_codex: st.alive && st.agent == Some(agent),
-            cwd: st.cwd.clone(),
-            session: st.agent_session.as_ref().and_then(|s| s.session_id.clone()),
-        }
-    }
-
     pub fn gate(&self) -> Arc<OutputGate> {
         self.gate.clone()
     }
@@ -2747,10 +2557,6 @@ impl DaemonPane {
     pub fn write_input(&self, bytes: &[u8]) {
         if bytes.is_empty() {
             return;
-        }
-        let agent = self.state.lock().unwrap().agent;
-        if interrupts(agent, bytes) {
-            arm_interrupt(&self.state);
         }
         if let Ok(mut writer) = self.writer.lock() {
             let _ = writer.write_all(bytes);
@@ -3487,12 +3293,6 @@ fn replay_state(st: &PaneState, subscriber: &Sender<DaemonMsg>, foreground_comma
             phase: phase.clone(),
         });
     }
-    if st.agent.is_some() {
-        send(DaemonMsg::Agent(st.agent));
-    }
-    if st.agent_session.is_some() {
-        send(DaemonMsg::AgentStatus(st.agent_session.clone()));
-    }
     if !st.alive {
         send(DaemonMsg::Exited { code: st.exit_code });
     }
@@ -3664,16 +3464,6 @@ fn observe_subscriber(
     st.observer_seq
 }
 
-fn agent_state_snapshot(st: &PaneState) -> Option<crate::daemon::control::PaneAgentState> {
-    st.agent_session
-        .clone()
-        .map(|state| crate::daemon::control::PaneAgentState {
-            pane_id: st.id,
-            agent: st.agent,
-            state,
-        })
-}
-
 /// What the daemon has learned about a pane that the machine tree wants to
 /// hold. Compared before and after each read, and written out only when it
 /// moved — every field here costs a `PaneFacts` delta to every attached client.
@@ -3681,26 +3471,14 @@ fn agent_state_snapshot(st: &PaneState) -> Option<crate::daemon::control::PaneAg
 struct ObservedFacts {
     cwd: Option<String>,
     osc_title: Option<String>,
-    agent: Option<crate::core::machine::AgentFacts>,
     shell: Option<ShellSpec>,
 }
 
 fn observed_facts(st: &PaneState) -> ObservedFacts {
     let cwd = st.cwd.as_ref().map(|p| p.to_string_lossy().into_owned());
-    let agent = st.agent.map(|agent| crate::core::machine::AgentFacts {
-        agent,
-        session_id: st.agent_session.as_ref().and_then(|s| s.session_id.clone()),
-        launch_argv: st
-            .agent_session
-            .as_ref()
-            .and_then(|s| s.launch_argv.clone())
-            .or_else(|| st.agent_argv.clone()),
-        status: st.agent_session.as_ref().map(|s| s.status),
-    });
     ObservedFacts {
         cwd,
         osc_title: st.osc_title.clone(),
-        agent,
         shell: st.shell_spec.clone(),
     }
 }
@@ -3713,7 +3491,6 @@ fn publish_facts(pane: u64, alive: bool, after: ObservedFacts) {
         // Unlike the others this one is also cleared by a reset, so it is
         // assigned either way.
         p.osc_title = after.osc_title;
-        p.agent = after.agent;
         if after.shell.is_some() {
             p.shell = after.shell;
         }
@@ -3724,26 +3501,7 @@ fn publish_facts(pane: u64, alive: bool, after: ObservedFacts) {
 }
 
 fn facts_changed(before: &ObservedFacts, after: &ObservedFacts) -> bool {
-    before.cwd != after.cwd
-        || before.osc_title != after.osc_title
-        || agent_facts_changed(before.agent.as_ref(), after.agent.as_ref())
-        || before.shell != after.shell
-}
-
-fn agent_facts_changed(
-    before: Option<&crate::core::machine::AgentFacts>,
-    after: Option<&crate::core::machine::AgentFacts>,
-) -> bool {
-    match (before, after) {
-        (None, None) => false,
-        (Some(a), Some(b)) => {
-            a.agent != b.agent
-                || a.session_id != b.session_id
-                || a.launch_argv != b.launch_argv
-                || a.status != b.status
-        }
-        _ => true,
-    }
+    before.cwd != after.cwd || before.osc_title != after.osc_title || before.shell != after.shell
 }
 
 fn apply_signals(st: &mut PaneState, signals: SniffSignals) {
@@ -3759,13 +3517,6 @@ fn apply_signals(st: &mut PaneState, signals: SniffSignals) {
         st.osc_title = (!title.is_empty()).then_some(title);
     }
     for shell in signals.shell {
-        #[cfg(windows)]
-        if shell_mark_capture_changed(&st.shell, &shell) {
-            apply_agent(
-                st,
-                agent_from_shell_mark(&shell, &crate::core::config::agent_detection_aliases()),
-            );
-        }
         st.shell = shell.clone();
         notify(
             st,
@@ -3776,177 +3527,6 @@ fn apply_signals(st: &mut PaneState, signals: SniffSignals) {
             },
         );
     }
-    apply_agent_signals(st, signals.agent_events, signals.notification);
-}
-
-#[cfg_attr(not(windows), allow(dead_code))]
-fn shell_mark_capture_changed(prev: &ShellState, next: &ShellState) -> bool {
-    prev.command != next.command
-}
-
-#[cfg_attr(not(windows), allow(dead_code))]
-fn agent_from_shell_mark(
-    shell: &ShellState,
-    custom: &std::collections::HashMap<String, String>,
-) -> Option<(crate::core::cli_agent::CLIAgent, Vec<String>)> {
-    let cmd = shell.command.as_deref()?;
-    let agent = crate::core::cli_agent::CLIAgent::detect_from_command_with(cmd, custom)?;
-    Some((agent, crate::core::cli_agent::command_argv(cmd)))
-}
-
-/// Start waiting out an interrupt key on a pane whose agent is mid-turn.
-///
-/// The key only *may* have stopped the turn — it also dismisses menus and
-/// clears half-typed input — so nothing changes until [`INTERRUPT_SETTLE`]
-/// passes with no hook event. A guess that still turns out wrong is undone by
-/// the agent's next finished tool ([`AgentSessionState::apply_event`]).
-///
-/// [`AgentSessionState::apply_event`]: crate::core::cli_agent::AgentSessionState::apply_event
-fn arm_interrupt(state: &Arc<Mutex<PaneState>>) {
-    let generation = {
-        let mut st = state.lock().unwrap();
-        let armable = st
-            .agent_session
-            .as_ref()
-            .is_some_and(|s| s.rich && s.mid_turn());
-        if !armable || st.agent_clock.interrupt_pending {
-            return;
-        }
-        st.agent_clock.interrupt_pending = true;
-        st.agent_clock.generation
-    };
-    let waiter = state.clone();
-    let spawned = std::thread::Builder::new()
-        .name("tty7-agent-interrupt".into())
-        .spawn(move || {
-            std::thread::sleep(INTERRUPT_SETTLE);
-            let mut st = waiter.lock().unwrap();
-            settle_interrupt(&mut st, generation);
-        });
-    if spawned.is_err() {
-        state.lock().unwrap().agent_clock.interrupt_pending = false;
-    }
-}
-
-fn settle_interrupt(st: &mut PaneState, armed_at: u64) {
-    st.agent_clock.interrupt_pending = false;
-    if st.agent_clock.generation != armed_at || !st.alive {
-        return;
-    }
-    let Some(sess) = st.agent_session.as_mut().filter(|s| s.mid_turn()) else {
-        return;
-    };
-    let before = sess.status;
-    sess.assume_interrupted();
-    sess.note_transition(Some(before), unix_ms());
-    notify(st, DaemonMsg::AgentStatus(st.agent_session.clone()));
-}
-
-/// Forget what the agent of a pane that has exited was asking: with its
-/// process gone, nothing is left to take an answer.
-fn drop_agent_prompt(st: &mut PaneState) {
-    if st.agent_session.as_mut().is_some_and(|s| s.drop_prompt()) {
-        notify(st, DaemonMsg::AgentStatus(st.agent_session.clone()));
-    }
-}
-
-/// Give up on a turn that has said nothing for [`AGENT_STALE_AFTER`]. Run by
-/// the daemon's periodic sweep, since a silent pane produces nothing that
-/// would otherwise wake anything up to notice.
-fn expire_stale_agent(st: &mut PaneState, now: std::time::Instant) {
-    let working = st
-        .agent_session
-        .as_ref()
-        .is_some_and(|s| s.status == crate::core::cli_agent::AgentStatus::Working);
-    if !working {
-        return;
-    }
-    let since = *st.agent_clock.last_event.get_or_insert(now);
-    if now.saturating_duration_since(since) < AGENT_STALE_AFTER {
-        return;
-    }
-    if let Some(sess) = st.agent_session.as_mut() {
-        let before = sess.status;
-        sess.assume_stale();
-        sess.note_transition(Some(before), unix_ms());
-    }
-    notify(st, DaemonMsg::AgentStatus(st.agent_session.clone()));
-}
-
-fn apply_agent_signals(
-    st: &mut PaneState,
-    events: Vec<crate::core::cli_agent::AgentEvent>,
-    notification: Option<String>,
-) {
-    use crate::core::cli_agent::{AgentSessionState, AgentStatus};
-
-    if events.is_empty() && notification.is_none() {
-        return;
-    }
-    let before = st.agent_session.clone();
-    let now_ms = unix_ms();
-
-    for event in &events {
-        // A hook names the agent that emitted it. Once this pane has a
-        // foreground agent, a different one's session id must not land here:
-        // omp forking with a Claude UUID is "session not found".
-        if let (Some(current), Some(from)) = (st.agent, event.agent)
-            && current != from
-        {
-            continue;
-        }
-        if st.agent.is_none() && event.agent.is_some() {
-            st.agent = event.agent;
-            notify(st, DaemonMsg::Agent(st.agent));
-        }
-        st.agent_clock.generation = st.agent_clock.generation.wrapping_add(1);
-        st.agent_clock.last_event = Some(std::time::Instant::now());
-        // Stamped per event: a status that moves and comes back within one
-        // batch (Done, a new prompt, Done again) began a fresh spell.
-        let sess = st
-            .agent_session
-            .get_or_insert_with(AgentSessionState::default);
-        let was = sess.status;
-        sess.apply_event(event);
-        sess.note_transition(Some(was), now_ms);
-    }
-
-    if let Some(body) = notification
-        && st.agent.is_some()
-        && !st.agent_session.as_ref().is_some_and(|s| s.rich)
-    {
-        let sess = st
-            .agent_session
-            .get_or_insert_with(AgentSessionState::default);
-        sess.status = AgentStatus::Waiting;
-        sess.message = Some(body);
-    }
-
-    if let (Some(sess), Some(argv)) = (&mut st.agent_session, &st.agent_argv)
-        && sess.launch_argv.is_none()
-    {
-        sess.launch_argv = Some(argv.clone());
-    }
-
-    // The notification-only path, and a session this batch created.
-    if let Some(sess) = st.agent_session.as_mut() {
-        sess.note_transition(before.as_ref().map(|b| b.status), now_ms);
-    }
-
-    if st.agent_session != before {
-        notify(st, DaemonMsg::AgentStatus(st.agent_session.clone()));
-    }
-}
-
-/// Wall-clock milliseconds, for the [`AgentSessionState::since_ms`] stamp a
-/// client reads back as an age. Not an `Instant`: the stamp crosses the
-/// socket and survives a handoff to the next daemon.
-///
-/// [`AgentSessionState::since_ms`]: crate::core::cli_agent::AgentSessionState::since_ms
-fn unix_ms() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_millis() as u64)
 }
 
 fn apply_probed_cwd(st: &mut PaneState, probed: Option<PathBuf>) {
@@ -3961,89 +3541,6 @@ fn apply_probed_cwd(st: &mut PaneState, probed: Option<PathBuf>) {
     }
     notify(st, DaemonMsg::Cwd(probed.clone()));
     st.cwd = Some(probed);
-}
-
-/// Whether a report from a process outside the pane it names still belongs
-/// to it, because the agent it is about runs its hooks there by design.
-///
-/// Prime Agent's TUI hands each session to a background daemon — started by
-/// the first session, detached, and outliving it — which runs that session's
-/// extensions, tty7's bridge among them, with the environment of the TUI that
-/// asked for it. The report's `$TTY7_PANE` is therefore right while the
-/// process is never under the pane's shell. Taking it on the pane's word is
-/// safe as long as that pane is running Prime Agent itself.
-fn owns_detached_report(
-    reported: Option<crate::core::cli_agent::CLIAgent>,
-    running: Option<crate::core::cli_agent::CLIAgent>,
-) -> bool {
-    use crate::core::cli_agent::CLIAgent;
-    reported == Some(CLIAgent::PrimeAgent) && running == reported
-}
-
-/// A pane as a Codex hook report sees it: whether Codex runs in it, where,
-/// and which session it last reported.
-#[derive(Debug, Clone)]
-pub struct CodexCandidate {
-    pub pane: u64,
-    pub runs_codex: bool,
-    pub cwd: Option<PathBuf>,
-    pub session: Option<String>,
-}
-
-/// The pane a Codex hook's report belongs to.
-///
-/// Codex runs its hooks in its app-server: one background process that every
-/// Codex session on the machine talks to, started by whichever session came
-/// first and outliving it. A hook therefore carries that first session's
-/// environment — its `$TTY7_PANE` — and runs under that pane's shell only for
-/// as long as that session lasts, so neither says which pane the report is
-/// about. The report does: its session, then its directory. A pane that has
-/// already reported the session owns it; otherwise it is the one pane running
-/// Codex in that directory, or among every Codex pane when none runs there
-/// (`codex -C` leaves the shell elsewhere). Of several, a session `/new`
-/// started (`cleared`) goes to one that had a session before and any other to
-/// one yet to report, and the named pane breaks a tie that still stands.
-/// `None` is no pane, or no telling which.
-///
-/// jcode is built the same way — its sessions share one background server
-/// that runs every session's hooks with the environment of whichever client
-/// started it — so its reports take the same road, with `runs_codex` meaning
-/// "runs jcode".
-pub fn codex_report_target(
-    panes: &[CodexCandidate],
-    named: u64,
-    session: Option<&str>,
-    cwd: Option<&Path>,
-    cleared: bool,
-) -> Option<u64> {
-    let codex = || panes.iter().filter(|p| p.runs_codex);
-    if let Some(session) = session
-        && let Some(owner) = codex().find(|p| p.session.as_deref() == Some(session))
-    {
-        return Some(owner.pane);
-    }
-    let here: Vec<&CodexCandidate> = codex()
-        .filter(|p| {
-            cwd.zip(p.cwd.as_deref())
-                .is_some_and(|(cwd, c)| same_dir(c, cwd))
-        })
-        .collect();
-    let pool = if here.is_empty() {
-        codex().collect()
-    } else {
-        here
-    };
-    let likely: Vec<&CodexCandidate> = pool
-        .iter()
-        .copied()
-        .filter(|p| p.session.is_some() == cleared)
-        .collect();
-    let pool = if likely.is_empty() { pool } else { likely };
-    match pool.as_slice() {
-        [only] => Some(only.pane),
-        [] => None,
-        several => several.iter().find(|p| p.pane == named).map(|p| p.pane),
-    }
 }
 
 fn same_dir(a: &Path, b: &Path) -> bool {
@@ -4113,79 +3610,6 @@ fn apply_remote_context(st: &mut PaneState, remote: Option<RemoteContext>) {
 /// from it" (#840).
 fn latch_remote_prompt(st: &mut PaneState, saw_prompt_mark: bool) {
     st.remote_prompt_seen |= saw_prompt_mark && st.remote.is_some();
-}
-
-fn apply_agent(
-    st: &mut PaneState,
-    detected: Option<(crate::core::cli_agent::CLIAgent, Vec<String>)>,
-) {
-    let (agent, argv) = match detected {
-        Some((agent, argv)) => (Some(agent), Some(argv)),
-        None => (None, None),
-    };
-    if st.agent == agent {
-        stamp_launch_argv(st, argv);
-        seed_resumed_session(st);
-        return;
-    }
-    // The session belongs to whoever was in the foreground. Switching from
-    // Claude to omp (or back to the shell) must not keep the previous id.
-    if st.agent_session.is_some() {
-        st.agent_session = None;
-        st.agent_clock.generation = st.agent_clock.generation.wrapping_add(1);
-        st.agent_clock.last_event = None;
-        notify(st, DaemonMsg::AgentStatus(None));
-    }
-    if agent.is_none() {
-        st.agent_argv = None;
-    }
-    notify(st, DaemonMsg::Agent(agent));
-    st.agent = agent;
-    stamp_launch_argv(st, argv);
-    seed_resumed_session(st);
-}
-
-/// Take the session id off a command line that resumes one by name, for an
-/// agent that would otherwise not say which until its first turn (#1260).
-/// Only fills a gap: an id the agent reported itself always stands.
-fn seed_resumed_session(st: &mut PaneState) {
-    let (Some(agent), Some(argv)) = (st.agent, st.agent_argv.as_ref()) else {
-        return;
-    };
-    if st
-        .agent_session
-        .as_ref()
-        .is_some_and(|s| s.session_id.is_some())
-    {
-        return;
-    }
-    let Some(id) = agent.resumed_session_id(argv) else {
-        return;
-    };
-    let argv = argv.clone();
-    let sess = st
-        .agent_session
-        .get_or_insert_with(crate::core::cli_agent::AgentSessionState::default);
-    sess.session_id = Some(id);
-    sess.launch_argv.get_or_insert(argv);
-    notify(st, DaemonMsg::AgentStatus(st.agent_session.clone()));
-}
-
-fn stamp_launch_argv(st: &mut PaneState, argv: Option<Vec<String>>) {
-    let Some(argv) = argv else { return };
-    if argv.is_empty() {
-        return;
-    }
-    if st.agent_argv.as_ref() == Some(&argv) {
-        return;
-    }
-    st.agent_argv = Some(argv.clone());
-    if let Some(sess) = &mut st.agent_session
-        && sess.launch_argv.as_ref() != Some(&argv)
-    {
-        sess.launch_argv = Some(argv);
-        notify(st, DaemonMsg::AgentStatus(st.agent_session.clone()));
-    }
 }
 
 fn foreground_command_running(
@@ -4299,32 +3723,6 @@ fn foreground_remote_context(
     None
 }
 
-#[cfg(any(target_os = "macos", target_os = "linux"))]
-fn foreground_agent(
-    master: &Mutex<Option<Box<dyn MasterPty + Send>>>,
-) -> Option<Option<(crate::core::cli_agent::CLIAgent, Vec<String>)>> {
-    let detect = || {
-        let pid = master
-            .lock()
-            .ok()
-            .and_then(|m| m.as_ref().and_then(|m| m.process_group_leader()))?;
-        let argv = crate::daemon::remote::foreground_argv(pid)?;
-        let agent = crate::core::cli_agent::CLIAgent::detect_from_argv_with(
-            &argv,
-            &crate::core::config::agent_detection_aliases(),
-        )?;
-        Some((agent, argv))
-    };
-    Some(detect())
-}
-
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
-fn foreground_agent(
-    _master: &Mutex<Option<Box<dyn MasterPty + Send>>>,
-) -> Option<Option<(crate::core::cli_agent::CLIAgent, Vec<String>)>> {
-    None
-}
-
 #[derive(Default, Clone, PartialEq, Eq)]
 struct ShellState {
     active: bool,
@@ -4352,8 +3750,6 @@ struct SniffSignals {
     /// one, the same way the GUI's terminal treats it.
     title: Option<String>,
     shell: Vec<ShellState>,
-    agent_events: Vec<crate::core::cli_agent::AgentEvent>,
-    notification: Option<String>,
 }
 
 struct OscSniffer {
@@ -4362,16 +3758,14 @@ struct OscSniffer {
     /// Whether the title the pane is showing still belongs to something that
     /// is running — see [`crate::core::osc::TitleLifetime`] (#889).
     title_life: crate::core::osc::TitleLifetime,
-    notes: crate::core::osc::Notifications,
 }
 
 impl OscSniffer {
     fn new() -> Self {
         Self {
-            tok: OscTokenizer::new(&[b"0", b"2", b"7", b"133", b"9", b"99", b"777"]),
+            tok: OscTokenizer::new(&[b"0", b"2", b"7", b"133"]),
             shell: ShellState::default(),
             title_life: crate::core::osc::TitleLifetime::default(),
-            notes: crate::core::osc::Notifications::default(),
         }
     }
 
@@ -4379,7 +3773,6 @@ impl OscSniffer {
         let mut signals = SniffSignals::default();
         let shell = &mut self.shell;
         let title_life = &mut self.title_life;
-        let notes = &mut self.notes;
         self.tok.feed(bytes, |payload| {
             // In stream order, so that a shell which re-titles itself right
             // after the `D` mark gets the last word over the retirement.
@@ -4398,12 +3791,6 @@ impl OscSniffer {
                         }
                         _ => signals.shell.push(shell.clone()),
                     }
-                }
-            } else if let Some(event) = crate::core::cli_agent::parse_agent_event(payload) {
-                signals.agent_events.push(event);
-            } else if let Some((title, body)) = notes.parse(payload) {
-                if title.as_deref() != Some(crate::core::cli_agent::AGENT_EVENT_SENTINEL) {
-                    signals.notification = Some(body);
                 }
             }
         });
@@ -4531,24 +3918,6 @@ fn hex_val(b: u8) -> Option<u8> {
 
 #[cfg(test)]
 mod tests {
-
-    /// Only Prime Agent's daemon reports from outside the pane, and only to a
-    /// pane running Prime Agent.
-    #[test]
-    fn a_detached_report_is_taken_only_from_prime_agent_in_its_own_pane() {
-        use super::owns_detached_report;
-        use crate::core::cli_agent::CLIAgent;
-        let prime = Some(CLIAgent::PrimeAgent);
-        assert!(owns_detached_report(prime, prime));
-        assert!(!owns_detached_report(prime, None));
-        assert!(!owns_detached_report(prime, Some(CLIAgent::Pi)));
-        assert!(!owns_detached_report(
-            Some(CLIAgent::Pi),
-            Some(CLIAgent::Pi)
-        ));
-        assert!(!owns_detached_report(None, prime));
-    }
-
     /// A pane inherits the directory the last one *reported* — the logical
     /// path, `/tmp/x` and not the `/private/tmp/x` the kernel resolves it to.
     /// `cwd()` alone loses that: the shell falls back to `getcwd()` and one
@@ -4663,132 +4032,6 @@ mod tests {
         let _ = std::fs::remove_file(&file);
     }
 
-    /// A hook's report that arrives over the socket lands like one read off
-    /// the output — but only from a process that runs in the pane.
-    #[cfg(any(target_os = "macos", target_os = "linux"))]
-    #[test]
-    fn a_codex_report_finds_its_pane_by_session_then_directory() {
-        let pane = |pane: u64, codex: bool, cwd: &str, session: Option<&str>| CodexCandidate {
-            pane,
-            runs_codex: codex,
-            cwd: Some(PathBuf::from(cwd)),
-            session: session.map(str::to_string),
-        };
-        let panes = [
-            pane(1, true, "/work/a", Some("s-a")),
-            pane(2, true, "/work/b", None),
-            pane(3, false, "/work/b", None),
-            pane(4, true, "/work/c", Some("s-c")),
-            pane(5, true, "/work/c", None),
-        ];
-        let target = |named: u64, session: Option<&str>, cwd: &str| {
-            codex_report_target(&panes, named, session, Some(Path::new(cwd)), false)
-        };
-
-        // The app-server was started in pane 1, so every hook names it.
-        assert_eq!(target(1, Some("s-a"), "/work/a"), Some(1));
-        assert_eq!(
-            target(1, Some("s-c"), "/work/elsewhere"),
-            Some(4),
-            "a reported session stays with its pane"
-        );
-        assert_eq!(
-            target(1, Some("s-new"), "/work/b"),
-            Some(2),
-            "a new session goes to the one Codex pane in its directory"
-        );
-        assert_eq!(
-            target(1, Some("s-new"), "/work/c"),
-            Some(5),
-            "of two there, the one yet to report a session"
-        );
-        assert_eq!(
-            target(1, Some("s-next"), "/work/a"),
-            Some(1),
-            "a new session in a pane that had one before (/new) is still that pane's"
-        );
-        assert_eq!(
-            codex_report_target(&panes, 1, Some("s-c2"), Some(Path::new("/work/c")), true),
-            Some(4),
-            "but a session /new started goes to the one that had a session"
-        );
-        assert_eq!(
-            target(1, Some("s-new"), "/work/none"),
-            None,
-            "a directory no pane runs Codex in leaves every fresh pane in the running"
-        );
-        let elsewhere = [
-            pane(1, true, "/work/a", Some("s-a")),
-            pane(2, true, "/home", None),
-        ];
-        assert_eq!(
-            codex_report_target(
-                &elsewhere,
-                1,
-                Some("s-b"),
-                Some(Path::new("/work/b")),
-                false
-            ),
-            Some(2),
-            "codex -C: the one Codex pane yet to report, not the app-server's"
-        );
-
-        let twins = [
-            pane(6, true, "/work/d", None),
-            pane(7, true, "/work/d", None),
-        ];
-        let twin = |named| {
-            codex_report_target(&twins, named, Some("s"), Some(Path::new("/work/d")), false)
-        };
-        assert_eq!(twin(7), Some(7), "a tie goes to the pane the hook named");
-        assert_eq!(twin(1), None, "and is no one's otherwise");
-    }
-
-    #[test]
-    fn a_hook_report_counts_only_from_inside_the_pane() {
-        let (tx, rx) = mpsc::channel();
-        let pane = DaemonPane::spawn(
-            1,
-            Some(PathBuf::from("/")),
-            ws(80, 24),
-            Some(ShellSpec {
-                program: "sh".into(),
-                args: vec!["-c".into(), "exec cat".into()],
-                args_are_tty7_defaults: false,
-            }),
-            None,
-            None,
-            None,
-            false,
-            || {},
-        )
-        .expect("spawn pane");
-        pane.attach(tx);
-        let shell = pane.pty().and_then(|p| p.shell_pid).expect("shell pid");
-        let body = r#"{"v":1,"agent":"claude","event":"prompt-submit","session_id":"s-1"}"#;
-
-        let outsider = pane.report_agent_event(std::process::id(), body);
-        let garbled = pane.report_agent_event(shell, "{not json");
-        let applied = pane.report_agent_event(shell, body);
-        let mut status = None;
-        while let Ok(msg) = rx.recv_timeout(std::time::Duration::from_millis(200)) {
-            if let DaemonMsg::AgentStatus(s) = msg {
-                status = s;
-            }
-        }
-        pane.kill();
-
-        assert!(
-            outsider.is_err(),
-            "the test runner does not run in the pane"
-        );
-        assert!(garbled.is_err());
-        assert_eq!(applied, Ok(()));
-        let status = status.expect("the report reached the pane's subscribers");
-        assert_eq!(status.status, crate::core::cli_agent::AgentStatus::Working);
-        assert_eq!(status.session_id.as_deref(), Some("s-1"));
-    }
-
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     #[test]
     fn live_pane_reports_an_uninstrumented_shells_cwd() {
@@ -4833,48 +4076,6 @@ mod tests {
             Some(target),
             "a pane whose shell emits no OSC 7 must still report where it \
              actually is — this is what a new tab inherits (issue #187)"
-        );
-    }
-
-    #[cfg(any(target_os = "macos", target_os = "linux"))]
-    #[test]
-    fn live_pty_child_argv_detects_the_agent() {
-        use portable_pty::{CommandBuilder, PtySize, native_pty_system};
-
-        let pty = native_pty_system()
-            .openpty(PtySize {
-                rows: 24,
-                cols: 80,
-                pixel_width: 0,
-                pixel_height: 0,
-            })
-            .expect("openpty");
-        let mut cmd = CommandBuilder::new("bash");
-        cmd.args(["-c", "exec -a codex cat"]);
-        let mut child = pty.slave.spawn_command(cmd).expect("spawn child");
-        let master = Mutex::new(Some(pty.master));
-
-        let mut detected = None;
-        for _ in 0..200 {
-            if let Some(agent) = foreground_agent(&master).flatten() {
-                detected = Some(agent);
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
-        let _ = child.kill();
-        let _ = child.wait();
-
-        let (agent, argv) = detected.expect("agent detected from live PTY child");
-        assert_eq!(
-            agent,
-            crate::core::cli_agent::CLIAgent::Codex,
-            "a live PTY child with argv[0]=codex must be detected as Codex"
-        );
-        assert_eq!(
-            argv.first().map(String::as_str),
-            Some("codex"),
-            "the observed argv rides along with the detection"
         );
     }
 
@@ -5693,7 +4894,7 @@ mod tests {
 
     /// The tree's only source of the name a window actually shows on a tab. A
     /// tokenizer that does not list 0 and 2 sniffs nothing here, and the
-    /// switcher goes back to calling every agent tab "Claude Code".
+    /// switcher falls back to naming tabs after their programs.
     #[test]
     fn sniff_osc_title() {
         let mut s = OscSniffer::new();
@@ -5810,8 +5011,9 @@ mod tests {
         assert_eq!(st.osc_title, None, "an empty title clears, not blanks");
     }
 
-    /// #889: the tab went on reading "✳ fixing the switcher" long after Claude
-    /// Code had exited and the pane was back at its own prompt, because
+    /// #889: the tab went on reading "✳ fixing the switcher" long after the
+    /// program that set it had exited and the pane was back at its own prompt,
+    /// because
     /// nothing in the pane path ever retired an OSC 0/2 — only another one
     /// replaced it. The `D` mark says the command that wrote it is over.
     #[test]
@@ -5933,31 +5135,21 @@ mod tests {
     }
 
     #[test]
-    fn sniff_osc133_command_capture_drives_agent_detection() {
-        let custom = std::collections::HashMap::new();
+    fn sniff_osc133_command_capture() {
         let mut s = OscSniffer::new();
 
         let c = s.feed(b"\x1b]133;C;claude%20--help\x07");
         let shell = c.shell.last().unwrap();
         assert!(!shell.at_prompt);
         assert_eq!(shell.command.as_deref(), Some("claude --help"));
-        assert_eq!(
-            agent_from_shell_mark(shell, &custom),
-            Some((
-                crate::core::cli_agent::CLIAgent::Claude,
-                vec!["claude".to_string(), "--help".to_string()],
-            ))
-        );
 
         let d = s.feed(b"\x1b]133;D;0\x07");
         let shell = d.shell.last().unwrap();
         assert_eq!(shell.command, None);
-        assert_eq!(agent_from_shell_mark(shell, &custom), None);
 
         let c = s.feed(b"\x1b]133;C;git%20status\x07");
         let shell = c.shell.last().unwrap();
         assert_eq!(shell.command.as_deref(), Some("git status"));
-        assert_eq!(agent_from_shell_mark(shell, &custom), None);
 
         let c = s.feed(b"\x1b]133;C\x07");
         assert_eq!(c.shell.last().unwrap().command, None);
@@ -5976,62 +5168,6 @@ mod tests {
 
         let c = s.feed(b"\x1b]133;C;%20%20\x07");
         assert_eq!(c.shell.last().unwrap().command, None);
-    }
-
-    #[test]
-    fn shell_mark_agent_detection_keeps_launch_argv_for_resume() {
-        let custom = std::collections::HashMap::new();
-        let mut s = OscSniffer::new();
-
-        let c = s.feed(b"\x1b]133;C;claude%20--dangerously-skip-permissions\x07");
-        let (agent, argv) = agent_from_shell_mark(c.shell.last().unwrap(), &custom).unwrap();
-        assert_eq!(agent, crate::core::cli_agent::CLIAgent::Claude);
-        assert_eq!(
-            agent.resume_command("abc-123", Some(&argv)).as_deref(),
-            Some("claude --dangerously-skip-permissions --resume abc-123")
-        );
-
-        // Case must survive capture: a lowercased path or model name would
-        // replay the wrong flags.
-        let c = s.feed(b"\x1b]133;C;claude%20--model%20Opus\x07");
-        let (agent, argv) = agent_from_shell_mark(c.shell.last().unwrap(), &custom).unwrap();
-        assert_eq!(argv, ["claude", "--model", "Opus"]);
-        assert_eq!(
-            agent.resume_command("abc", Some(&argv)).as_deref(),
-            Some("claude --model Opus --resume abc")
-        );
-
-        // PowerShell call-operator launches keep working end to end.
-        let c = s.feed(b"\x1b]133;C;%26%20%22C%3A%5Ctools%5Cclaude.exe%22%20--continue\x07");
-        let (agent, argv) = agent_from_shell_mark(c.shell.last().unwrap(), &custom).unwrap();
-        assert_eq!(agent, crate::core::cli_agent::CLIAgent::Claude);
-        assert_eq!(argv, [r"C:\tools\claude.exe", "--continue"]);
-        assert_eq!(
-            agent.resume_command("abc", Some(&argv)).as_deref(),
-            Some("claude --resume abc"),
-            "stale session flags are dropped, not replayed"
-        );
-    }
-
-    #[test]
-    fn sniff_osc133_stray_marks_do_not_reapply_mark_detection() {
-        let mut s = OscSniffer::new();
-
-        let mut prev = ShellState::default();
-        let c = s.feed(b"\x1b]133;C;.%5Cdev.ps1\x07").shell.pop().unwrap();
-        assert!(shell_mark_capture_changed(&prev, &c));
-        assert_eq!(
-            agent_from_shell_mark(&c, &std::collections::HashMap::new()),
-            None
-        );
-        prev = c;
-
-        let ab = s.feed(b"\x1b]133;A\x1b]133;B\x07").shell.pop().unwrap();
-        assert!(!shell_mark_capture_changed(&prev, &ab));
-        prev = ab;
-
-        let d = s.feed(b"\x1b]133;D;0\x07").shell.pop().unwrap();
-        assert!(shell_mark_capture_changed(&prev, &d));
     }
 
     #[test]
@@ -6372,374 +5508,16 @@ mod tests {
             ssh_phase: None,
             modes: TerminalModes::default(),
             remote: None,
-            agent: None,
-            agent_session: None,
-            agent_argv: None,
-            agent_clock: AgentClock::default(),
             alive,
             exit_code: None,
             last_redraw_nudge: None,
         }
     }
 
-    #[test]
-    fn interrupt_keys_are_recognised_in_every_encoding() {
-        for key in [
-            &b"\x1b"[..],
-            b"\x03",
-            b"\x1b[27u",
-            b"\x1b[27;1u",
-            b"\x1b[27;1:1u",
-            b"\x1b[27;65u",
-            b"\x1b[99;5u",
-            b"\x1b[99;5:1u",
-            b"\x1b[99:67;5u",
-            b"\x1b[27;5;99~",
-        ] {
-            assert!(is_interrupt_key(key), "{key:?}");
-        }
-        for key in [
-            &b"\x1b[A"[..],
-            b"\x1b\x1b",
-            b"\x1b[27;1:3u",
-            b"\x1b[27;3u",
-            b"\x1b[99u",
-            b"\x1b[99;6u",
-            b"abc\x03",
-            b"\x1b[13u",
-            b"q",
-        ] {
-            assert!(!is_interrupt_key(key), "{key:?}");
-        }
-    }
-
-    /// Grok Build's Esc does not stop its turn; its Ctrl+C does.
-    #[test]
-    fn grok_builds_turn_is_stopped_by_ctrl_c_alone() {
-        use crate::core::cli_agent::CLIAgent;
-        let grok = Some(CLIAgent::Grok);
-        assert!(!interrupts(grok, b"\x1b"));
-        assert!(!interrupts(grok, b"\x1b[27;1:1u"));
-        assert!(interrupts(grok, b"\x03"));
-        assert!(interrupts(grok, b"\x1b[99;5u"));
-        assert!(interrupts(Some(CLIAgent::Pi), b"\x1b"));
-        assert!(interrupts(None, b"\x1b"));
-    }
-
-    fn working_session() -> crate::core::cli_agent::AgentSessionState {
-        crate::core::cli_agent::AgentSessionState {
-            status: crate::core::cli_agent::AgentStatus::Working,
-            rich: true,
-            ..Default::default()
-        }
-    }
-
-    #[test]
-    fn an_interrupt_settles_only_if_nothing_spoke_after_it() {
-        use crate::core::cli_agent::AgentStatus;
-
-        let mut st = test_state(true);
-        st.agent_session = Some(working_session());
-        st.agent_clock.interrupt_pending = true;
-        let armed = st.agent_clock.generation;
-        settle_interrupt(&mut st, armed);
-        let sess = st.agent_session.as_ref().unwrap();
-        assert_eq!(sess.status, AgentStatus::Done);
-        assert!(sess.inferred);
-        assert!(!st.agent_clock.interrupt_pending);
-
-        let mut st = test_state(true);
-        st.agent_session = Some(working_session());
-        let armed = st.agent_clock.generation;
-        st.agent_clock.generation += 1;
-        settle_interrupt(&mut st, armed);
-        assert_eq!(
-            st.agent_session.as_ref().unwrap().status,
-            AgentStatus::Working,
-            "a hook event after the key has the last word"
-        );
-
-        let mut st = test_state(false);
-        st.agent_session = Some(working_session());
-        let armed = st.agent_clock.generation;
-        settle_interrupt(&mut st, armed);
-        assert_eq!(
-            st.agent_session.as_ref().unwrap().status,
-            AgentStatus::Working,
-            "a dead pane is left to its exit report"
-        );
-    }
-
-    #[test]
-    fn an_interrupt_arms_once_and_only_mid_turn() {
-        let state = Arc::new(Mutex::new(test_state(true)));
-        arm_interrupt(&state);
-        assert!(
-            !state.lock().unwrap().agent_clock.interrupt_pending,
-            "no agent"
-        );
-
-        state.lock().unwrap().agent_session = Some(crate::core::cli_agent::AgentSessionState {
-            rich: false,
-            ..working_session()
-        });
-        arm_interrupt(&state);
-        assert!(
-            !state.lock().unwrap().agent_clock.interrupt_pending,
-            "a status without hooks behind it has no Stop to miss"
-        );
-
-        state.lock().unwrap().agent_session = Some(working_session());
-        arm_interrupt(&state);
-        assert!(state.lock().unwrap().agent_clock.interrupt_pending);
-    }
-
-    #[test]
-    fn a_turn_silent_past_the_limit_goes_idle() {
-        use crate::core::cli_agent::AgentStatus;
-
-        let now = std::time::Instant::now();
-        let mut st = test_state(true);
-        st.agent_session = Some(working_session());
-
-        expire_stale_agent(&mut st, now);
-        assert_eq!(
-            st.agent_clock.last_event,
-            Some(now),
-            "a turn with no event time starts the clock rather than expiring"
-        );
-        expire_stale_agent(&mut st, now + AGENT_STALE_AFTER - Duration::from_secs(1));
-        assert_eq!(
-            st.agent_session.as_ref().unwrap().status,
-            AgentStatus::Working
-        );
-
-        expire_stale_agent(&mut st, now + AGENT_STALE_AFTER);
-        let sess = st.agent_session.as_ref().unwrap();
-        assert_eq!(sess.status, AgentStatus::Idle);
-        assert!(sess.inferred);
-    }
-
-    /// A pane that exits while its agent asks something leaves nothing to
-    /// answer it: the prompt goes, and subscribers hear so.
-    #[test]
-    fn an_exited_pane_drops_its_agents_prompt() {
-        use crate::core::cli_agent::{
-            AgentPrompt, AgentPromptKind, AgentSessionState, AgentStatus,
-        };
-
-        let mut st = test_state(true);
-        drop_agent_prompt(&mut st);
-        assert!(st.agent_session.is_none());
-
-        st.agent_session = Some(AgentSessionState {
-            status: AgentStatus::Waiting,
-            rich: true,
-            prompt: Some(AgentPrompt {
-                id: "toolu_1".into(),
-                kind: AgentPromptKind::Permission {
-                    tool: "Bash".into(),
-                    summary: "ls".into(),
-                    detail: None,
-                },
-            }),
-            ..Default::default()
-        });
-        drop_agent_prompt(&mut st);
-        let sess = st.agent_session.as_ref().unwrap();
-        assert_eq!(sess.prompt, None);
-        assert_eq!(sess.status, AgentStatus::Waiting);
-    }
-
-    #[test]
-    fn hook_events_restart_the_agent_clock() {
-        use crate::core::cli_agent::{AgentEvent, AgentEventKind};
-
-        let mut st = test_state(true);
-        let before = st.agent_clock.generation;
-        apply_agent_signals(
-            &mut st,
-            vec![AgentEvent {
-                agent: None,
-                kind: AgentEventKind::PromptSubmit,
-                session_id: None,
-                message: None,
-                cwd: None,
-                source: None,
-                readout: Default::default(),
-                prompt: None,
-            }],
-            None,
-        );
-        assert_ne!(st.agent_clock.generation, before);
-        assert!(st.agent_clock.last_event.is_some());
-    }
-
-    #[test]
-    fn a_status_that_leaves_and_returns_in_one_batch_is_restamped() {
-        use crate::core::cli_agent::{AgentEvent, AgentEventKind, AgentSessionState, AgentStatus};
-
-        let event = |kind| AgentEvent {
-            agent: None,
-            kind,
-            session_id: None,
-            message: None,
-            cwd: None,
-            source: None,
-            readout: Default::default(),
-            prompt: None,
-        };
-        let mut st = test_state(true);
-        st.agent_session = Some(AgentSessionState {
-            status: AgentStatus::Done,
-            since_ms: Some(1),
-            ..Default::default()
-        });
-        apply_agent_signals(
-            &mut st,
-            vec![
-                event(AgentEventKind::PromptSubmit),
-                event(AgentEventKind::Stop),
-            ],
-            None,
-        );
-        let sess = st.agent_session.as_ref().unwrap();
-        assert_eq!(sess.status, AgentStatus::Done);
-        assert!(
-            sess.since_ms.is_some_and(|ms| ms > 1),
-            "a new turn finished, so its Done is not the old one"
-        );
-    }
-
-    #[test]
-    fn observed_facts_prefer_the_sessions_argv_and_carry_its_status() {
-        use crate::core::cli_agent::{AgentSessionState, AgentStatus, CLIAgent};
-
-        let mut st = test_state(true);
-        assert_eq!(
-            observed_facts(&st),
-            ObservedFacts {
-                cwd: None,
-                osc_title: None,
-                agent: None,
-                shell: None,
-            }
-        );
-
-        st.cwd = Some(PathBuf::from("/work/api"));
-        st.agent = Some(CLIAgent::Claude);
-        st.agent_argv = Some(vec!["claude".into()]);
-        st.agent_session = Some(AgentSessionState {
-            status: AgentStatus::Working,
-            session_id: Some("sess-1".into()),
-            launch_argv: Some(vec!["claude".into(), "--model".into(), "opus".into()]),
-            ..Default::default()
-        });
-
-        let facts = observed_facts(&st);
-        assert_eq!(facts.cwd.as_deref(), Some("/work/api"));
-        let agent = facts.agent.expect("an agent in the foreground is a fact");
-        assert_eq!(agent.agent, CLIAgent::Claude);
-        assert_eq!(agent.session_id.as_deref(), Some("sess-1"));
-        assert_eq!(
-            agent.launch_argv.as_deref(),
-            Some(&["claude".to_string(), "--model".into(), "opus".into()][..]),
-            "the session's own argv outranks the identity poll's capture"
-        );
-        assert_eq!(agent.status, Some(AgentStatus::Working));
-
-        st.agent_session = None;
-        let facts = observed_facts(&st);
-        assert_eq!(
-            facts.agent.unwrap().launch_argv.as_deref(),
-            Some(&["claude".to_string()][..])
-        );
-    }
-
-    #[test]
-    fn a_pane_killed_with_its_agent_keeps_the_facts_a_resume_needs() {
-        use crate::core::cli_agent::{AgentSessionState, CLIAgent};
-        use crate::core::machine::{
-            AgentFacts, MACHINE_FILE, MachineStore, OBSERVE_SLOT, PaneSeed, publish_observations,
-            withdraw_observations,
-        };
-
-        const PANE: u64 = 77;
-        let _slot = OBSERVE_SLOT.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = tempfile::TempDir::new().unwrap();
-        let store = MachineStore::open(dir.path().join(MACHINE_FILE));
-        let ws = store.workspace_create(None, None, None).unwrap();
-        store
-            .tab_create(
-                ws.id,
-                None,
-                PaneSeed {
-                    pane: PANE,
-                    cwd: Some("/work/api".to_string()),
-                    ssh_spec: None,
-                    agent: Some(AgentFacts {
-                        agent: CLIAgent::Claude,
-                        session_id: Some("sess-1".to_string()),
-                        launch_argv: Some(vec!["claude".to_string()]),
-                        status: None,
-                    }),
-                    shell: None,
-                },
-                None,
-                None,
-            )
-            .unwrap();
-        publish_observations(&store);
-
-        let run = |shutting_down: bool| {
-            let mut state = test_state(true);
-            state.id = PANE;
-            state.agent = Some(CLIAgent::Claude);
-            state.agent_session = Some(AgentSessionState {
-                session_id: Some("sess-1".to_string()),
-                ..Default::default()
-            });
-            DaemonPane::spawn_reader(
-                Arc::new(Mutex::new(state)),
-                Arc::new(AtomicBool::new(shutting_down)),
-                Arc::new(OutputGate::new()),
-                Box::new(std::io::Cursor::new(b"\x1b]133;D;0\x07".to_vec())),
-                null_writer(),
-                || false,
-                ForegroundProbes {
-                    group: Box::new(|| None),
-                    remote: Box::new(|| None),
-                    agent: Box::new(|| Some(None)),
-                    cwd: Box::new(|| None),
-                },
-                Arc::new(DeathReporter::new(|| {})),
-            )
-            .join()
-            .unwrap();
-        };
-
-        run(true);
-        let kept = store
-            .pane(PANE)
-            .expect("the record outlives the pane")
-            .agent
-            .expect("a teardown must not report the agent away");
-        assert_eq!(kept.session_id.as_deref(), Some("sess-1"));
-
-        run(false);
-        assert!(
-            store.pane(PANE).unwrap().agent.is_none(),
-            "an agent that left a pane still in use is a fact, and clears"
-        );
-
-        withdraw_observations();
-    }
-
     /// The whole path a title takes into the tree: sniffed out of the pane's
     /// own output, kept on its state, and written to the record every other
     /// viewer reads. Nothing else can name the tabs of a workspace this process
-    /// does not own — without this the switcher fell back to the agent, and
-    /// every tab of a workspace running one read "Claude Code".
+    /// does not own.
     #[test]
     fn a_pane_title_reaches_the_machine_tree() {
         use crate::core::machine::{
@@ -6771,7 +5549,6 @@ mod tests {
                 ForegroundProbes {
                     group: Box::new(|| None),
                     remote: Box::new(|| None),
-                    agent: Box::new(|| Some(None)),
                     cwd: Box::new(|| None),
                 },
                 Arc::new(DeathReporter::new(|| {})),
@@ -6795,7 +5572,7 @@ mod tests {
     }
 
     /// Claude Code ends its OSC 11 theme query with DA1 and waits for both.
-    /// Started in a pane no window shows (an agent woken at launch), it got
+    /// Started in a pane no window shows, it got
     /// neither and never checked the theme again.
     #[test]
     fn a_detached_pane_answers_its_queries_and_an_attached_one_leaves_them_to_the_client() {
@@ -6861,206 +5638,6 @@ mod tests {
     fn a_detached_colour_scheme_query_reports_the_theme_the_window_last_drew() {
         assert_eq!(detached_reply(Query::ColorScheme, true), b"\x1b[?997;1n");
         assert_eq!(detached_reply(Query::ColorScheme, false), b"\x1b[?997;2n");
-    }
-
-    #[test]
-    fn sentinel_events_drive_agent_session_state() {
-        use crate::core::cli_agent::{AgentStatus, CLIAgent};
-
-        let mut st = test_state(true);
-        let (tx, rx) = mpsc::channel();
-        st.subscriber = Some(tx);
-
-        let mut sniffer = OscSniffer::new();
-        let stream = concat!(
-            "\x1b]777;notify;tty7://cli-agent;",
-            r#"{"v":1,"agent":"claude","event":"session-start","session_id":"sid-9"}"#,
-            "\x07",
-            "\x1b]777;notify;tty7://cli-agent;",
-            r#"{"v":1,"agent":"claude","event":"prompt-submit"}"#,
-            "\x07",
-        );
-        apply_signals(&mut st, sniffer.feed(stream.as_bytes()));
-
-        assert_eq!(st.agent, Some(CLIAgent::Claude));
-        let sess = st.agent_session.clone().expect("session state exists");
-        assert_eq!(sess.status, AgentStatus::Working);
-        assert_eq!(sess.session_id.as_deref(), Some("sid-9"));
-        assert!(sess.rich);
-
-        assert!(matches!(
-            rx.try_recv(),
-            Ok(DaemonMsg::Agent(Some(CLIAgent::Claude)))
-        ));
-        assert!(matches!(
-            rx.try_recv(),
-            Ok(DaemonMsg::AgentStatus(Some(s))) if s.status == AgentStatus::Working
-        ));
-
-        let waiting = concat!(
-            "\x1b]777;notify;tty7://cli-agent;",
-            r#"{"event":"notification","message":"Claude needs your permission to use Bash"}"#,
-            "\x07",
-        );
-        apply_signals(&mut st, sniffer.feed(waiting.as_bytes()));
-        assert_eq!(
-            st.agent_session.as_ref().unwrap().status,
-            AgentStatus::Waiting
-        );
-        assert!(matches!(
-            rx.try_recv(),
-            Ok(DaemonMsg::AgentStatus(Some(s))) if s.message.as_deref().unwrap().contains("permission")
-        ));
-
-        apply_agent(&mut st, None);
-        assert!(st.agent_session.is_none());
-        assert!(matches!(rx.try_recv(), Ok(DaemonMsg::AgentStatus(None))));
-        assert!(matches!(rx.try_recv(), Ok(DaemonMsg::Agent(None))));
-    }
-
-    #[test]
-    fn a_foreign_agent_hook_does_not_replace_the_foreground_session() {
-        use crate::core::cli_agent::CLIAgent;
-
-        let mut st = test_state(true);
-        let mut sniffer = OscSniffer::new();
-        let omp = concat!(
-            "\x1b]777;notify;tty7://cli-agent;",
-            r#"{"v":1,"agent":"omp","event":"session-start","session_id":"01a0d21f-2f79-72e0-bb16-d6d908aaa6e0"}"#,
-            "\x07",
-        );
-        apply_signals(&mut st, sniffer.feed(omp.as_bytes()));
-        assert_eq!(st.agent, Some(CLIAgent::OhMyPi));
-
-        let claude = concat!(
-            "\x1b]777;notify;tty7://cli-agent;",
-            r#"{"v":1,"agent":"claude","event":"session-start","session_id":"e18a20ff-4c8c-4b94-867b-dd4b79032a6c"}"#,
-            "\x07",
-        );
-        apply_signals(&mut st, sniffer.feed(claude.as_bytes()));
-        assert_eq!(
-            st.agent_session.as_ref().unwrap().session_id.as_deref(),
-            Some("01a0d21f-2f79-72e0-bb16-d6d908aaa6e0"),
-            "a Claude hook on an omp pane must not steal the session id"
-        );
-
-        apply_agent(&mut st, Some((CLIAgent::Claude, vec!["claude".into()])));
-        assert!(
-            st.agent_session.is_none(),
-            "switching the foreground agent drops the previous session"
-        );
-    }
-
-    #[test]
-    fn a_resumed_codex_session_keeps_its_id_before_the_first_turn() {
-        use crate::core::cli_agent::CLIAgent;
-        let argv = |s: &str| s.split(' ').map(String::from).collect::<Vec<_>>();
-
-        let mut st = test_state(true);
-        apply_agent(
-            &mut st,
-            Some((CLIAgent::Codex, argv("codex resume 0199a1b2-c3d4 --yolo"))),
-        );
-        let sess = st
-            .agent_session
-            .clone()
-            .expect("the resume names a session");
-        assert_eq!(sess.session_id.as_deref(), Some("0199a1b2-c3d4"));
-        assert_eq!(
-            sess.launch_argv.as_deref(),
-            Some(&argv("codex resume 0199a1b2-c3d4 --yolo")[..])
-        );
-
-        // The agent's own report still wins once it arrives.
-        let mut sniffer = OscSniffer::new();
-        let start = concat!(
-            "\x1b]777;notify;tty7://cli-agent;",
-            r#"{"v":1,"agent":"codex","event":"session-start","session_id":"0199-reported"}"#,
-            "\x07",
-        );
-        apply_signals(&mut st, sniffer.feed(start.as_bytes()));
-        assert_eq!(
-            st.agent_session.as_ref().unwrap().session_id.as_deref(),
-            Some("0199-reported")
-        );
-        apply_agent(
-            &mut st,
-            Some((CLIAgent::Codex, argv("codex resume 0199a1b2-c3d4 --yolo"))),
-        );
-        assert_eq!(
-            st.agent_session.as_ref().unwrap().session_id.as_deref(),
-            Some("0199-reported"),
-            "a seeded id never overwrites a reported one"
-        );
-
-        let mut st = test_state(true);
-        apply_agent(
-            &mut st,
-            Some((CLIAgent::Codex, argv("codex resume --last"))),
-        );
-        assert!(st.agent_session.is_none(), "--last names no session");
-        apply_agent(&mut st, Some((CLIAgent::Codex, argv("codex"))));
-        assert!(st.agent_session.is_none(), "a fresh launch has no id yet");
-    }
-
-    #[test]
-    fn a_kitty_notification_marks_a_hookless_agent_waiting() {
-        use crate::core::cli_agent::{AgentStatus, CLIAgent};
-
-        let mut st = test_state(true);
-        st.agent = Some(CLIAgent::Claude);
-        let mut sniffer = OscSniffer::new();
-        apply_signals(
-            &mut st,
-            sniffer.feed(
-                b"\x1b]99;i=7:d=0:p=title;Claude Code\x07\x1b]99;i=7:p=body;Claude needs your permission\x07\x1b]99;i=7:d=1:a=focus;\x07",
-            ),
-        );
-        let sess = st.agent_session.clone().unwrap();
-        assert_eq!(sess.status, AgentStatus::Waiting);
-        assert_eq!(
-            sess.message.as_deref(),
-            Some("Claude needs your permission")
-        );
-    }
-
-    #[test]
-    fn opaque_notifications_only_fall_back_when_no_rich_state() {
-        use crate::core::cli_agent::{AgentSessionState, AgentStatus, CLIAgent};
-
-        let mut st = test_state(true);
-        let mut sniffer = OscSniffer::new();
-        apply_signals(&mut st, sniffer.feed(b"\x1b]9;Build finished\x07"));
-        assert!(st.agent_session.is_none());
-
-        st.agent = Some(CLIAgent::Codex);
-        apply_signals(
-            &mut st,
-            sniffer.feed(b"\x1b]9;Codex wants to run tests\x07"),
-        );
-        let sess = st.agent_session.clone().unwrap();
-        assert_eq!(sess.status, AgentStatus::Waiting);
-        assert!(!sess.rich);
-
-        st.agent_session = Some(AgentSessionState {
-            status: AgentStatus::Working,
-            message: None,
-            session_id: Some("sid".into()),
-            launch_argv: None,
-            rich: true,
-            cwd: None,
-            activity: 0,
-            turns: 0,
-            inferred: false,
-            readout: Default::default(),
-            since_ms: None,
-            prompt: None,
-        });
-        apply_signals(&mut st, sniffer.feed(b"\x1b]9;noise\x07"));
-        assert_eq!(
-            st.agent_session.as_ref().unwrap().status,
-            AgentStatus::Working
-        );
     }
 
     #[test]
@@ -7898,33 +6475,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn agent_state_snapshot_reports_only_panes_with_a_session() {
-        use crate::core::cli_agent::{AgentSessionState, AgentStatus, CLIAgent};
-
-        let mut st = test_state(true);
-        st.id = 42;
-        assert_eq!(agent_state_snapshot(&st), None);
-
-        st.agent = Some(CLIAgent::Claude);
-        assert_eq!(
-            agent_state_snapshot(&st),
-            None,
-            "a detected agent without session state is not yet a fact worth listing"
-        );
-
-        st.agent_session = Some(AgentSessionState {
-            status: AgentStatus::Waiting,
-            session_id: Some("sess-1".into()),
-            ..Default::default()
-        });
-        let snap = agent_state_snapshot(&st).expect("a session state is the fact");
-        assert_eq!(snap.pane_id, 42);
-        assert_eq!(snap.agent, Some(CLIAgent::Claude));
-        assert_eq!(snap.state.status, AgentStatus::Waiting);
-        assert_eq!(snap.state.session_id.as_deref(), Some("sess-1"));
-    }
-
     /// The foreground probe only ever runs on output, and the prompt a shell
     /// draws after a command is the last output a pane produces until the user
     /// types again. So an `ssh` that exited inside the poll interval used to
@@ -7981,7 +6531,6 @@ mod tests {
             ForegroundProbes {
                 group: Box::new(|| None),
                 remote,
-                agent: Box::new(|| None),
                 cwd: Box::new(|| None),
             },
             Arc::new(DeathReporter::new(|| {})),
@@ -8029,7 +6578,6 @@ mod tests {
             ForegroundProbes {
                 group: Box::new(|| None),
                 remote: Box::new(|| None),
-                agent: Box::new(|| None),
                 cwd: Box::new(|| None),
             },
             Arc::new(DeathReporter::new(move || {
@@ -8134,7 +6682,6 @@ mod tests {
             ForegroundProbes {
                 group: Box::new(|| None),
                 remote: Box::new(|| None),
-                agent: Box::new(|| None),
                 cwd: Box::new(|| None),
             },
             Arc::new(DeathReporter::new(|| {})),
@@ -8232,7 +6779,6 @@ mod tests {
             ForegroundProbes {
                 group: Box::new(|| None),
                 remote: Box::new(|| None),
-                agent: Box::new(|| None),
                 cwd: Box::new(|| None),
             },
             death.clone(),
@@ -8270,7 +6816,6 @@ mod tests {
             ForegroundProbes {
                 group: Box::new(|| None),
                 remote: Box::new(|| None),
-                agent: Box::new(|| None),
                 cwd: Box::new(|| None),
             },
             death.clone(),
@@ -8341,7 +6886,6 @@ mod tests {
             ForegroundProbes {
                 group: Box::new(|| None),
                 remote: Box::new(|| None),
-                agent: Box::new(|| None),
                 cwd: Box::new(|| None),
             },
             Arc::new(DeathReporter::new(|| {})),
@@ -8441,7 +6985,6 @@ mod tests {
             ForegroundProbes {
                 group: Box::new(|| None),
                 remote: Box::new(|| None),
-                agent: Box::new(|| None),
                 cwd: Box::new(|| None),
             },
             Arc::new(DeathReporter::new(|| {})),
@@ -8523,7 +7066,6 @@ mod tests {
             ForegroundProbes {
                 group: Box::new(|| None),
                 remote: Box::new(|| None),
-                agent: Box::new(|| None),
                 cwd: Box::new(|| None),
             },
             Arc::new(DeathReporter::new(|| {})),
@@ -8561,7 +7103,6 @@ mod tests {
             ForegroundProbes {
                 group: Box::new(|| None),
                 remote: Box::new(|| None),
-                agent: Box::new(|| None),
                 cwd: Box::new(|| None),
             },
             Arc::new(DeathReporter::new(|| {})),
@@ -8613,7 +7154,6 @@ mod tests {
             ForegroundProbes {
                 group: Box::new(|| None),
                 remote: Box::new(|| None),
-                agent: Box::new(|| None),
                 cwd: Box::new(|| Some(PathBuf::from("/Users/alice/dev/tty7"))),
             },
             Arc::new(DeathReporter::new(|| {})),
@@ -8645,7 +7185,6 @@ mod tests {
             ForegroundProbes {
                 group: Box::new(|| None),
                 remote: Box::new(|| None),
-                agent: Box::new(|| None),
                 cwd: Box::new(|| None),
             },
             Arc::new(DeathReporter::new(move || dead_tx.send(()).unwrap())),
@@ -8672,7 +7211,6 @@ mod tests {
             ForegroundProbes {
                 group: Box::new(|| None),
                 remote: Box::new(|| None),
-                agent: Box::new(|| None),
                 cwd: Box::new(|| None),
             },
             Arc::new(DeathReporter::new(move || {
@@ -8740,11 +7278,6 @@ mod tests {
         assert_eq!(env.get("FORCE_HYPERLINK").map(String::as_str), Some("1"));
         assert_eq!(
             env.get("TERM_PROGRAM_VERSION").map(String::as_str),
-            Some(version)
-        );
-        assert_eq!(
-            env.get(crate::core::agent_hooks::TTY7_ENV_MARKER)
-                .map(String::as_str),
             Some(version)
         );
         assert_eq!(
@@ -9149,18 +7682,10 @@ mod tests {
     }
 
     #[test]
-    fn spawned_shell_carries_the_tty7_marker() {
+    fn spawned_shell_carries_the_tty7_pane_and_workspace() {
         let cmd = build_shell_command(None, &Some(PathBuf::from("/tmp")), 42, Some("ws-main"))
             .expect("build default shell command")
             .0;
-        let tty7 = cmd
-            .get_env(crate::core::agent_hooks::TTY7_ENV_MARKER)
-            .and_then(|v| v.to_str());
-        assert_eq!(
-            tty7,
-            Some(env!("CARGO_PKG_VERSION")),
-            "the daemon must inject TTY7 into every spawned shell"
-        );
         assert_eq!(
             cmd.get_env(TTY7_PANE_ENV).and_then(|v| v.to_str()),
             Some("42"),
@@ -9236,11 +7761,11 @@ mod tests {
         assert_eq!(st.cwd, Some(PathBuf::from("/tmp/x")));
     }
 
-    /// A quick launch types the agent's command the moment the shell is up, so
-    /// the agent's whole first screen can land inside the poll interval of the
-    /// prompt it was typed at — and then it waits for a key, printing nothing
-    /// more. Probing only on the interval, the pane never found out an agent
-    /// was running. A change of foreground process group now probes at once.
+    /// A launch that types a full-screen command the moment the shell is up
+    /// draws its whole first screen inside the poll interval of the prompt it
+    /// was typed at — and then it waits for a key, printing nothing more.
+    /// Probing only on the interval, the pane never found out what it was
+    /// running. A change of foreground process group now probes at once.
     #[test]
     fn a_new_foreground_group_is_probed_inside_the_poll_interval() {
         struct Chunks(std::collections::VecDeque<Vec<u8>>);
@@ -9269,7 +7794,7 @@ mod tests {
                 // Plain output, no prompt marks: only the interval or the
                 // group can trigger a probe.
                 Box::new(Chunks(
-                    [b"$ ".to_vec(), b"agent screen".to_vec()]
+                    [b"$ ".to_vec(), b"full screen".to_vec()]
                         .into_iter()
                         .collect(),
                 )),
@@ -9278,11 +7803,10 @@ mod tests {
                 ForegroundProbes {
                     group: Box::new(move || groups.lock().unwrap().next()),
                     remote: Box::new(|| None),
-                    agent: Box::new(move || {
+                    cwd: Box::new(move || {
                         counted.fetch_add(1, Ordering::SeqCst);
                         None
                     }),
-                    cwd: Box::new(|| None),
                 },
                 Arc::new(DeathReporter::new(|| {})),
             );

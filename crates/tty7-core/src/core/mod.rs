@@ -1,12 +1,8 @@
-pub mod agent_history;
-pub mod agent_hooks;
-pub mod cli_agent;
 pub mod clipboard;
 pub mod codename;
 pub mod config;
 pub mod crash;
 pub mod git;
-pub mod github;
 pub mod gitignore;
 pub mod group_key;
 #[allow(dead_code)]
@@ -17,7 +13,6 @@ pub mod machine;
 pub mod osc;
 pub mod paste;
 pub mod path_spelling;
-pub mod pending_prompt;
 pub mod proc;
 pub mod session;
 pub mod shell_quote;

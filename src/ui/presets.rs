@@ -101,7 +101,6 @@ impl Global for Interactions {}
 pub mod state {
     pub const HOVER: f32 = 1.18;
     pub const SELECTED: f32 = 1.30;
-    pub const PRESSED: f32 = 1.55;
     pub const CURSOR: f32 = 1.70;
     /// The side panels' own, lighter rungs (see `Theme::panel_surface`).
     /// A panel lists many rows at once, and at the window's 1.30 the current
@@ -118,7 +117,6 @@ pub struct Surface {
     pub base: u32,
     pub hover: u32,
     pub selected: u32,
-    pub pressed: u32,
     /// The top rung. No surface paints it today; the ladder tests hold the
     /// rungs below it apart against it.
     #[cfg_attr(not(test), allow(dead_code))]
@@ -284,7 +282,6 @@ impl Theme {
             base,
             hover: raise(base, fg, state::HOVER),
             selected,
-            pressed: raise(base, fg, state::PRESSED),
             cursor: raise(base, fg, state::CURSOR),
             text_resting,
             text_selected: stepped_ink(selected, base, fg, text_resting),
@@ -588,15 +585,6 @@ pub(crate) fn caret_ink(caret: Hsla, background: Hsla, foreground: Hsla) -> Hsla
     } else {
         foreground
     }
-}
-
-/// Whether a filled shape needs a hairline to stay a shape. A brand colour is a
-/// fixed value; a theme background is not, and pure black on a dark window is
-/// no shape at all.
-pub(crate) fn needs_edge(fill: u32, surface: Hsla) -> bool {
-    let rgb = crate::terminal::palette::hsla_to_rgb(surface);
-    let packed = (rgb.r as u32) << 16 | (rgb.g as u32) << 8 | rgb.b as u32;
-    contrast(fill, packed) < 1.25
 }
 
 /// Whether a surface is dark enough that a halo cut in its own colour stops
@@ -1811,11 +1799,6 @@ mod tests {
                     "{}/{name}: hover is only {hover_base:.2}:1 from the surface",
                     t.id
                 );
-                assert!(
-                    contrast(sf.pressed, sf.base) > sel_base,
-                    "{}/{name}: pressed must read past selected",
-                    t.id
-                );
             }
         }
     }
@@ -1835,11 +1818,6 @@ mod tests {
                 assert!(
                     sel_base >= state::PANEL_SELECTED - 0.02 && sel_base > hover_base,
                     "{}/{name}: selected is only {sel_base:.2}:1 from the surface",
-                    t.id
-                );
-                assert!(
-                    contrast(sf.pressed, sf.base) > sel_base,
-                    "{}/{name}: pressed must read past selected",
                     t.id
                 );
             }

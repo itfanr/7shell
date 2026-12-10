@@ -18,7 +18,6 @@ use crate::terminal::prompt_reflow::{PromptBreak, PromptMark};
 
 use std::collections::VecDeque;
 
-use crate::core::cli_agent::{AgentSessionState, AgentStatus, CLIAgent};
 use crate::core::config::CursorStyle as ConfigCursorStyle;
 use crate::core::osc::{Note, NoteBudget, OscTokenizer, TitleEffect, TitleLifetime};
 use crate::daemon::protocol::{
@@ -68,35 +67,10 @@ struct ShellState {
     cycle: u64,
 }
 
-/// The pane's agent status as the client last heard it, plus how it heard it.
-///
-/// A reattach — the app restarting onto panes the daemon kept alive, or a
-/// dropped link coming back — has the daemon replay the pane's *stored* status
-/// as an ordinary `AgentStatus` frame ([`crate::daemon`]'s `replay_state`).
-/// Nothing on the wire distinguishes it from a live transition, and a client
-/// that reads it as one concludes that every restored agent finished its turn
-/// in the instant the window opened. `replayed` is that distinction, kept in
-/// the same lock as the value it describes so a reader can never observe the
-/// status without also learning where it came from.
-#[derive(Default)]
-struct AgentSlot {
-    state: Option<AgentSessionState>,
-    /// `state` arrived as an attach replay and no one has adopted it yet.
-    /// Cleared by the first taker — the view adopts it as a baseline rather
-    /// than as an edge.
-    replayed: bool,
-}
-
 struct ReaderSignals {
     cwd: Arc<Mutex<Option<PathBuf>>>,
     shell: Arc<Mutex<ShellState>>,
     remote: Arc<Mutex<Option<RemoteContext>>>,
-    agent: Arc<Mutex<Option<CLIAgent>>>,
-    agent_session: Arc<Mutex<AgentSlot>>,
-    /// Whether this link still owes us the attach replay. The reader keeps it
-    /// as a plain local: a link's replay is a property of that link's stream
-    /// position, and nothing outside the reader thread ever needs to read it.
-    awaiting_replay: bool,
     exited: Arc<AtomicBool>,
     child_exited: Arc<AtomicBool>,
     zle_reading: Arc<AtomicBool>,
@@ -585,10 +559,6 @@ pub struct RemoteTerminal {
     pub exited: bool,
     size: TermSize,
     synced_size: bool,
-    /// This link reattached to a pane that was already running rather than
-    /// spawning a fresh one, so whatever it reports first — an agent in the
-    /// foreground included — predates this client.
-    reattached: bool,
     /// The `(cell_w, cell_h)` last sent to the daemon, in device pixels. Tracked
     /// alongside `size` so a display-scale change still reaches the child even
     /// when the grid dimensions are unchanged.
@@ -620,8 +590,6 @@ pub struct RemoteTerminal {
     /// password under the user as well, so the auth sheet needs this too.
     ssh_user: Option<String>,
     auto_supplied_password: bool,
-    agent: Arc<Mutex<Option<CLIAgent>>>,
-    agent_session: Arc<Mutex<AgentSlot>>,
     /// Kitty-graphics images placed on this pane's grid (issue #213).
     /// Written by the reader thread from out-of-band `Image`/`DeleteImage`
     /// frames, read by the paint path — only the client holds the grid the
@@ -886,7 +854,7 @@ impl RemoteTerminal {
             Err(e) => return Err(e),
         };
         let mut term =
-            Self::from_stream_parts(stream, size, buffered, PtySource::for_route(route), true)?;
+            Self::from_stream_parts(stream, size, buffered, PtySource::for_route(route))?;
         term.route = route.clone();
         term.watch_leases();
         Ok(term)
@@ -934,17 +902,6 @@ impl RemoteTerminal {
 
         let read_half = stream.try_clone()?;
 
-        // A relink keeps the view, and the view keeps the status it last saw
-        // before the link dropped. That is already a baseline, and the better
-        // one: if the agent finished its turn while the link was down, the
-        // daemon's replayed `Done` against the view's `Working` is exactly the
-        // edge the reader must be told about. So the relink's replay is read
-        // as a live report, and a cold-attach mark nobody took yet is dropped
-        // rather than left to swallow that edge.
-        if let Ok(mut guard) = self.agent_session.lock() {
-            guard.replayed = false;
-        }
-
         self.exited_flag.store(false, Ordering::SeqCst);
         self.exited = false;
         {
@@ -968,12 +925,6 @@ impl RemoteTerminal {
                 cwd: self.cwd.clone(),
                 shell: self.shell_state.clone(),
                 remote: self.remote_context.clone(),
-                agent: self.agent.clone(),
-                agent_session: self.agent_session.clone(),
-                // The daemon does replay the stored status down this link, but
-                // the view already has a baseline from before the drop — see
-                // above.
-                awaiting_replay: false,
                 exited: self.exited_flag.clone(),
                 child_exited: self.child_exited.clone(),
                 zle_reading: self.zle_reading.clone(),
@@ -1017,12 +968,11 @@ impl RemoteTerminal {
     /// daemon replaying state the pane already had.
     #[cfg(test)]
     pub(super) fn from_stream_reattached(stream: Stream, size: TermSize) -> anyhow::Result<Self> {
-        Self::from_stream_parts(
+        Self::from_stream_with(
             stream,
             size,
             Vec::new(),
             PtySource::for_route(&PaneRoute::Local),
-            true,
         )
     }
 
@@ -1043,21 +993,14 @@ impl RemoteTerminal {
         buffered: Vec<u8>,
         pty: PtySource,
     ) -> anyhow::Result<Self> {
-        Self::from_stream_parts(stream, size, buffered, pty, false)
+        Self::from_stream_parts(stream, size, buffered, pty)
     }
 
-    /// `awaiting_replay` says this link is an attach rather than a spawn, and
-    /// so that the frames at the head of its stream describe a pane that was
-    /// already running — see [`AgentSlot`]. It has to be decided here rather
-    /// than set on the returned terminal: the reader starts inside this
-    /// function, and against a daemon that answers promptly the replay can be
-    /// parsed before the caller gets its value back.
     fn from_stream_parts(
         stream: Stream,
         size: TermSize,
         buffered: Vec<u8>,
         pty: PtySource,
-        awaiting_replay: bool,
     ) -> anyhow::Result<Self> {
         let read_half = stream.try_clone()?;
         let write_half = stream;
@@ -1076,8 +1019,6 @@ impl RemoteTerminal {
         let cwd: Arc<Mutex<Option<PathBuf>>> = Arc::new(Mutex::new(None));
         let shell_state: Arc<Mutex<ShellState>> = Arc::new(Mutex::new(ShellState::default()));
         let remote_context: Arc<Mutex<Option<RemoteContext>>> = Arc::new(Mutex::new(None));
-        let agent: Arc<Mutex<Option<CLIAgent>>> = Arc::new(Mutex::new(None));
-        let agent_session: Arc<Mutex<AgentSlot>> = Arc::new(Mutex::new(AgentSlot::default()));
         let exited_flag = Arc::new(AtomicBool::new(false));
         let child_exited = Arc::new(AtomicBool::new(false));
         let zle_reading = Arc::new(AtomicBool::new(false));
@@ -1105,9 +1046,6 @@ impl RemoteTerminal {
                 cwd: cwd.clone(),
                 shell: shell_state.clone(),
                 remote: remote_context.clone(),
-                agent: agent.clone(),
-                agent_session: agent_session.clone(),
-                awaiting_replay,
                 exited: exited_flag.clone(),
                 child_exited: child_exited.clone(),
                 zle_reading: zle_reading.clone(),
@@ -1137,7 +1075,6 @@ impl RemoteTerminal {
             exited: false,
             size,
             synced_size: false,
-            reattached: awaiting_replay,
             synced_cell: (0, 0),
             resize_sent_at: None,
             link,
@@ -1154,8 +1091,6 @@ impl RemoteTerminal {
             ssh_endpoint: None,
             ssh_user: None,
             auto_supplied_password: false,
-            agent,
-            agent_session,
             images,
             clipboard_writes,
             osc_notes,
@@ -1225,9 +1160,6 @@ impl RemoteTerminal {
                     cwd,
                     shell,
                     remote,
-                    agent,
-                    agent_session,
-                    awaiting_replay,
                     exited: exited_flag,
                     child_exited,
                     zle_reading,
@@ -1243,7 +1175,6 @@ impl RemoteTerminal {
                     local_conpty,
                     color_scheme_updates,
                 } = signals;
-                let mut awaiting_replay = awaiting_replay;
                 crate::core::threads::promote_to_user_interactive();
                 let mut stream = read_half;
                 let mut processor: ansi::Processor = ansi::Processor::new();
@@ -1585,15 +1516,9 @@ impl RemoteTerminal {
                             }
                             DaemonMsg::Output(bytes) => {
                                 // Live output only ever follows the whole
-                                // replay (the daemon sends the stored status
+                                // replay (the daemon sends its stored state
                                 // last, and the stream keeps that order), so
-                                // the first frame here ends the window in which
-                                // a status can still be a replayed one. Without
-                                // this, a pane that had no agent session to
-                                // replay would keep the window open until some
-                                // agent it ran *later* reported for the first
-                                // time, and that report would be discounted.
-                                awaiting_replay = false;
+                                // the first frame here ends the replay.
                                 replaying_state = false;
                                 super::color_scheme::fold(&mut modes, &bytes, &color_scheme_updates);
                                 if std::mem::take(&mut report_scheme)
@@ -1796,23 +1721,6 @@ impl RemoteTerminal {
                                 flush_batch!();
                                 if let Ok(mut guard) = phase.lock() {
                                     *guard = Some(p);
-                                }
-                                proxy.send_event(AlacEvent::Wakeup);
-                            }
-                            DaemonMsg::Agent(a) => {
-                                flush_batch!();
-                                if let Ok(mut guard) = agent.lock() {
-                                    *guard = a;
-                                }
-                            }
-                            DaemonMsg::AgentStatus(state) => {
-                                flush_batch!();
-                                if let Ok(mut guard) = agent_session.lock() {
-                                    guard.state = state;
-                                    // The first such frame on an attached link
-                                    // is the pane's stored status being
-                                    // replayed, not a turn changing state now.
-                                    guard.replayed = std::mem::take(&mut awaiting_replay);
                                 }
                                 proxy.send_event(AlacEvent::Wakeup);
                             }
@@ -2055,11 +1963,6 @@ impl RemoteTerminal {
         self.remote_context.lock().ok().and_then(|g| g.clone())
     }
 
-    /// See the field: an attach to a running pane, not a fresh spawn.
-    pub fn reattached(&self) -> bool {
-        self.reattached
-    }
-
     pub fn at_prompt(&self) -> bool {
         self.shell_state
             .lock()
@@ -2081,10 +1984,6 @@ impl RemoteTerminal {
 
     pub fn shell_active(&self) -> bool {
         self.shell_state.lock().map(|s| s.active).unwrap_or(false)
-    }
-
-    pub fn foreground_agent(&self) -> Option<CLIAgent> {
-        self.agent.lock().ok().and_then(|g| *g)
     }
 
     /// The kitty-graphics image store for this pane. Cheap handle clone — the
@@ -2127,25 +2026,6 @@ impl RemoteTerminal {
 
     pub fn finish_clipboard_write(&self) {
         self.clipboard_write_busy.store(false, Ordering::Release);
-    }
-
-    pub fn agent_session(&self) -> Option<AgentSessionState> {
-        self.agent_session.lock().ok().and_then(|g| g.state.clone())
-    }
-
-    /// The status the daemon replayed when this link attached, handed out once.
-    ///
-    /// `Some(status)` means what [`Self::agent_session`] reports right now is
-    /// stored state from before this client existed — the caller should take it
-    /// as its starting point, not as something that just happened. Answering
-    /// only once is what keeps the very next live transition an edge again.
-    pub fn take_replayed_agent_status(&self) -> Option<Option<AgentStatus>> {
-        let mut guard = self.agent_session.lock().ok()?;
-        if !guard.replayed {
-            return None;
-        }
-        guard.replayed = false;
-        Some(guard.state.as_ref().map(|s| s.status))
     }
 
     pub fn zle_reading(&self) -> bool {
@@ -3502,13 +3382,7 @@ fn parse_osc_notification(
     notes: &mut crate::core::osc::Notifications,
     payload: &[u8],
 ) -> Option<Note> {
-    if crate::core::cli_agent::parse_agent_event(payload).is_some() {
-        return None;
-    }
     let (title, body) = notes.parse(payload)?;
-    if title.as_deref() == Some(crate::core::cli_agent::AGENT_EVENT_SENTINEL) {
-        return None;
-    }
     Some((title, body))
 }
 
@@ -7083,202 +6957,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn foreground_agent_follows_daemon_agent_reports() {
-        let (client_side, mut daemon_side) = UnixStream::pair().unwrap();
-        let term = RemoteTerminal::from_stream(client_side, TermSize::new(80, 24)).unwrap();
-
-        assert_eq!(term.foreground_agent(), None, "none before any report");
-
-        let poll = |want: Option<CLIAgent>| {
-            for _ in 0..200 {
-                if term.foreground_agent() == want {
-                    return true;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(5));
-            }
-            false
-        };
-
-        DaemonMsg::Agent(Some(CLIAgent::Claude))
-            .encode(&mut daemon_side)
-            .unwrap();
-        daemon_side.flush().unwrap();
-        assert!(poll(Some(CLIAgent::Claude)), "agent report should surface");
-
-        DaemonMsg::Agent(None).encode(&mut daemon_side).unwrap();
-        daemon_side.flush().unwrap();
-        assert!(poll(None), "agent exit should clear it");
-    }
-
-    /// The daemon replays a reattached pane's stored agent status as an
-    /// ordinary report. Nothing on the wire says so, so the link has to
-    /// remember that the first report it hears is that replay — and that
-    /// everything after it is live.
-    #[test]
-    fn a_reattached_link_marks_only_its_first_status_report_as_replayed() {
-        use crate::core::cli_agent::{AgentSessionState, AgentStatus};
-
-        crate::core::config::pin_test_config_dir();
-        let (client_side, mut daemon_side) = UnixStream::pair().unwrap();
-        let term =
-            RemoteTerminal::from_stream_reattached(client_side, TermSize::new(80, 24)).unwrap();
-        assert_eq!(
-            term.take_replayed_agent_status(),
-            None,
-            "nothing replayed until the frame actually arrives"
-        );
-
-        let report = |status, daemon: &mut UnixStream| {
-            DaemonMsg::AgentStatus(Some(AgentSessionState {
-                status,
-                message: None,
-                session_id: Some("sid-1".into()),
-                launch_argv: None,
-                rich: true,
-                cwd: None,
-                activity: 0,
-                turns: 0,
-                inferred: false,
-                readout: Default::default(),
-                since_ms: None,
-                prompt: None,
-            }))
-            .encode(daemon)
-            .unwrap();
-            daemon.flush().unwrap();
-        };
-        let poll = |want: AgentStatus| {
-            for _ in 0..200 {
-                if term.agent_session().map(|s| s.status) == Some(want) {
-                    return true;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(5));
-            }
-            false
-        };
-
-        report(AgentStatus::Done, &mut daemon_side);
-        assert!(poll(AgentStatus::Done), "the replayed status should land");
-        assert_eq!(
-            term.take_replayed_agent_status(),
-            Some(Some(AgentStatus::Done)),
-            "the first report on a reattached link is stored state"
-        );
-        assert_eq!(
-            term.take_replayed_agent_status(),
-            None,
-            "only one taker gets it"
-        );
-
-        report(AgentStatus::Working, &mut daemon_side);
-        assert!(poll(AgentStatus::Working), "the live status should land");
-        assert_eq!(
-            term.take_replayed_agent_status(),
-            None,
-            "everything after the replay is something the client watched happen"
-        );
-    }
-
-    /// A pane with no agent session to replay sends no status frame at all, so
-    /// the replay window has to close on its own — otherwise the first report
-    /// from an agent launched *later* would be discounted as stored state.
-    #[test]
-    fn live_output_closes_the_replay_window() {
-        use crate::core::cli_agent::{AgentSessionState, AgentStatus};
-
-        crate::core::config::pin_test_config_dir();
-        let (client_side, mut daemon_side) = UnixStream::pair().unwrap();
-        let term =
-            RemoteTerminal::from_stream_reattached(client_side, TermSize::new(80, 24)).unwrap();
-
-        DaemonMsg::Output(b"$ claude\r\n".to_vec())
-            .encode(&mut daemon_side)
-            .unwrap();
-        DaemonMsg::AgentStatus(Some(AgentSessionState {
-            status: AgentStatus::Done,
-            message: None,
-            session_id: Some("sid-1".into()),
-            launch_argv: None,
-            rich: true,
-            cwd: None,
-            activity: 0,
-            turns: 0,
-            inferred: false,
-            readout: Default::default(),
-            since_ms: None,
-            prompt: None,
-        }))
-        .encode(&mut daemon_side)
-        .unwrap();
-        daemon_side.flush().unwrap();
-
-        for _ in 0..200 {
-            if term.agent_session().is_some() {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
-        assert_eq!(
-            term.agent_session().map(|s| s.status),
-            Some(AgentStatus::Done),
-            "the status still lands"
-        );
-        assert_eq!(
-            term.take_replayed_agent_status(),
-            None,
-            "a report that follows live output is live"
-        );
-    }
-
-    #[test]
-    fn agent_session_follows_daemon_status_reports() {
-        use crate::core::cli_agent::{AgentSessionState, AgentStatus};
-
-        let (client_side, mut daemon_side) = UnixStream::pair().unwrap();
-        let term = RemoteTerminal::from_stream(client_side, TermSize::new(80, 24)).unwrap();
-        assert_eq!(term.agent_session(), None, "none before any report");
-
-        let poll = |want: &dyn Fn(Option<AgentSessionState>) -> bool| {
-            for _ in 0..200 {
-                if want(term.agent_session()) {
-                    return true;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(5));
-            }
-            false
-        };
-
-        DaemonMsg::AgentStatus(Some(AgentSessionState {
-            status: AgentStatus::Waiting,
-            message: Some("Claude needs your permission".into()),
-            session_id: Some("sid-1".into()),
-            launch_argv: None,
-            rich: true,
-            cwd: None,
-            activity: 0,
-            turns: 0,
-            inferred: false,
-            readout: Default::default(),
-            since_ms: None,
-            prompt: None,
-        }))
-        .encode(&mut daemon_side)
-        .unwrap();
-        daemon_side.flush().unwrap();
-        assert!(
-            poll(&|s| s.is_some_and(|s| s.status == AgentStatus::Waiting
-                && s.session_id.as_deref() == Some("sid-1")
-                && s.rich)),
-            "status report should surface with message + session id"
-        );
-
-        DaemonMsg::AgentStatus(None)
-            .encode(&mut daemon_side)
-            .unwrap();
-        daemon_side.flush().unwrap();
-        assert!(poll(&|s| s.is_none()), "a None report clears the session");
-    }
 
     #[test]
     fn the_spawn_directory_answers_until_the_shell_reports_its_own() {

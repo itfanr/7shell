@@ -34,13 +34,7 @@ required-features = ["updater"]
 #
 # `github` is the right panel's GitHub tab: the same HTTPS client, pointed at
 # api.github.com.
-tty7-core = { path = "crates/tty7-core", features = ["gssapi", "remote-install", "github"] }
-# The mobile gateway, run by the local daemon while mobile access is on
-# (`core::mobile`). Lives in the GUI binary only: tty7-server is the lean static
-# binary pushed to remote machines, and must not grow iroh.
-tty7-gateway = { path = "crates/tty7-gateway" }
-# Draws the pairing code in Settings → Mobile.
-qrcode = { version = "0.14", default-features = false }
+tty7-core = { path = "crates/tty7-core", features = ["gssapi", "remote-install"] }
 
 gpui = { workspace = true }
 gpui_platform = { workspace = true }
@@ -282,10 +276,6 @@ ksni = { version = "0.3.6", default-features = false, features = ["blocking", "a
 # into test builds and never reaches a release binary.
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
-# tests/edns_z_flag.rs drives iroh's resolver, so the simple-dns patch below is
-# checked by the default `cargo test` CI runs, which skips tty7-gateway.
-iroh = "1.2"
-tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 
 [lints]
 workspace = true
@@ -301,7 +291,7 @@ members = ["crates/*"]
 # The root `tty7` package is a member implicitly; naming every crate here is
 # what makes a bare `cargo build` / `cargo test` at the root cover the whole
 # workspace, which is how CI invokes them.
-default-members = [".", "crates/tty7-core", "crates/tty7-server", "crates/tty7-cli"]
+default-members = [".", "crates/tty7-core", "crates/tty7-server"]
 
 [workspace.package]
 edition = "2024"
@@ -394,11 +384,6 @@ smol = "2"
 # to an exact rev (never a branch): russh is the SSH protocol layer handling
 # user credentials, and `cargo update` must not change what it builds.
 russh = { git = "https://github.com/l0ng-ai/russh", rev = "1511ab781b5bf13fbcd19efa3aa6258adf314dde" }
-# simple-dns 0.12.0 with the EDNS OPT TTL read at RFC 6891's offsets: upstream
-# takes the extended RCODE from the low byte, where the DO/Z flags live, so a
-# resolver that sets a Z bit (Clash-style fake-IP DNS does) turns every answer
-# into RCODE 16 and iroh resolves nothing — no relay, no phone off the LAN.
-simple-dns = { path = "vendor/simple-dns" }
 
 [workspace.lints.clippy]
 dbg_macro = "deny"

@@ -5,8 +5,8 @@ use std::sync::Arc;
 use gpui::{App, Global};
 use gpui_component::WindowExt as _;
 use tty7_core::core::machine::{
-    AgentFacts, Axis as TreeAxis, LayoutDelta, Machine, PaneNode, PaneRecord, PaneSeed, Side,
-    Tab as TreeTab, TabId, Workspace,
+    Axis as TreeAxis, LayoutDelta, Machine, PaneNode, PaneRecord, PaneSeed, Side, Tab as TreeTab,
+    TabId, Workspace,
 };
 use tty7_core::daemon::control::{ControlClient, ControlRequest, ReplyOk};
 use tty7_core::host::HostId;
@@ -202,7 +202,7 @@ pub(crate) fn closed_tabs_link(
 
 /// The tab a reopen answered, as the restore reads a tab: the same layout,
 /// each leaf carrying its old pane id for the new pane to open on the screen
-/// of, and the cwd, shell, SSH target and agent facts the machine kept for it.
+/// of, and the cwd, shell and SSH target the machine kept for it.
 /// The tab keeps its id, so the machine hears it come back as itself.
 pub(crate) fn session_tab_from_reopened(
     reopened: &tty7_core::core::machine::ReopenedTab,
@@ -413,9 +413,6 @@ fn desired_node_from_session(layout: &SessionPane, remote_window: bool) -> Optio
             pane_id,
             shell,
             ssh_spec,
-            agent,
-            agent_session_id,
-            agent_launch_argv,
         } => {
             let pane = (*pane_id)?;
             if remote_window && ssh_spec.is_some() {
@@ -427,12 +424,6 @@ fn desired_node_from_session(layout: &SessionPane, remote_window: bool) -> Optio
                     pane,
                     cwd: cwd.as_ref().map(|p| p.to_string_lossy().into_owned()),
                     ssh_spec: ssh_spec.clone(),
-                    agent: agent.map(|agent| AgentFacts {
-                        agent,
-                        session_id: agent_session_id.clone(),
-                        launch_argv: agent_launch_argv.clone(),
-                        status: None,
-                    }),
                     shell: shell.clone(),
                 },
             })
@@ -474,15 +465,6 @@ fn desired_node(pane: &Pane, remote_window: bool, cx: &App) -> Option<DesiredNod
             if remote_window && ssh_spec.is_some() {
                 return None;
             }
-            let agent = view.agent().map(|agent| {
-                let session = view.agent_session();
-                AgentFacts {
-                    agent,
-                    session_id: session.as_ref().and_then(|s| s.session_id.clone()),
-                    launch_argv: session.as_ref().and_then(|s| s.launch_argv.clone()),
-                    status: None,
-                }
-            });
             Some(DesiredNode::Leaf {
                 pane: view.pane_id,
                 seed: PaneSeed {
@@ -491,11 +473,6 @@ fn desired_node(pane: &Pane, remote_window: bool, cx: &App) -> Option<DesiredNod
                         .spawnable_cwd()
                         .map(|p| p.to_string_lossy().into_owned()),
                     ssh_spec,
-                    agent,
-                    // Only a pane this window spawned knows this; one it
-                    // attached to never saw the command line. The daemon fills
-                    // that gap from its own side, so leaving it empty here
-                    // withholds nothing the tree does not already get.
                     shell: view.shell_spec(),
                 },
             })
@@ -503,12 +480,6 @@ fn desired_node(pane: &Pane, remote_window: bool, cx: &App) -> Option<DesiredNod
         Pane::Leaf(PaneSlot::Connecting(pending)) => {
             let spawn = &pending.read(cx).spawn;
             let pane = spawn.restore_pane?;
-            let agent = spawn.agent.map(|agent| AgentFacts {
-                agent,
-                session_id: spawn.agent_session_id.clone(),
-                launch_argv: spawn.agent_launch_argv.clone(),
-                status: None,
-            });
             Some(DesiredNode::Leaf {
                 pane,
                 seed: PaneSeed {
@@ -518,7 +489,6 @@ fn desired_node(pane: &Pane, remote_window: bool, cx: &App) -> Option<DesiredNod
                         .as_ref()
                         .map(|p| p.to_string_lossy().into_owned()),
                     ssh_spec: None,
-                    agent,
                     shell: spawn.shell.clone(),
                 },
             })
@@ -2135,14 +2105,13 @@ fn session_pane_from_node(node: &PaneNode, panes: &[PaneRecord]) -> SessionPane 
     match node {
         PaneNode::Leaf { pane } => {
             let record = panes.iter().find(|p| p.id == *pane);
-            let (cwd, ssh_spec, agent, shell) = match record {
+            let (cwd, ssh_spec, shell) = match record {
                 Some(r) => (
                     r.cwd.clone().map(std::path::PathBuf::from),
                     r.ssh_spec.clone(),
-                    r.agent.clone(),
                     r.shell.clone(),
                 ),
-                None => (None, None, None, None),
+                None => (None, None, None),
             };
             SessionPane::Leaf {
                 cwd,
@@ -2163,9 +2132,6 @@ fn session_pane_from_node(node: &PaneNode, panes: &[PaneRecord]) -> SessionPane 
                 pane_id: Some(*pane),
                 shell,
                 ssh_spec,
-                agent: agent.as_ref().map(|a| a.agent),
-                agent_session_id: agent.as_ref().and_then(|a| a.session_id.clone()),
-                agent_launch_argv: agent.as_ref().and_then(|a| a.launch_argv.clone()),
             }
         }
         PaneNode::Split { axis, ratio, a, b } => SessionPane::Split {
@@ -3533,7 +3499,7 @@ mod tests {
 
     /// A reopened tab comes back as the restore reads one: same shape, each
     /// leaf on its old pane id — the key its screen is restored by — with the
-    /// cwd, shell, SSH target and agent the machine kept, under its old id.
+    /// cwd, shell and SSH target the machine kept, under its old id.
     #[test]
     fn a_reopened_tab_reads_back_its_layout_and_what_each_pane_was() {
         use tty7_core::core::machine::{PaneRecord, ReopenedTab};
@@ -3547,20 +3513,14 @@ mod tests {
             },
             ..TreeTab::leaf(0)
         };
-        let mut agent_pane = PaneRecord::new(8);
-        agent_pane.cwd = Some("/repo".into());
-        agent_pane.agent = Some(AgentFacts {
-            agent: crate::core::cli_agent::CLIAgent::Claude,
-            session_id: Some("abc".into()),
-            launch_argv: None,
-            status: None,
-        });
+        let mut work_pane = PaneRecord::new(8);
+        work_pane.cwd = Some("/repo".into());
         let mut shell_pane = PaneRecord::new(7);
         shell_pane.cwd = Some("/srv".into());
         let reopened = ReopenedTab {
             tab: tab.clone(),
             closed_at: 1,
-            panes: vec![shell_pane, agent_pane],
+            panes: vec![shell_pane, work_pane],
         };
 
         let st = session_tab_from_reopened(&reopened);
@@ -3577,18 +3537,11 @@ mod tests {
         };
         assert_eq!(pane_id, Some(7));
         assert_eq!(cwd, Some(std::path::PathBuf::from("/srv")));
-        let SessionPane::Leaf {
-            pane_id,
-            agent,
-            agent_session_id,
-            ..
-        } = *b
-        else {
+        let SessionPane::Leaf { pane_id, cwd, .. } = *b else {
             panic!("leaf");
         };
         assert_eq!(pane_id, Some(8));
-        assert_eq!(agent, Some(crate::core::cli_agent::CLIAgent::Claude));
-        assert_eq!(agent_session_id.as_deref(), Some("abc"));
+        assert_eq!(cwd, Some(std::path::PathBuf::from("/repo")));
     }
 
     #[test]
@@ -5085,7 +5038,6 @@ mod tests {
             pane,
             cwd: Some(format!("/work/{pane}")),
             ssh_spec: None,
-            agent: None,
             shell: None,
         }
     }
@@ -5864,8 +5816,7 @@ mod tests {
     }
 
     #[test]
-    fn a_lowered_leaf_carries_its_pane_id_and_its_agent_whatever_live_says() {
-        use tty7_core::core::cli_agent::CLIAgent;
+    fn a_lowered_leaf_carries_its_pane_id_whatever_live_says() {
         let tab_id = TabId::new();
         let ws = tty7_core::core::machine::Workspace {
             tabs: vec![TreeTab {
@@ -5895,12 +5846,6 @@ mod tests {
                 id: 2,
                 cwd: Some("/work/api".into()),
                 live: false,
-                agent: Some(AgentFacts {
-                    agent: CLIAgent::Claude,
-                    session_id: Some("sid".into()),
-                    launch_argv: Some(vec!["claude".into()]),
-                    status: None,
-                }),
                 ..PaneRecord::new(2)
             },
         ];
@@ -5932,13 +5877,7 @@ mod tests {
             _ => panic!("leaf"),
         }
         match &**b {
-            SessionPane::Leaf {
-                pane_id,
-                cwd,
-                agent,
-                agent_session_id,
-                ..
-            } => {
+            SessionPane::Leaf { pane_id, cwd, .. } => {
                 assert_eq!(
                     *pane_id,
                     Some(2),
@@ -5948,8 +5887,6 @@ mod tests {
                      here spawned fresh shells over running sessions."
                 );
                 assert_eq!(cwd.as_deref(), Some(std::path::Path::new("/work/api")));
-                assert_eq!(*agent, Some(CLIAgent::Claude));
-                assert_eq!(agent_session_id.as_deref(), Some("sid"));
             }
             _ => panic!("leaf"),
         }
@@ -6175,9 +6112,6 @@ mod tests {
             pane_id: Some(pane),
             shell: None,
             ssh_spec: None,
-            agent: Some(crate::core::cli_agent::CLIAgent::Claude),
-            agent_session_id: Some(format!("sess-{pane}")),
-            agent_launch_argv: None,
         };
         let layout = SessionPane::Split {
             axis: SessionAxis::Horizontal,
@@ -6197,11 +6131,6 @@ mod tests {
         );
         let seed = node.seed_of(4).expect("pane 4 is a leaf");
         assert_eq!(seed.cwd.as_deref(), Some("/b"));
-        assert_eq!(
-            seed.agent.as_ref().and_then(|a| a.session_id.as_deref()),
-            Some("sess-4"),
-            "the session a wake resumes stays on the record"
-        );
 
         // A leaf the machine never had is left out, as for a live tab.
         let unknown = SessionPane::Split {
@@ -6213,9 +6142,6 @@ mod tests {
                 pane_id: None,
                 shell: None,
                 ssh_spec: None,
-                agent: None,
-                agent_session_id: None,
-                agent_launch_argv: None,
             }),
         };
         assert_eq!(

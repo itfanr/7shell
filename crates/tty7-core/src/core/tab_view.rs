@@ -1,12 +1,11 @@
 //! What a tab looks like to someone who is not the window showing it.
 //!
-//! A window renders its own tabs from live terminals: OSC titles, agent
-//! chatter, unread counts. Everyone else — the switcher listing a workspace
+//! A window renders its own tabs from live terminals: OSC titles, unread
+//! counts. Everyone else — the switcher listing a workspace
 //! it does not own, `tty7 tab ls` on the other side of a socket — has only
 //! the machine tree. This is the reading of that tree, kept in one place so
 //! the CLI and the GUI name a tab the same way.
 
-use crate::core::cli_agent::{AgentStatus, CLIAgent};
 use crate::core::machine::{PaneRecord, TabId, Workspace};
 
 /// Deliberately not serialisable: it is a reading of the machine tree, and
@@ -23,8 +22,6 @@ pub struct TabView {
     /// [`PaneRecord::osc_title`](crate::core::machine::PaneRecord::osc_title).
     pub osc_title: Option<String>,
     pub cwd: Option<String>,
-    pub agent: Option<CLIAgent>,
-    pub status: Option<AgentStatus>,
     pub live: bool,
     pub panes: usize,
 }
@@ -38,17 +35,14 @@ pub enum TabLabel<'a> {
     /// Someone named this tab, so nothing else gets a say.
     Named(&'a str),
     /// The terminal's own title. Second only to a given name because it is what
-    /// the window owning the tab is showing: a shell writes where it is, an
-    /// agent writes what it is doing, and either way disagreeing with the tab
-    /// strip would be worse than any ranking of our own.
+    /// the window owning the tab is showing: a shell writes where it is, and
+    /// disagreeing with the tab strip would be worse than any ranking of our
+    /// own.
     ///
     /// It may well be a path (`user@host:~/dir` is what the shell integration
     /// sets), so a caller that abbreviates [`Cwd`](Self::Cwd) has to abbreviate
     /// this too.
     Osc(&'a str),
-    /// No name and no title, but an agent is running in it — which is what
-    /// anyone scanning a list of tabs is looking for.
-    Agent(CLIAgent),
     /// The working directory of the tab's leading pane.
     Cwd(&'a str),
     /// The foreground process name. Thin, but it beats nothing.
@@ -58,8 +52,8 @@ pub enum TabLabel<'a> {
 }
 
 /// Cuts the `user@host:` head that a shell integration writes into its title,
-/// leaving the path (or command) it actually names. A title with no such head —
-/// an agent's, which is prose — comes back untouched, and so does a bare
+/// leaving the path (or command) it actually names. A title with no such head
+/// comes back untouched, and so does a bare
 /// `host:`: that is a drive letter on Windows.
 ///
 /// What stops the head being a head is a *port* after it: a tail of nothing
@@ -91,84 +85,6 @@ pub fn strip_host_prefix(raw: &str) -> &str {
     }
 }
 
-/// The marks a coding agent writes in front of the title it sets while it
-/// works, and which of them to take back off.
-///
-/// Agents animate in the terminal title and do not agree on an alphabet:
-/// Claude Code cycles the quadrant circles and rests on an asterisk, others
-/// step through the braille frames, some write nothing. Rendered as they
-/// arrive, a column of tabs carries a mark in front of some rows and not
-/// others, in three vocabularies, while the row already says what the agent is
-/// doing — in one, with its status dot.
-///
-/// **A known alphabet, not a shape.** The obvious rule — a leading character
-/// that is non-ASCII and above some code point, followed by a space — matches
-/// by shape, and a tab called `🔥 build`, or `📁 ~/repo` from somebody's shell
-/// integration, fits it exactly and loses its first character with no way to
-/// ask for it back and no clue as to what took it. Matching a list of marks we
-/// have actually seen costs the same and cannot do that. When an agent invents
-/// a mark that is not here yet the failure is today's behaviour — the mark
-/// stays — which is the safe direction to fail in, and adding it is a line in
-/// the table below.
-const STATUS_MARKS: &[char] = &[
-    // Claude Code: the quadrant circles while it works, the asterisk at rest.
-    '\u{25D0}', '\u{25D1}', '\u{25D2}', '\u{25D3}', '\u{2733}',
-];
-
-/// Whether `c` is one of the braille cells the common spinners are built from.
-/// The whole block, because the frame sets differ between agents and every
-/// cell in it is a spinner frame somewhere — none is a character a human puts
-/// at the front of a tab's name.
-fn is_braille_frame(c: char) -> bool {
-    ('\u{2800}'..='\u{28FF}').contains(&c)
-}
-
-/// `title` with any leading status marks taken off.
-///
-/// A mark only counts with whitespace behind it, which is how every agent
-/// writes one and is one more thing a title would have to do by accident.
-/// Variation selectors and zero-width joiners ride along with the mark.
-pub fn strip_status_mark(title: &str) -> &str {
-    let mut rest = title;
-    loop {
-        let mut chars = rest.chars();
-        let Some(first) = chars.next() else {
-            return rest;
-        };
-        if !STATUS_MARKS.contains(&first) && !is_braille_frame(first) {
-            return rest;
-        }
-        let after = chars
-            .as_str()
-            .trim_start_matches(|c: char| matches!(c, '\u{FE00}'..='\u{FE0F}' | '\u{200D}'));
-        let trimmed = after.trim_start();
-        // Nothing between the mark and the rest of the title: a title that
-        // happens to start with the character, not a mark in front of one.
-        if trimmed.len() == after.len() {
-            return rest;
-        }
-        // A mark with nothing behind it is the whole title. Taking it would
-        // leave an empty string, and an empty title is not a tab called
-        // nothing — it is a tab that falls back to its number, which is less
-        // than the mark was saying.
-        if trimmed.is_empty() {
-            return rest;
-        }
-        rest = trimmed;
-    }
-}
-
-/// Whether two titles read the same on a tab: equal once the status mark in
-/// front of each is taken off, which is all a spinner frame changes.
-///
-/// Claude Code rewrites its title every few hundred milliseconds while it
-/// works, one quadrant of the circle at a time, and a tab never draws the mark
-/// ([`TabView::label`]). A repaint for such a title would paint the same label
-/// again. Trimmed the way `label` trims, so the two agree on what a tab shows.
-pub fn same_title_ignoring_status_mark(a: &str, b: &str) -> bool {
-    strip_status_mark(a.trim()) == strip_status_mark(b.trim())
-}
-
 impl TabView {
     pub fn label(&self) -> TabLabel<'_> {
         if let Some(name) = self
@@ -183,13 +99,9 @@ impl TabView {
             .osc_title
             .as_deref()
             .map(str::trim)
-            .map(strip_status_mark)
             .filter(|t| !t.is_empty())
         {
             return TabLabel::Osc(title);
-        }
-        if let Some(agent) = self.agent {
-            return TabLabel::Agent(agent);
         }
         if let Some(cwd) = self.cwd.as_deref().map(str::trim).filter(|c| !c.is_empty()) {
             return TabLabel::Cwd(cwd);
@@ -211,24 +123,14 @@ pub fn tab_views_of(ws: &Workspace, panes: &[PaneRecord]) -> Vec<TabView> {
                 .filter_map(|id| panes.iter().find(|p| p.id == *id))
                 .collect();
             // The first pane stands in for the tab, the same way the strip shows
-            // its focused leaf — but any pane running an agent wins, since that
-            // is what someone scanning the list is looking for.
+            // its focused leaf.
             let head = records.first();
-            let facts = records.iter().find_map(|p| p.agent.as_ref());
-            // The title follows the agent for the same reason the facts do: an
-            // agent's pane titles itself with what it is working on, while a
-            // plain shell's says where it is — which `cwd` carries anyway. A
-            // split with a shell in front would otherwise name the tab after a
-            // directory and bury the agent.
-            let titled = records.iter().find(|p| p.agent.is_some()).or(head);
             TabView {
                 id: tab.id,
                 name: tab.name.clone(),
                 title: head.map(|p| p.title.clone()).unwrap_or_default(),
-                osc_title: titled.and_then(|p| p.osc_title.clone()),
+                osc_title: head.and_then(|p| p.osc_title.clone()),
                 cwd: head.and_then(|p| p.cwd.clone()),
-                agent: facts.map(|f| f.agent),
-                status: facts.and_then(|f| f.status),
                 live: records.iter().any(|p| p.live),
                 panes: ids.len(),
             }
@@ -238,98 +140,8 @@ pub fn tab_views_of(ws: &Workspace, panes: &[PaneRecord]) -> Vec<TabView> {
 
 #[cfg(test)]
 mod tests {
-
-    /// A spinner frame is the only thing that changes between two of these, so
-    /// a tab that already shows one has nothing new to paint for the other.
-    #[test]
-    fn titles_that_differ_only_by_a_status_mark_read_the_same() {
-        for (a, b) in [
-            (
-                "\u{25D0} fixing the switcher",
-                "\u{25D1} fixing the switcher",
-            ),
-            ("\u{2733} fixing the switcher", "fixing the switcher"),
-            ("\u{280B} building", "\u{2819} building"),
-            ("  \u{25D0} fixing the switcher ", "fixing the switcher"),
-        ] {
-            assert!(same_title_ignoring_status_mark(a, b), "on {a:?} / {b:?}");
-        }
-        for (a, b) in [
-            ("\u{25D0} fixing the switcher", "\u{25D1} fixing the parser"),
-            ("vim", "vim \u{2014} main.rs"),
-            ("", "vim"),
-        ] {
-            assert!(!same_title_ignoring_status_mark(a, b), "on {a:?} / {b:?}");
-        }
-    }
-
-    /// The marks come off, whichever alphabet the agent picked.
-    #[test]
-    fn a_status_mark_comes_off_the_front_of_a_title() {
-        for raw in [
-            "\u{2733} fixing the switcher", // Claude Code at rest
-            "\u{25D0} fixing the switcher", // and while it works
-            "\u{25D3} fixing the switcher",
-            "\u{280B} fixing the switcher",          // a braille frame
-            "\u{28FF} fixing the switcher",          // the far end of the block
-            "\u{2733}\u{FE0F} fixing the switcher",  // with an emoji selector
-            "\u{2733} \u{280B} fixing the switcher", // two of them, both go
-        ] {
-            assert_eq!(strip_status_mark(raw), "fixing the switcher", "on {raw:?}");
-        }
-    }
-
-    /// The reason this matches an alphabet rather than a shape. Every one of
-    /// these fits "leading non-ASCII character above U+2000, then a space",
-    /// and every one of them is somebody's title rather than an agent's mark —
-    /// a shape rule eats the first character of each, silently.
-    #[test]
-    fn a_title_that_merely_looks_like_one_is_left_alone() {
-        for raw in [
-            "\u{1F525} build",        // fire, a name somebody chose
-            "\u{1F4C1} ~/repo",       // folder, from a shell integration
-            "\u{2192} deploy",        // an arrow
-            "\u{2714} done",          // a tick
-            "\u{2022} notes",         // a bullet
-            "\u{4E2D}\u{6587} title", // a title in a script with no case
-            "\u{2733}fixing",         // no space: part of the word
-            "fixing the switcher",    // nothing to take
-            "",
-        ] {
-            assert_eq!(strip_status_mark(raw), raw, "on {raw:?}");
-        }
-    }
-
-    /// A name the user typed is theirs, mark or no mark. The strip is for the
-    /// title an agent writes, and `label` reaches the name first — but that
-    /// ordering is the only thing keeping a tab someone deliberately called
-    /// `\u{2733} release` from being renamed behind their back, so it is worth
-    /// saying out loud.
-    #[test]
-    fn a_name_the_user_gave_is_never_stripped() {
-        let view = TabView {
-            id: TabId::new(),
-            name: Some("\u{2733} release".to_string()),
-            title: "zsh".to_string(),
-            osc_title: Some("\u{2733} fixing the switcher".to_string()),
-            cwd: None,
-            agent: None,
-            status: None,
-            live: true,
-            panes: 1,
-        };
-        assert_eq!(view.label(), TabLabel::Named("\u{2733} release"));
-    }
-
-    /// A title that is only a mark keeps it, rather than becoming empty and
-    /// falling through to the tab's number.
-    #[test]
-    fn a_mark_on_its_own_is_still_a_title() {
-        assert_eq!(strip_status_mark("\u{2733}"), "\u{2733}");
-        assert_eq!(strip_status_mark("\u{2733} "), "\u{2733} ");
-    }
     use super::*;
-    use crate::core::machine::{AgentFacts, Tab};
+    use crate::core::machine::Tab;
 
     fn view() -> TabView {
         TabView {
@@ -338,48 +150,29 @@ mod tests {
             title: String::new(),
             osc_title: None,
             cwd: None,
-            agent: None,
-            status: None,
             live: true,
             panes: 1,
         }
     }
 
     #[test]
-    fn a_label_prefers_the_name_then_the_title_then_the_agent_then_the_place() {
+    fn a_label_prefers_the_name_then_the_title_then_the_place() {
         let named = TabView {
             name: Some("  deploy  ".into()),
-            osc_title: Some("✳ fixing the switcher".into()),
-            agent: Some(CLIAgent::Claude),
+            osc_title: Some("fixing the switcher".into()),
             cwd: Some("/work".into()),
             ..view()
         };
         assert_eq!(named.label(), TabLabel::Named("deploy"));
 
-        // The window owning this tab shows the title its agent set, so the
-        // switcher listing the same tab has to show it too — naming it after
-        // the agent is what made every tab of a workspace read "Claude Code".
+        // The window owning this tab shows its own title, so the switcher
+        // listing the same tab has to show it too.
         let titled = TabView {
-            osc_title: Some("  ✳ fixing the switcher  ".into()),
-            agent: Some(CLIAgent::Claude),
+            osc_title: Some("  fixing the switcher  ".into()),
             cwd: Some("/work".into()),
             ..view()
         };
         assert_eq!(titled.label(), TabLabel::Osc("fixing the switcher"));
-
-        let blank_title = TabView {
-            osc_title: Some("   ".into()),
-            agent: Some(CLIAgent::Claude),
-            ..view()
-        };
-        assert_eq!(blank_title.label(), TabLabel::Agent(CLIAgent::Claude));
-
-        let working = TabView {
-            agent: Some(CLIAgent::Claude),
-            cwd: Some("/work".into()),
-            ..view()
-        };
-        assert_eq!(working.label(), TabLabel::Agent(CLIAgent::Claude));
 
         let plain = TabView {
             cwd: Some("/work".into()),
@@ -401,7 +194,21 @@ mod tests {
     }
 
     #[test]
-    fn a_tab_is_read_through_its_leading_pane_but_any_agent_in_it_wins() {
+    fn a_name_the_user_gave_wins_over_the_title() {
+        let view = TabView {
+            id: TabId::new(),
+            name: Some("release".to_string()),
+            title: "zsh".to_string(),
+            osc_title: Some("fixing the switcher".to_string()),
+            cwd: None,
+            live: true,
+            panes: 1,
+        };
+        assert_eq!(view.label(), TabLabel::Named("release"));
+    }
+
+    #[test]
+    fn a_tab_is_read_through_its_leading_pane() {
         let mut ws = Workspace::default();
         let mut tab = Tab::leaf(1);
         tab.root = crate::core::machine::PaneNode::Split {
@@ -421,13 +228,7 @@ mod tests {
                 ..PaneRecord::new(1)
             },
             PaneRecord {
-                osc_title: Some("✳ fixing the switcher".into()),
-                agent: Some(AgentFacts {
-                    agent: CLIAgent::Claude,
-                    session_id: None,
-                    launch_argv: None,
-                    status: None,
-                }),
+                osc_title: Some("fixing the switcher".into()),
                 ..PaneRecord::new(2)
             },
         ];
@@ -435,13 +236,12 @@ mod tests {
         let views = tab_views_of(&ws, &panes);
         assert_eq!(views.len(), 1);
         assert_eq!(views[0].cwd.as_deref(), Some("/work"));
-        assert_eq!(views[0].agent, Some(CLIAgent::Claude));
         assert_eq!(views[0].panes, 2);
         assert!(views[0].live, "one live pane makes the tab live");
         assert_eq!(
             views[0].osc_title.as_deref(),
-            Some("✳ fixing the switcher"),
-            "the agent's pane names the tab, not the shell in front of it"
+            Some("user@host:~/work"),
+            "the leading pane names the tab"
         );
     }
 

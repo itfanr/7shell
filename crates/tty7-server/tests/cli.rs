@@ -1,4 +1,4 @@
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 #[cfg(unix)]
 use std::io;
@@ -136,28 +136,6 @@ fn serve_and_bridge_together_are_refused() {
 }
 
 #[test]
-fn agent_hook_is_quiet_and_succeeds() {
-    let out = Command::new(EXE)
-        .args(["agent-hook", "claude", "Stop"])
-        .stdin(Stdio::null())
-        .output()
-        .unwrap();
-    assert!(out.status.success(), "agent-hook exited {:?}", out.status);
-    assert!(out.stdout.is_empty(), "agent-hook wrote to stdout");
-}
-
-#[test]
-fn agent_hook_without_arguments_still_succeeds() {
-    let out = Command::new(EXE)
-        .arg("agent-hook")
-        .stdin(Stdio::null())
-        .output()
-        .unwrap();
-    assert!(out.status.success());
-    assert!(out.stdout.is_empty());
-}
-
-#[test]
 fn version_and_help_report_on_stdout() {
     let v = Command::new(EXE).arg("--version").output().unwrap();
     assert!(v.status.success());
@@ -166,7 +144,7 @@ fn version_and_help_report_on_stdout() {
     let h = Command::new(EXE).arg("--help").output().unwrap();
     assert!(h.status.success());
     let text = String::from_utf8_lossy(&h.stdout);
-    for expected in ["--daemon", "--stdio", "agent-hook", "--control-sock"] {
+    for expected in ["--daemon", "--stdio", "--control-sock"] {
         assert!(text.contains(expected), "help omits {expected}: {text}");
     }
 }

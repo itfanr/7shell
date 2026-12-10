@@ -19,15 +19,13 @@ use crate::core::actions::{SearchNextTab, SearchPrevTab};
 use crate::ui::dialog::{CARD_RADIUS, FOOTER_H, KEYCAP, keycap};
 use crate::ui::i18n::{L10nKey, t, t_fmt};
 
-/// What the list is showing: one of the tabs, or a list a row opens — the
-/// theme picker one of the Actions rows opens, or what can be done with a
-/// past session. Those have no tabs — Escape goes back to the one they came
+/// What the list is showing: one of the tabs, or the theme picker an Actions
+/// row opens. Those have no tabs — Escape goes back to the one they came
 /// from.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Scope {
     Tab(SearchTab),
     Themes,
-    SessionActions,
 }
 
 pub(crate) struct SearchDelegate {
@@ -58,7 +56,7 @@ impl SearchDelegate {
     fn refresh(&mut self, cx: &App) {
         self.sections = match self.scope {
             Scope::Tab(tab) => self.catalog.sections(tab, &self.query, cx),
-            Scope::Themes | Scope::SessionActions => plain(&self.themes, &self.query),
+            Scope::Themes => plain(&self.themes, &self.query),
         };
     }
 
@@ -95,7 +93,6 @@ impl SearchDelegate {
     }
 
     fn render_row(&self, ix: IndexPath, item: &Item, cx: &App) -> gpui::AnyElement {
-        let picked = Some(ix) == self.selected;
         let (fg, muted) = {
             let t = cx.theme();
             (t.foreground, t.muted_foreground)
@@ -160,11 +157,6 @@ impl SearchDelegate {
         }
         let gesture_hint = match &item.kind {
             kind if kind.edit_variant().is_some() => Some(t(L10nKey::EditHint)),
-            // Only on the row the keyboard is on: every session row has the
-            // same gesture, and a column of identical hints is noise.
-            CommandKind::ResumeSession { .. } if picked && self.scope != Scope::SessionActions => {
-                Some(t(L10nKey::SessionActionsHint))
-            }
             _ => None,
         };
         if let Some(hint) = gesture_hint {
@@ -282,9 +274,6 @@ impl ListDelegate for SearchDelegate {
                 FileList::Ready(_) => t(L10nKey::PaletteTryDifferentSearch),
             },
             Scope::Tab(SearchTab::All | SearchTab::Hosts) => t(L10nKey::ConnectSshHint),
-            Scope::Tab(SearchTab::Sessions) if self.query.trim().is_empty() => {
-                t(L10nKey::SearchSessionsEmptyHint)
-            }
             Scope::Tab(SearchTab::Locations) if self.catalog.locations.is_empty() => {
                 t(L10nKey::SearchLocationsNone)
             }
@@ -302,7 +291,7 @@ impl ListDelegate for SearchDelegate {
         // left-aligned, the way v5 draws its empty note.
         let scopes = match self.scope {
             Scope::Tab(_) => TABS_H,
-            Scope::Themes | Scope::SessionActions => 0.,
+            Scope::Themes => 0.,
         };
         let theme = cx.theme();
         v_flex()
@@ -397,9 +386,6 @@ impl ListDelegate for SearchDelegate {
 
 pub enum SearchEvent {
     Confirm(CommandKind),
-    /// Run this and leave the search open: what it changed is already
-    /// reflected in the rows.
-    RunInPlace(CommandKind),
     Dismiss,
     /// Show the theme at this preset index without persisting it: the theme
     /// picker previews the highlighted row while it stays open.
@@ -429,15 +415,12 @@ pub struct SearchView {
     catalog: Rc<Catalog>,
     /// The tab showing — or, in the theme picker, the one Escape returns to.
     tab: SearchTab,
-    /// What was typed when a row's list (the theme picker, a session's
-    /// actions) opened, put back when it closes.
+    /// What was typed when a row's list (the theme picker) opened, put back
+    /// when it closes.
     parked_query: Option<String>,
     /// Preset index the theme picker is currently previewing, so the same
     /// theme is not re-applied on every redundant selection event.
     previewing: Option<usize>,
-    /// How many session lists have arrived since the search opened. A test
-    /// waits on it: the scan runs on a real thread and lands when it lands.
-    sessions_landed: usize,
     /// The symbol Go to Symbol opened on — the one around the caret — which
     /// is not previewed until the highlight has moved: opening the picker
     /// must not move the caret.
@@ -480,7 +463,6 @@ impl SearchView {
             tab,
             parked_query: None,
             previewing: None,
-            sessions_landed: 0,
             symbol_initial: None,
             symbol_moved: false,
             heading: None,
@@ -563,26 +545,6 @@ impl SearchView {
             state.scroll_to_item(IndexPath::default(), ScrollStrategy::Top, window, cx);
         });
         cx.notify();
-    }
-
-    /// The Sessions tab's rows, arrived from a scan that finished after the
-    /// search opened.
-    pub(crate) fn set_sessions(
-        &mut self,
-        sessions: Vec<Item>,
-        here: usize,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.sessions_landed += 1;
-        self.update_catalog(
-            |catalog| {
-                catalog.sessions = sessions;
-                catalog.sessions_here = here;
-            },
-            window,
-            cx,
-        );
     }
 
     /// The Files tab's list, arrived from a walk that finished after the
@@ -784,9 +746,9 @@ impl SearchView {
             .and_then(|item| item.kind.edit_variant())
     }
 
-    /// The edit gesture on the selected row: edit it, or open what can be
-    /// done with it. `false` when the row has neither.
-    fn on_edit_gesture(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    /// The edit gesture on the selected row: edit it. `false` when the row
+    /// has nothing to edit.
+    fn on_edit_gesture(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.in_sub_list() {
             return false;
         }
@@ -794,33 +756,7 @@ impl SearchView {
             cx.emit(SearchEvent::Confirm(edit));
             return true;
         }
-        let kind = self
-            .list
-            .read(cx)
-            .delegate()
-            .selected_item()
-            .map(|item| item.kind.clone());
-        let Some(actions) = kind.and_then(|kind| Item::session_actions(&kind, cx)) else {
-            return false;
-        };
-        self.open_sub_list(Scope::SessionActions, actions, None, window, cx);
-        true
-    }
-
-    /// Take a hidden session's row out of the lists at once, rather than
-    /// waiting for the next scan to leave it out.
-    fn drop_session(&mut self, agent: crate::core::cli_agent::CLIAgent, id: &str) {
-        let mut catalog = (*self.catalog).clone();
-        let at = catalog.sessions.iter().position(|item| {
-            matches!(&item.kind, CommandKind::ResumeSession { agent: a, session_id, .. }
-                if *a == agent && session_id == id)
-        });
-        let Some(at) = at else { return };
-        catalog.sessions.remove(at);
-        if at < catalog.sessions_here {
-            catalog.sessions_here -= 1;
-        }
-        self.catalog = Rc::new(catalog);
+        false
     }
 
     fn on_list_event(
@@ -837,14 +773,6 @@ impl SearchView {
                     Some(Row::More { tab, .. }) => self.set_tab(tab, None, window, cx),
                     Some(Row::Item(item)) => match item.kind {
                         CommandKind::OpenThemePicker => self.open_themes(window, cx),
-                        CommandKind::HideSession { agent, session_id } => {
-                            self.drop_session(agent, &session_id);
-                            self.close_sub_list(window, cx);
-                            cx.emit(SearchEvent::RunInPlace(CommandKind::HideSession {
-                                agent,
-                                session_id,
-                            }));
-                        }
                         // What was typed found this row; it is not an address.
                         CommandKind::SearchHosts => {
                             self.set_tab(SearchTab::Hosts, Some(""), window, cx)
@@ -1147,7 +1075,6 @@ impl Render for SearchView {
         let placeholder = match self.scope(cx) {
             Scope::Tab(_) => self.tab.placeholder(),
             Scope::Themes => t(L10nKey::SearchTheme),
-            Scope::SessionActions => t(L10nKey::SearchSessionActions),
         };
         let card = v_flex()
             .relative()
@@ -1336,7 +1263,7 @@ mod tests {
         // Forwards, round the end again, and never through Files.
         vcx.simulate_keystrokes("tab tab tab");
         vcx.run_until_parked();
-        view.read_with(&vcx, |view, _| assert_eq!(view.tab, SearchTab::Sessions));
+        view.read_with(&vcx, |view, _| assert_eq!(view.tab, SearchTab::Hosts));
         assert!(
             app.read_with(&vcx, |app, _| app.search.is_some()),
             "Tab stays inside the search instead of walking focus out of it"
@@ -1491,98 +1418,6 @@ mod tests {
         ));
     }
 
-    fn past_session(id: &str) -> Item {
-        Item::new(
-            format!("session {id}"),
-            CommandKind::ResumeSession {
-                agent: crate::core::cli_agent::CLIAgent::Claude,
-                session_id: id.into(),
-                cwd: None,
-            },
-        )
-    }
-
-    fn row_kinds(view: &Entity<SearchView>, vcx: &mut VisualTestContext) -> Vec<CommandKind> {
-        view.read_with(vcx, |view, cx| {
-            let delegate = view.list.read(cx).delegate();
-            delegate
-                .sections
-                .iter()
-                .flat_map(|s| &s.rows)
-                .filter_map(|r| Some(r.item()?.kind.clone()))
-                .collect()
-        })
-    }
-
-    /// The edit gesture on a past session opens what can be done with it;
-    /// removing it takes the row away at once, keeps the search open, and
-    /// is remembered.
-    #[gpui::test]
-    fn a_past_session_opens_its_actions_and_can_be_removed(cx: &mut TestAppContext) {
-        let (app, mut vcx, _streams) = harness_with_tabs(cx, 1);
-        crate::ui::i18n::set_locale("en");
-        app.update_in(&mut vcx, |app, window, cx| {
-            app.open_search(SearchTab::Sessions, "", window, cx)
-        });
-        // This machine's own scan runs on a real thread. Let it land before
-        // replacing what it found, or it lands afterwards and replaces ours.
-        let view = open(&app, &mut vcx);
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
-        while view.read_with(&vcx, |view, _| view.sessions_landed) == 0 {
-            assert!(
-                std::time::Instant::now() < deadline,
-                "the scan never landed"
-            );
-            std::thread::sleep(std::time::Duration::from_millis(10));
-            vcx.run_until_parked();
-        }
-        view.update_in(&mut vcx, |view, window, cx| {
-            view.set_sessions(vec![past_session("a"), past_session("b")], 0, window, cx)
-        });
-        vcx.run_until_parked();
-
-        vcx.simulate_keystrokes("secondary-e");
-        vcx.run_until_parked();
-        let actions = row_kinds(&view, &mut vcx);
-        assert!(view.read_with(&vcx, |view, cx| view.scope(cx) == Scope::SessionActions));
-        assert!(matches!(actions[0], CommandKind::ResumeSession { .. }));
-        for wanted in [
-            CommandKind::ForkSession {
-                agent: crate::core::cli_agent::CLIAgent::Claude,
-                session_id: "a".into(),
-                cwd: None,
-            },
-            CommandKind::CopySessionId("a".into()),
-        ] {
-            assert!(actions.contains(&wanted));
-        }
-
-        vcx.simulate_input("remove");
-        vcx.run_until_parked();
-        vcx.simulate_keystrokes("enter");
-        vcx.run_until_parked();
-        assert!(app.read_with(&vcx, |app, _| app.search.is_some()));
-        view.read_with(&vcx, |view, cx| {
-            assert_eq!(view.scope(cx), Scope::Tab(SearchTab::Sessions));
-            assert_eq!(
-                view.list.read(cx).delegate().query,
-                "",
-                "the query comes back"
-            );
-        });
-        let left = row_kinds(&view, &mut vcx);
-        assert_eq!(left.len(), 1);
-        assert!(
-            matches!(&left[0], CommandKind::ResumeSession { session_id, .. } if session_id == "b")
-        );
-        app.read_with(&vcx, |_, cx| {
-            assert!(
-                cx.global::<crate::core::config::Config>()
-                    .hidden_agent_sessions
-                    .contains("claude:a")
-            );
-        });
-    }
 
     /// The list re-picks its row from what it drew last frame, and a query
     /// that found nothing drew nothing — so the query typed next came up with

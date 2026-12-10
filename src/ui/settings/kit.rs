@@ -79,7 +79,6 @@ pub(crate) struct Tk {
     pub k06: Hsla,
     pub k08: Hsla,
     pub k15: Hsla,
-    pub k3: Hsla,
     /// Secondary text — descriptions, paths, counts, hints — and the icons
     /// that sit beside it. The theme's caption grey, stepped toward `fg`
     /// where a control or menu fill would take it under 4.5:1.
@@ -186,7 +185,6 @@ impl Tk {
             k06: a(0.06, 0.08),
             k08,
             k15: a(0.15, 0.16),
-            k3: a(0.3, 0.3),
             muted: gpui::rgb(muted).into(),
             heading: a(0.9, 0.9),
             btn,
@@ -766,18 +764,6 @@ pub(crate) fn menu_row(id: impl Into<ElementId>, highlighted: bool, tk: &Tk) -> 
         .cursor_pointer()
         .when(highlighted, |r| r.bg(tk.k06))
         .hover(move |s| s.bg(tk.k06))
-}
-
-pub(crate) fn menu_heading(label: impl Into<SharedString>, tk: &Tk) -> Div {
-    div()
-        .h(px(24.))
-        .px(px(8.))
-        .flex()
-        .items_center()
-        .text_size(fs(11.))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(tk.muted)
-        .child(label.into())
 }
 
 pub(crate) fn menu_separator(tk: &Tk) -> Div {

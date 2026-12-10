@@ -1,5 +1,5 @@
 //! Search Everywhere: one modal over everything the app can find — terminals,
-//! sessions, hosts, actions — each in a tab of its own, and all of them at
+//! hosts, actions — each in a tab of its own, and all of them at
 //! once in the All tab. Files are Go to File's alone (see [`SearchTab::ORDER`]).
 //!
 //! - [`command`]: what a row runs ([`CommandKind`]) and the rows themselves.
@@ -28,7 +28,6 @@ pub(crate) enum SearchTab {
     Files,
     Actions,
     Terminals,
-    Sessions,
     Hosts,
     /// Go to Symbol: the symbols of the file in front of the editor. Like
     /// Files, reached by its chord (or the breadcrumbs), never by the row.
@@ -47,10 +46,9 @@ impl SearchTab {
     /// together, and a sample of paths among tabs and hosts answered nothing
     /// anyone had typed. Commands last, the way the rest of the row goes
     /// from the things you have to the things you can do.
-    pub(crate) const ORDER: [SearchTab; 5] = [
+    pub(crate) const ORDER: [SearchTab; 4] = [
         SearchTab::All,
         SearchTab::Terminals,
-        SearchTab::Sessions,
         SearchTab::Hosts,
         SearchTab::Actions,
     ];
@@ -72,7 +70,6 @@ impl SearchTab {
             SearchTab::Files => L10nKey::SearchTabFiles,
             SearchTab::Actions => L10nKey::SearchTabActions,
             SearchTab::Terminals => L10nKey::SearchTabTerminals,
-            SearchTab::Sessions => L10nKey::SearchTabSessions,
             SearchTab::Hosts => L10nKey::SearchTabHosts,
             SearchTab::Symbols => L10nKey::SearchTabSymbols,
             SearchTab::Locations => L10nKey::SearchTabLocations,
@@ -93,7 +90,6 @@ impl SearchTab {
             SearchTab::Files => L10nKey::SearchPlaceholderFiles,
             SearchTab::Actions => L10nKey::SearchPlaceholderActions,
             SearchTab::Terminals => L10nKey::SearchPlaceholderTerminals,
-            SearchTab::Sessions => L10nKey::SearchPlaceholderSessions,
             SearchTab::Hosts => L10nKey::SearchPlaceholderHosts,
             SearchTab::Symbols => L10nKey::SearchPlaceholderSymbols,
             SearchTab::Locations => L10nKey::SearchPlaceholderLocations,
@@ -124,7 +120,6 @@ mod tests {
         assert_eq!(SearchTab::Actions.step(true), SearchTab::All);
         assert_eq!(SearchTab::All.step(false), SearchTab::Actions);
         assert_eq!(SearchTab::Terminals.step(false), SearchTab::All);
-        assert_eq!(SearchTab::Terminals.step(true), SearchTab::Sessions);
     }
 
     #[test]

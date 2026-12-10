@@ -1,14 +1,12 @@
 use super::{SpecItem, TrayAction, TraySnapshot, action_from_id, icon};
 use gpui::AsyncApp;
 use tray_icon::menu::{
-    CheckMenuItem, IconMenuItem, IsMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu,
+    CheckMenuItem, IsMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu,
 };
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
 pub(super) struct Backend {
     tray: TrayIcon,
-    #[cfg(not(target_os = "macos"))]
-    attention: bool,
 }
 
 impl Backend {
@@ -22,10 +20,7 @@ impl Backend {
             }
         }));
 
-        #[cfg(target_os = "macos")]
         let img = icon::render()?;
-        #[cfg(not(target_os = "macos"))]
-        let img = icon::render(false)?;
         let icon = Icon::from_rgba(img.data, img.width, img.height).ok()?;
         let tray = TrayIconBuilder::new()
             .with_icon(icon)
@@ -54,28 +49,12 @@ impl Backend {
                 }
             }
         }
-        Some(Self {
-            tray,
-            #[cfg(not(target_os = "macos"))]
-            attention: false,
-        })
+        Some(Self { tray })
     }
 
     pub(super) fn update(&mut self, snap: &TraySnapshot) {
         self.tray.set_menu(Some(Box::new(build_menu(snap))));
         let _ = self.tray.set_tooltip(Some(snap.tooltip()));
-        #[cfg(not(target_os = "macos"))]
-        {
-            let attention = snap.attention();
-            if attention != self.attention {
-                self.attention = attention;
-                if let Some(img) = icon::render(attention)
-                    && let Ok(icon) = Icon::from_rgba(img.data, img.width, img.height)
-                {
-                    let _ = self.tray.set_icon(Some(icon));
-                }
-            }
-        }
     }
 }
 
@@ -115,7 +94,6 @@ fn leaf_item(item: &SpecItem) -> Box<dyn IsMenuItem> {
         id,
         label,
         checked,
-        avatar,
     } = item
     else {
         return Box::new(PredefinedMenuItem::separator());
@@ -128,21 +106,6 @@ fn leaf_item(item: &SpecItem) -> Box<dyn IsMenuItem> {
             *checked,
             None,
         ));
-    }
-    if let Some((agent, status)) = avatar {
-        let rendered = icon::agent_avatar(*agent, *status).map(|pm| {
-            let img = icon::to_rgba(&pm);
-            tray_icon::menu::Icon::from_rgba(img.data, img.width, img.height)
-        });
-        if let Some(Ok(avatar_icon)) = rendered {
-            return Box::new(IconMenuItem::with_id(
-                id.clone(),
-                label,
-                true,
-                Some(avatar_icon),
-                None,
-            ));
-        }
     }
     Box::new(MenuItem::with_id(id.clone(), label, true, None))
 }

@@ -58,9 +58,6 @@ use super::protocol::{MAX_FRAME, read_frame, write_frame};
 /// by id (`TabSetGroup` carries a `GroupId`, not a string), the groups
 /// themselves live on the workspace and move as `WorkspaceSetGroups` and
 /// `LayoutDelta::GroupsChanged`, and a v10 peer can decode none of that.
-///
-/// v12 adds `AgentSessions`: the search's Sessions tab in a remote workspace
-/// lists the coding-agent sessions of the machine the workspace is on.
 pub const CONTROL_VERSION: u32 = 12;
 
 const DIALECT_MARKER: &str = "speaks control v";
@@ -248,12 +245,6 @@ pub enum ControlRequest {
 
     Shells,
 
-    /// Past coding-agent sessions on this machine. `known_dirs` are the
-    /// client's open directories there, which place Cursor's chats.
-    AgentSessions {
-        known_dirs: Vec<String>,
-    },
-
     WatchOpen {
         dirs: Vec<String>,
     },
@@ -402,7 +393,6 @@ pub enum ControlRequest {
         new: PaneSeed,
     },
 
-    AgentStates,
     /// What is running inside one of the peer's panes, and what it is
     /// listening on. `pane_id` is the peer's own id for it — the same one the
     /// client spawned the pane with.
@@ -411,14 +401,6 @@ pub enum ControlRequest {
     },
     Routes,
     Status,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PaneAgentState {
-    pub pane_id: u64,
-    #[serde(default)]
-    pub agent: Option<crate::core::cli_agent::CLIAgent>,
-    pub state: crate::core::cli_agent::AgentSessionState,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -512,7 +494,7 @@ impl ControlRequest {
             // Past the host's own time budget (`ContentLimits::max_millis`),
             // so a search that ran long still gets to say what it found.
             SearchContent { .. } => Duration::from_secs(30),
-            Shells | AgentSessions { .. } => Duration::from_secs(20),
+            Shells => Duration::from_secs(20),
             WorkspaceAttach { .. } | WorkspaceDetach { .. } => Duration::from_secs(10),
             GuiOpen { .. } => Duration::from_secs(5),
             MachineGet
@@ -536,7 +518,7 @@ impl ControlRequest {
             | PaneSetRatio { .. }
             | PaneMove { .. }
             | PaneReplace { .. } => Duration::from_secs(10),
-            AgentStates | Routes | Status => Duration::from_secs(5),
+            Routes | Status => Duration::from_secs(5),
         }
     }
 
@@ -584,7 +566,6 @@ pub enum ReplyOk {
     Output(Output),
     WatchId(u64),
     Shells(ShellInventory),
-    AgentSessions(Vec<crate::core::agent_history::PastSession>),
     Attached {
         took_over_from: Option<String>,
     },
@@ -595,7 +576,6 @@ pub enum ReplyOk {
     /// has nothing left to reopen.
     ReopenedTab(Option<Box<ReopenedTab>>),
     Panes(Vec<u64>),
-    AgentStates(Vec<PaneAgentState>),
     PaneProcs(crate::daemon::protocol::PaneProcs),
     Routes(Vec<RouteInfo>),
     Status(ServerStatus),
@@ -702,10 +682,6 @@ pub enum ControlEvent {
     PaneExited {
         pane_id: u64,
         code: Option<i32>,
-    },
-    AgentStatus {
-        pane_id: u64,
-        json: serde_json::Value,
     },
     Preempted {
         workspace: String,
@@ -1727,7 +1703,6 @@ mod tests {
                 path: Some("/home/me/proj".into()),
                 workspace: None,
             },
-            ControlRequest::AgentStates,
             ControlRequest::PaneProcs { pane_id: 7 },
             ControlRequest::Routes,
             ControlRequest::Status,
@@ -1788,25 +1763,6 @@ mod tests {
                 stderr: vec![0x00, 0xff, 0xfe, b'\n'],
             })),
             ControlReply::Ok(ReplyOk::WatchId(42)),
-            ControlReply::Ok(ReplyOk::AgentStates(vec![PaneAgentState {
-                pane_id: 9,
-                agent: Some(crate::core::cli_agent::CLIAgent::Claude),
-                state: crate::core::cli_agent::AgentSessionState {
-                    status: crate::core::cli_agent::AgentStatus::Waiting,
-                    message: Some("needs permission".into()),
-                    session_id: Some("sess-1".into()),
-                    launch_argv: Some(vec!["claude".into()]),
-                    rich: true,
-                    cwd: Some("/work/api".into()),
-                    activity: 3,
-                    turns: 1,
-                    inferred: false,
-                    readout: Default::default(),
-                    since_ms: None,
-                    prompt: None,
-                },
-            }])),
-            ControlReply::Ok(ReplyOk::AgentStates(Vec::new())),
             ControlReply::Ok(ReplyOk::Routes(vec![RouteInfo {
                 key: "me@build-box:22".into(),
                 kind: "ssh".into(),
@@ -1859,10 +1815,6 @@ mod tests {
             ControlEvent::PaneExited {
                 pane_id: 9,
                 code: None,
-            },
-            ControlEvent::AgentStatus {
-                pane_id: 9,
-                json: serde_json::json!({ "state": "thinking" }),
             },
             ControlEvent::Preempted {
                 workspace: "w1".into(),
@@ -2482,7 +2434,6 @@ mod tests {
                 },
                 s(5),
             ),
-            (R::AgentStates, s(5)),
             (R::PaneProcs { pane_id: 7 }, s(5)),
             (R::Routes, s(5)),
             (R::Status, s(5)),

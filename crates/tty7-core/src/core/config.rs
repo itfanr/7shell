@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
@@ -314,20 +314,7 @@ pub struct Config {
     /// a check happens every six hours.
     #[serde(default = "default_true")]
     pub auto_download_updates: bool,
-    /// Whether the local daemon runs the mobile gateway, so phones paired in
-    /// Settings → Mobile can reach this machine's panes. Off by default: it
-    /// opens a UDP port, and a paired phone can type into any pane.
-    #[serde(default)]
-    pub mobile_access: bool,
-    /// Whether the GUI puts the bundled `tty7` CLI on PATH at launch (see
-    /// `core::cli_install`). On by default: the CLI is the agent-facing half of
-    /// this product and is worth nothing sitting unreachable inside the bundle.
-    /// Off is for people who keep their own `tty7` — a `cargo install` build, a
-    /// package manager's copy — and do not want it shadowed.
-    #[serde(default = "default_true")]
-    pub install_cli_on_path: bool,
     /// GUI-only locale selection. See `SUPPORTED_GUI_LANGUAGES`.
-    /// CLI output stays English so agent/script integrations are stable.
     #[serde(default = "default_gui_language")]
     pub gui_language: String,
     #[serde(default = "default_notify_threshold_secs")]
@@ -388,8 +375,8 @@ pub struct Config {
     #[serde(default, deserialize_with = "de_lenient")]
     pub mouse_zoom_modifier: MouseZoomModifier,
     pub clipboard_trim_trailing_spaces: bool,
-    /// In a Claude Code pane, copy joins the rows Claude wrapped itself, so a
-    /// paragraph pastes as one line. ⌘⌥C and Copy Raw copy the rows as is.
+    /// Copy joins the rows the terminal wrapped itself, so a paragraph
+    /// pastes as one line. ⌘⌥C and Copy Raw copy the rows as is.
     #[serde(default)]
     pub copy_join_wrapped: bool,
     pub copy_on_select: bool,
@@ -443,30 +430,10 @@ pub struct Config {
     #[serde(default)]
     pub command_frecency: HashMap<String, ProfileUsage>,
 
-    #[serde(default)]
-    pub agent_commands: HashMap<String, String>,
-    /// The command line a quick launch types for an agent, keyed by its slug:
-    /// `{"claude": "claude --dangerously-skip-permissions"}`. An agent with no
-    /// entry is launched as its bare binary. A wrapper named here is detected
-    /// as that agent without an `agent_commands` entry of its own.
-    #[serde(default)]
-    pub agent_launch: HashMap<String, String>,
-    /// How often and how recently each agent (by slug) was launched or seen
-    /// running — what orders the quick-launch commands and picks the agent
-    /// "New Agent Tab" opens.
-    #[serde(default)]
-    pub agent_frecency: HashMap<String, ProfileUsage>,
     /// Approved `.tty7/setup` scripts: repo (`worktree::setup::trust_key`) to
     /// the sha256 of the content approved. A changed script asks again.
     #[serde(default)]
     pub worktree_setup_trust: HashMap<String, String>,
-    /// Past agent sessions taken out of the search's Sessions tab, as
-    /// `<agent slug>:<session id>`. Only the listing forgets them; the
-    /// agent's own history is not touched.
-    #[serde(default)]
-    pub hidden_agent_sessions: BTreeSet<String>,
-    #[serde(default = "default_true")]
-    pub restore_agent_sessions: bool,
     /// Give each pane its own shell history instead of one file every pane
     /// appends to and reads back.
     ///
@@ -843,10 +810,8 @@ impl Default for Config {
             sidebar_auto_grouping: true,
             notify_on_command_finish: NotifyMode::Unfocused,
             check_for_updates: true,
-            mobile_access: false,
             update_channel: UpdateChannel::default(),
             auto_download_updates: true,
-            install_cli_on_path: true,
             gui_language: default_gui_language(),
             notify_threshold_secs: default_notify_threshold_secs(),
             restore_session: true,
@@ -881,12 +846,7 @@ impl Default for Config {
             ssh_profile_frecency: HashMap::new(),
             shell_frecency: HashMap::new(),
             command_frecency: HashMap::new(),
-            agent_commands: HashMap::new(),
-            agent_launch: HashMap::new(),
-            agent_frecency: HashMap::new(),
             worktree_setup_trust: HashMap::new(),
-            hidden_agent_sessions: BTreeSet::new(),
-            restore_agent_sessions: true,
             per_pane_history: false,
             quarantined: false,
             servers_unreadable: false,
@@ -1506,46 +1466,6 @@ pub fn extra_env() -> HashMap<String, String> {
     Config::load().env
 }
 
-/// Every wrapper name the daemon should read as an agent: `agent_commands`,
-/// plus the programs `agent_launch` entries run (see
-/// [`crate::core::cli_agent::launch_aliases`]). An explicit `agent_commands`
-/// entry wins over an implied one.
-///
-/// Read again whenever `config.json` changes rather than once per process: the
-/// daemon outlives any number of edits, and a launch override added while it
-/// runs has to be recognised by the very next launch that uses it.
-pub fn agent_detection_aliases() -> std::sync::Arc<HashMap<String, String>> {
-    type Stamp = Option<(std::time::SystemTime, u64)>;
-    static CACHE: std::sync::Mutex<Option<(Stamp, std::sync::Arc<HashMap<String, String>>)>> =
-        std::sync::Mutex::new(None);
-    let stamp: Stamp = Config::path()
-        .and_then(|p| std::fs::metadata(p).ok())
-        .and_then(|m| Some((m.modified().ok()?, m.len())));
-    let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some((seen, aliases)) = cache.as_ref()
-        && *seen == stamp
-    {
-        return aliases.clone();
-    }
-    let cfg = Config::load();
-    let aliases = std::sync::Arc::new(detection_aliases(&cfg.agent_commands, &cfg.agent_launch));
-    *cache = Some((stamp, aliases.clone()));
-    aliases
-}
-
-/// [`agent_detection_aliases`] over the two maps it reads, for a caller that
-/// already holds them.
-pub fn detection_aliases(
-    commands: &HashMap<String, String>,
-    launch: &HashMap<String, String>,
-) -> HashMap<String, String> {
-    let mut aliases = crate::core::cli_agent::launch_aliases(launch);
-    for (name, slug) in commands {
-        aliases.insert(name.to_ascii_lowercase(), slug.clone());
-    }
-    aliases
-}
-
 fn default_preset() -> String {
     "default".to_string()
 }
@@ -1586,10 +1506,6 @@ pub enum RightPanelTab {
     /// rolled-back build one thing: it does not know `"search"`, falls through
     /// `de_lenient` to `Info`, and opens there. Nothing else is lost.
     Search,
-    /// The bound GitHub repository's issues and pull requests. Same rollback
-    /// cost as `Search`.
-    #[serde(rename = "github")]
-    GitHub,
 }
 
 /// What opens when a file link in the grid is clicked.
@@ -2994,33 +2910,6 @@ mod tests {
         std::fs::write(exe_dir.path().join(PORTABLE_MARKER), "portable-v1").unwrap();
         std::fs::write(exe_dir.path().join(PORTABLE_DATA_DIR), "").unwrap();
         assert_eq!(portable_data_dir(exe_dir.path()), None);
-    }
-
-    #[test]
-    fn launch_overrides_teach_the_daemon_their_wrappers_as_the_file_changes() {
-        let _guard = lock_config_file();
-        pin_config_dir();
-        let mut cfg = Config::default();
-        cfg.agent_launch
-            .insert("claude".to_string(), "cc --fast".to_string());
-        cfg.save();
-        let aliases = agent_detection_aliases();
-        assert_eq!(aliases.get("cc").map(String::as_str), Some("claude"));
-
-        // An edit made while the daemon runs is picked up on the next read,
-        // and an explicit `agent_commands` entry outranks an implied one.
-        cfg.agent_launch
-            .insert("codex".to_string(), "/opt/bin/cx".to_string());
-        cfg.agent_commands
-            .insert("CC".to_string(), "gemini".to_string());
-        cfg.save();
-        let aliases = agent_detection_aliases();
-        assert_eq!(aliases.get("cc").map(String::as_str), Some("gemini"));
-        assert_eq!(aliases.get("cx").map(String::as_str), Some("codex"));
-
-        let back: Config = serde_json::from_str(&serde_json::to_string(&cfg).unwrap()).unwrap();
-        assert_eq!(back.agent_launch, cfg.agent_launch);
-        Config::default().save();
     }
 
     fn host(name: &str, address: &str) -> crate::core::ssh_profile::SshProfile {

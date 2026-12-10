@@ -11,8 +11,8 @@ use crate::core::machine::{self, Attachment, MachineStore};
 use crate::daemon::control::{
     CONTROL_VERSION, ControlClientMsg, ControlEvent, ControlHello, ControlHelloOk, ControlReply,
     ControlRequest, ControlServerMsg, GIT_STREAM_CHUNK, GIT_STREAM_CHUNK_MAX, LinkShutdown,
-    MAX_CONCURRENT_GIT_STREAMS, PaneAgentState, ReplyOk, ServerStatus, WATCH_BURST_CAP, WireError,
-    WireErrorKind, WorkspaceId, feature, server_started,
+    MAX_CONCURRENT_GIT_STREAMS, ReplyOk, ServerStatus, WATCH_BURST_CAP, WireError, WireErrorKind,
+    WorkspaceId, feature, server_started,
 };
 use crate::daemon::duplex::{Duplex, Halves};
 use crate::daemon::protocol::PaneInfo;
@@ -29,7 +29,6 @@ pub const LAYOUT_EVENT_QUEUE: usize = 1024;
 pub trait PaneDirectory: Send + Sync {
     fn pane_count(&self) -> u64;
     fn panes(&self) -> Vec<PaneInfo>;
-    fn agent_states(&self) -> Vec<PaneAgentState>;
     /// What is running inside one pane, and what it is listening on.
     ///
     /// Answered by whoever owns the pane's PTY, which for a remote workspace
@@ -41,7 +40,7 @@ pub trait PaneDirectory: Send + Sync {
     /// which drops that screen because nobody will ask for it again.
     fn hibernate_pane(&self, pane_id: u64);
     /// End a pane for good: the processes go and so does its stored screen,
-    /// because nothing will ask to restore it again — a pane the tree never
+    /// because nothing will ask to restore it again —a pane the tree never
     /// recorded, or one whose closed tab has aged off the recently-closed list.
     fn close_pane(&self, pane_id: u64);
 }
@@ -408,8 +407,8 @@ fn handshake<R: Read>(
     }
     // The pane daemon's features ride along, same as `protocol_version` above:
     // a pane connection answers exactly one message, so a client that wanted
-    // them from `ClientMsg::Version` would pay a whole routed connection — for
-    // ssh and WSL, a whole bridge process — per pane. The hello already travels
+    // them from `ClientMsg::Version` would pay a whole routed connection —for
+    // ssh and WSL, a whole bridge process —per pane. The hello already travels
     // once per host and is cached on the link, so this is where a client can
     // afford to learn what the panes it routes here will do (the resize echo
     // above all). Additive names are safe: every check on either end asks for
@@ -709,10 +708,6 @@ fn run_request(
         }
 
         ControlRequest::Shells => (ReplyOk::Shells(h.shells()?), Vec::new()),
-        ControlRequest::AgentSessions { known_dirs } => (
-            ReplyOk::AgentSessions(h.agent_sessions(&paths(&known_dirs))?),
-            Vec::new(),
-        ),
 
         ControlRequest::WatchOpen { dirs } => {
             let id = conn.open_watch(req_id, &paths(&dirs))?;
@@ -826,7 +821,7 @@ fn run_request(
             // After the entry is in the tree, for the reason a sleeping tab's
             // panes are stopped after its mark: a pane stopped first reads, to
             // anyone looking in between, as one that died with nothing to
-            // restore it for — and the sweeps take its screen.
+            // restore it for —and the sweeps take its screen.
             for pane in &closed.stopped {
                 directory.hibernate_pane(*pane);
             }
@@ -897,7 +892,7 @@ fn run_request(
             )?;
             // After the mark, not before: a pane stopped under a tab the tree
             // does not yet call asleep is, to anyone reading the tree in
-            // between, a pane that died — and a restore reading it that way
+            // between, a pane that died —and a restore reading it that way
             // would spawn it straight back.
             if hibernated {
                 for pane in &panes {
@@ -963,15 +958,6 @@ fn run_request(
             (ReplyOk::Unit, Vec::new())
         }
 
-        ControlRequest::AgentStates => (
-            ReplyOk::AgentStates(
-                conn.panes
-                    .as_ref()
-                    .map(|p| p.agent_states())
-                    .unwrap_or_default(),
-            ),
-            Vec::new(),
-        ),
         ControlRequest::PaneProcs { pane_id } => (
             ReplyOk::PaneProcs(
                 conn.panes
@@ -1524,7 +1510,7 @@ mod sock {
     /// *default* control socket to the shells it spawned, so a CLI inside it
     /// talked to a different server entirely; and because both endpoints were
     /// named `daemon.sock`, telling them apart depended on their directories
-    /// differing — so deriving one from the other by filename silently yielded
+    /// differing —so deriving one from the other by filename silently yielded
     /// the wrong socket. They are siblings now, distinguished by name, which is
     /// what the Windows arm has always done (`control.port`/`daemon.port`).
     pub fn control_socket_path() -> io::Result<PathBuf> {
@@ -1585,8 +1571,8 @@ mod sock {
     ///
     /// This, and not the errno a failed bind carries, is the question that
     /// matters to a daemon whose listener would not open. [`bind_control_socket`]
-    /// does clear the ordinary leftover — it connects first and unlinks a socket
-    /// nobody is behind — but what it cannot clear it hands back as `AddrInUse`
+    /// does clear the ordinary leftover —it connects first and unlinks a socket
+    /// nobody is behind —but what it cannot clear it hands back as `AddrInUse`
     /// all the same: a directory standing where the socket goes, a file owned by
     /// another user. Those look exactly like a live server in the error, and
     /// nothing is listening behind either. Only a connect that completes tells
@@ -1673,7 +1659,7 @@ mod sock {
         services: Services,
     ) -> io::Result<PathBuf> {
         // Anchor uptime here, not at the first Status request. The GUI can host
-        // the control listener too, and there `run_with` never runs — so
+        // the control listener too, and there `run_with` never runs —so
         // without this the OnceLock is first set by whoever asks, and every
         // answer reports a server that just started.
         super::server_started();
@@ -1718,7 +1704,7 @@ mod wsock {
         let path = control_endpoint_path()?;
         // A control.port left by a dead daemon is stale: connecting to it
         // would pay the OS's refusal delay for nothing. The pidfile says
-        // whether the daemon that wrote the port is still alive — when it is
+        // whether the daemon that wrote the port is still alive —when it is
         // gone the port cannot hold a live control server, and the bind below
         // simply overwrites the stale file.
         if !crate::daemon::spawn::recorded_daemon_is_dead() {
@@ -1808,16 +1794,15 @@ pub use wsock::{
 #[cfg(test)]
 mod aggregate_tests {
     use super::*;
-    use crate::core::cli_agent::{AgentSessionState, AgentStatus, CLIAgent};
     use crate::daemon::control::ControlClient;
     use crate::host::local::LocalHost;
     use std::net::{TcpListener, TcpStream};
 
-    struct ThreePanesOneAgent {
+    struct ThreePanes {
         panes: Vec<PaneInfo>,
     }
 
-    impl PaneDirectory for ThreePanesOneAgent {
+    impl PaneDirectory for ThreePanes {
         fn pane_count(&self) -> u64 {
             3
         }
@@ -1849,18 +1834,6 @@ mod aggregate_tests {
         fn hibernate_pane(&self, _pane_id: u64) {}
 
         fn close_pane(&self, _pane_id: u64) {}
-
-        fn agent_states(&self) -> Vec<PaneAgentState> {
-            vec![PaneAgentState {
-                pane_id: 7,
-                agent: Some(CLIAgent::Claude),
-                state: AgentSessionState {
-                    status: AgentStatus::Working,
-                    session_id: Some("sess-7".into()),
-                    ..Default::default()
-                },
-            }]
-        }
     }
 
     fn client_with(services: Services) -> ControlClient {
@@ -1882,7 +1855,7 @@ mod aggregate_tests {
     #[test]
     fn status_answers_with_this_servers_facts() {
         let services = Services {
-            panes: Some(Arc::new(ThreePanesOneAgent { panes: Vec::new() })),
+            panes: Some(Arc::new(ThreePanes { panes: Vec::new() })),
             ..Services::none()
         };
         let client = client_with(services);
@@ -1906,31 +1879,13 @@ mod aggregate_tests {
         assert!(status.uptime_secs <= server_started().elapsed().as_secs());
     }
 
-    #[test]
-    fn agent_states_are_the_pane_directorys_snapshot() {
-        let services = Services {
-            panes: Some(Arc::new(ThreePanesOneAgent { panes: Vec::new() })),
-            ..Services::none()
-        };
-        let client = client_with(services);
-
-        let ReplyOk::AgentStates(states) = client.call(ControlRequest::AgentStates).unwrap() else {
-            panic!("AgentStates must answer with ReplyOk::AgentStates");
-        };
-        assert_eq!(states.len(), 1);
-        assert_eq!(states[0].pane_id, 7);
-        assert_eq!(states[0].agent, Some(CLIAgent::Claude));
-        assert_eq!(states[0].state.status, AgentStatus::Working);
-        assert_eq!(states[0].state.session_id.as_deref(), Some("sess-7"));
-    }
-
     /// A remote workspace's pane runs on the peer, so the peer is the only
-    /// one that can walk its process tree — the client's own daemon has never
+    /// one that can walk its process tree —the client's own daemon has never
     /// heard of the pane. Without this request its ports were simply invisible.
     #[test]
     fn a_peer_says_what_is_listening_inside_one_of_its_panes() {
         let services = Services {
-            panes: Some(Arc::new(ThreePanesOneAgent { panes: Vec::new() })),
+            panes: Some(Arc::new(ThreePanes { panes: Vec::new() })),
             ..Services::none()
         };
         let client = client_with(services);
@@ -1976,7 +1931,6 @@ mod aggregate_tests {
                     pane: 7,
                     cwd: Some("/repo/tty7".into()),
                     ssh_spec: None,
-                    agent: None,
                     shell: None,
                 },
                 None,
@@ -1987,7 +1941,7 @@ mod aggregate_tests {
         let services = Services {
             machine: Some(store),
             attachments: Arc::new(AttachRegistry::default()),
-            panes: Some(Arc::new(ThreePanesOneAgent {
+            panes: Some(Arc::new(ThreePanes {
                 panes: vec![PaneInfo {
                     pane_id: 7,
                     cwd: Some(PathBuf::from("/repo/tty7")),
@@ -2011,11 +1965,6 @@ mod aggregate_tests {
     #[test]
     fn aggregates_still_answer_when_this_process_serves_no_panes() {
         let client = client_with(Services::none());
-
-        let ReplyOk::AgentStates(states) = client.call(ControlRequest::AgentStates).unwrap() else {
-            panic!("AgentStates must answer with ReplyOk::AgentStates");
-        };
-        assert!(states.is_empty());
 
         let ReplyOk::Status(status) = client.call(ControlRequest::Status).unwrap() else {
             panic!("Status must answer with ReplyOk::Status");
@@ -2052,10 +2001,6 @@ mod aggregate_tests {
             Default::default()
         }
 
-        fn agent_states(&self) -> Vec<PaneAgentState> {
-            Vec::new()
-        }
-
         fn hibernate_pane(&self, pane_id: u64) {
             let asleep = self.store.machine().workspaces.iter().any(|w| {
                 w.tabs
@@ -2073,14 +2018,13 @@ mod aggregate_tests {
             pane,
             cwd: Some("/repo".into()),
             ssh_spec: None,
-            agent: None,
             shell: None,
         }
     }
 
-    /// Going to sleep stops every pane of the tab — after the tree says the
+    /// Going to sleep stops every pane of the tab —after the tree says the
     /// tab is asleep, so nobody reading the tree in between takes the stopped
-    /// panes for dead ones — and keeps them in the tree for the wake. Waking
+    /// panes for dead ones —and keeps them in the tree for the wake. Waking
     /// only clears the mark: the client brings the panes back.
     #[test]
     fn a_tab_put_to_sleep_stops_its_panes_and_keeps_them_in_the_tree() {
@@ -2200,10 +2144,6 @@ mod aggregate_tests {
             Default::default()
         }
 
-        fn agent_states(&self) -> Vec<PaneAgentState> {
-            Vec::new()
-        }
-
         fn hibernate_pane(&self, pane_id: u64) {
             let remembered = self
                 .store
@@ -2219,7 +2159,7 @@ mod aggregate_tests {
         }
     }
 
-    /// Closing to remember stops the tab's panes keeping their screens — after
+    /// Closing to remember stops the tab's panes keeping their screens —after
     /// the entry is in the tree, so the sweeps never see them as nobody's —
     /// ends the pane the tree never had, and reopening answers the tab with the
     /// records it is rebuilt from, once.
@@ -2286,7 +2226,7 @@ mod aggregate_tests {
     }
 
     /// Without panes there is nothing to keep a screen with, so the peer does
-    /// not offer the list — a client then closes and reopens the old way — and
+    /// not offer the list —a client then closes and reopens the old way —and
     /// refuses the close if asked anyway, leaving the tab where it was.
     #[test]
     fn a_peer_serving_no_panes_does_not_offer_closed_tabs() {
@@ -2720,7 +2660,7 @@ mod tests {
         let elapsed = started.elapsed();
         assert!(
             elapsed < Duration::from_millis(600),
-            "a stat behind an in-flight git took {elapsed:?} — the server is serializing"
+            "a stat behind an in-flight git took {elapsed:?} —the server is serializing"
         );
 
         let out = slow.join().unwrap().unwrap();
@@ -2787,8 +2727,8 @@ mod tests {
         let tmp = tempfile::TempDir::new().unwrap();
 
         // The first call abandons its request mid-flight. The server has no
-        // timer of its own — it runs the job to completion and answers into a
-        // slot nobody is waiting on — so the point of doing it twice is that
+        // timer of its own —it runs the job to completion and answers into a
+        // slot nobody is waiting on —so the point of doing it twice is that
         // the link is still usable afterwards. A `push` behind a cancelled
         // probe depends on exactly that.
         let _ = p
@@ -3423,7 +3363,7 @@ mod tests {
     /// `run_daemon` keeps serving panes past a control listener it could not
     /// open only when something else is answering there, and the errno cannot
     /// make that call. `bind_control_socket` clears the leftovers it can, but a
-    /// path it cannot clear still comes back `AddrInUse` — indistinguishable
+    /// path it cannot clear still comes back `AddrInUse` —indistinguishable
     /// from a live server, with nothing listening behind it. A daemon that read
     /// the error as "someone else is serving" stayed alive holding the
     /// single-server lock, answering nothing, forever.
@@ -3884,7 +3824,7 @@ mod tests {
 
     /// The machine's own GUI is one more client of its daemon: it claims the
     /// workspaces its windows show, is taken over like anyone else, and takes
-    /// them back the same way — one window drives a workspace at a time.
+    /// them back the same way —one window drives a workspace at a time.
     /// Neither side is hung up on: both are shared (non-dedicated) links.
     #[test]
     fn the_machines_own_gui_and_a_remote_client_take_a_workspace_from_each_other() {

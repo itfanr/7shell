@@ -1,10 +1,11 @@
 //! The slot the code panel and the diff overlay are drawn in.
 //!
 //! Both surfaces used to be full-workspace overlays — `absolute`, `inset_0`,
-//! `occlude` — so opening a file to read it hid the agent that told you to read
-//! it, and reviewing one turned into a toggle loop. They now dock as a column
-//! beside the terminal instead, on the same pattern the right panel has always
-//! used: a flex sibling with a drag handle and a persisted share of the width.
+//! `occlude` — so opening a file to read it hid the terminal that told you to
+//! read it, and reviewing one turned into a toggle loop. They now dock as a
+//! column beside the terminal instead, on the same pattern the right panel has
+//! always used: a flex sibling with a drag handle and a persisted share of the
+//! width.
 //!
 //! A sibling column, rather than a narrower overlay, is the whole point: the
 //! terminal element's laid-out bounds are what drive `set_grid_size`, so a
@@ -922,9 +923,6 @@ mod gpui_tests {
                     working_directory: None,
                     restore_pane: None,
                     shell: None,
-                    agent: None,
-                    agent_session_id: None,
-                    agent_launch_argv: None,
                     run_on_land: None,
                     owner: None,
                     font_size: 14.0,
@@ -977,7 +975,7 @@ mod gpui_tests {
     }
 
     /// Fill is one tab's answer, not the window's. Reading a long file in one
-    /// tab while an agent works in another wants the whole window here and half
+    /// tab while a build runs in another wants the whole window here and half
     /// of it there, and a global switch made each of those flip the other.
     #[gpui::test]
     fn one_tabs_fill_leaves_the_other_docked(cx: &mut TestAppContext) {

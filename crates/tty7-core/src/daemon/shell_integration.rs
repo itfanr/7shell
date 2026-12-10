@@ -111,10 +111,8 @@ if [[ -o interactive ]] && [[ -z "$TTY7_SHELL_INTEGRATION" ]]; then
   # preexec runs after the user hits Enter, before the command runs: mark the
   # start of command output (C). We track an "active" flag so the very first
   # prompt (no command yet) doesn't emit a bogus D. The C mark carries the
-  # submitted line ($1), truncated (detection only reads the front) and with
-  # the bytes that would break OSC framing or the daemon's percent-decode
-  # escaped (% ESC BEL CR NL) — the coding-agent detection input on Windows,
-  # where ConPTY has no process table to poll (see core::cli_agent).
+  # submitted line ($1), truncated and with the bytes that would break OSC
+  # framing or the daemon's percent-decode escaped (% ESC BEL CR NL).
   __tty7_preexec() {
     __tty7_cmd_active=1
     local cmd=$1
@@ -184,7 +182,7 @@ if status is-interactive; and test -z "$TTY7_SHELL_INTEGRATION"
 
   # The C mark carries the submitted line, truncated and with the bytes that
   # would break OSC framing or the daemon's percent-decode escaped (% ESC BEL
-  # CR NL) — the Windows agent-detection input (see core::cli_agent). fish
+  # CR NL). fish
   # command substitution splits output on newlines, so a multi-line command
   # arrives as a list; the final `string join` re-joins it with the escaped
   # newline. `%` must be escaped first (the other escapes introduce `%`).
@@ -344,8 +342,7 @@ if [[ $- == *i* ]] && [[ -z "$TTY7_SHELL_INTEGRATION" ]]; then
   }
 
   # The C mark carries the submitted line ($1, from bash-preexec), truncated
-  # and escaped the same way as the zsh path — the Windows agent-detection
-  # input (git-bash; see core::cli_agent).
+  # and escaped the same way as the zsh path.
   __tty7_preexec() {
     __tty7_cmd_active=1
     local cmd=${1:0:512}

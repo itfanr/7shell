@@ -1,4 +1,3 @@
-pub mod agent_launch;
 pub mod app;
 pub mod assets;
 pub mod code_editor;
@@ -12,7 +11,6 @@ pub mod editor_text;
 pub mod file_copy;
 pub mod file_tree;
 pub mod forwards;
-pub mod github;
 pub mod hints;
 pub mod home;
 #[allow(dead_code)]
@@ -28,7 +26,6 @@ pub mod notice;
 pub(crate) mod palette;
 pub mod pane;
 pub mod pane_drag;
-pub mod panel_github;
 pub mod panel_search;
 pub mod path_display;
 pub mod pending_pane;

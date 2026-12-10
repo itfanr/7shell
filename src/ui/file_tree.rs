@@ -1042,12 +1042,13 @@ impl Tty7App {
             Some(tab) => tab.pane.terminals(),
             None => Vec::new(),
         };
-        // `files_cwd`, not `cwd`: a pane running an agent that moved into a
-        // git worktree keeps its kernel cwd back at the launch directory, so
-        // the raw process cwd would root the tree in the wrong checkout — and
-        // in the wrong one *visibly*, since the cwd row directly above this
-        // tree already follows the agent. It is also what spells a WSL pane's
-        // POSIX cwd through the distro's share, which `host` can read (#896).
+        // `files_cwd`, not `cwd`: a pane whose shell integration reports its
+        // working directory keeps its kernel cwd back at the launch directory,
+        // so the raw process cwd would root the tree in the wrong checkout —
+        // and in the wrong one *visibly*, since the cwd row directly above
+        // this tree already follows the reported one. It is also what spells
+        // a WSL pane's POSIX cwd through the distro's share, which `host` can
+        // read (#896).
         let cwds: Vec<PathBuf> = leaves
             .iter()
             .filter(|leaf| leaf.read(cx).host_id() == id)
@@ -1946,31 +1947,6 @@ impl Tty7App {
         self.focus_active(window, cx);
     }
 
-    fn file_tree_attach_to_agent(&mut self, path: &Path, cx: &mut Context<Self>) {
-        self.attach_path_to_agent(path, "", cx);
-    }
-
-    /// Types `@path` into the running agent's prompt, relative to the tree's
-    /// root when the file is under one. `suffix` goes straight after the
-    /// path — the editor adds the selected lines as `#L3-9`.
-    pub(crate) fn attach_path_to_agent(
-        &mut self,
-        path: &Path,
-        suffix: &str,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(target) = self.agent_target_leaf(cx) else {
-            crate::terminal::notify_desktop(Some("tty7"), t(L10nKey::AppNoRunningCodingAgent));
-            return;
-        };
-        let rel = self
-            .path_under_tree_root(path)
-            .unwrap_or_else(|| path.to_path_buf());
-        target.update(cx, |view, cx| {
-            view.paste(format!("@{}{suffix} ", rel.display()), cx);
-        });
-    }
-
     /// `path` relative to the first of this tab's tree roots it sits under.
     pub(crate) fn path_under_tree_root(&self, path: &Path) -> Option<PathBuf> {
         self.tab_code()
@@ -2656,15 +2632,6 @@ impl Tty7App {
                                 });
                             }
                         });
-                    }
-                }),
-            )
-            .item(
-                PopupMenuItem::new(t(L10nKey::FileTreeContextAttachAgent)).on_click({
-                    let app = app.clone();
-                    let p = p.clone();
-                    move |_, _window, cx| {
-                        let _ = app.update(cx, |this, cx| this.file_tree_attach_to_agent(&p, cx));
                     }
                 }),
             )

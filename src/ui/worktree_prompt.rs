@@ -1,10 +1,7 @@
-use gpui::{
-    AnyElement, Context, Div, Entity, PromptLevel, Subscription, Window, div, prelude::*, px, rems,
-};
+use gpui::{AnyElement, Context, Entity, PromptLevel, Subscription, Window, div, prelude::*, px, rems};
 use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::{ActiveTheme as _, WindowExt as _};
 
-use crate::core::cli_agent::CLIAgent;
 use crate::core::config::Config;
 use crate::core::worktree::{NewWorktree, WorktreeDefaults, WorktreeRequest, setup};
 use crate::ui::app::Tty7App;
@@ -20,22 +17,10 @@ pub(crate) struct WorktreePrompt {
     name: Entity<InputState>,
     branch: Entity<InputState>,
     base: Entity<InputState>,
-    task: Entity<InputState>,
-    agents: Vec<CLIAgent>,
-    /// Which of `agents` the first pane starts; `None` is a plain shell.
-    agent: Option<usize>,
-    /// The Start dropdown is open.
-    agent_menu: bool,
     has_setup: bool,
     setup_hint: Option<&'static str>,
     busy: bool,
     _subs: Vec<Subscription>,
-}
-
-/// What the new worktree's first pane was asked to start.
-struct Start {
-    agent: Option<CLIAgent>,
-    task: String,
 }
 
 /// A created worktree, and the setup script its checkout carries.
@@ -61,9 +46,8 @@ impl Tty7App {
         let name = prefill(defaults.name.clone(), window, cx);
         let branch = prefill(defaults.name, window, cx);
         let base = prefill(defaults.base, window, cx);
-        let task = cx.new(|cx| InputState::new(window, cx));
         name.update(cx, |state, cx| state.focus(window, cx));
-        let subs = [&name, &branch, &base, &task]
+        let subs = [&name, &branch, &base]
             .into_iter()
             .map(|input| {
                 cx.subscribe_in(
@@ -77,12 +61,6 @@ impl Tty7App {
                 )
             })
             .collect();
-        let agents = self.offered_agents(cx);
-        // A worktree is usually for a task, so it opens on the agent last
-        // used; Shell is one pick away.
-        let agent =
-            crate::ui::agent_launch::most_recent(&agents, &cx.global::<Config>().agent_frecency)
-                .and_then(|a| agents.iter().position(|x| *x == a));
         self.worktree_prompt = Some(WorktreePrompt {
             host,
             cwd,
@@ -90,10 +68,6 @@ impl Tty7App {
             name,
             branch,
             base,
-            task,
-            agents,
-            agent,
-            agent_menu: false,
             has_setup: defaults.has_setup,
             setup_hint: defaults.setup_hint,
             busy: false,
@@ -137,10 +111,6 @@ impl Tty7App {
                 base
             },
         };
-        let start = Start {
-            agent: p.agent.map(|i| p.agents[i]),
-            task: p.task.read(cx).value().to_string(),
-        };
         let p = self.worktree_prompt.as_mut().expect("checked above");
         p.busy = true;
         let cwd = p.cwd.clone();
@@ -164,7 +134,7 @@ impl Tty7App {
             move |this, result, window, cx| match result {
                 Ok(created) => {
                     this.worktree_prompt = None;
-                    this.start_worktree(host_id, created, start, window, cx);
+                    this.start_worktree(host_id, created, window, cx);
                 }
                 Err(e) => {
                     if let Some(p) = this.worktree_prompt.as_mut() {
@@ -189,7 +159,6 @@ impl Tty7App {
         &mut self,
         host: HostId,
         created: Created,
-        start: Start,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -207,17 +176,14 @@ impl Tty7App {
                 cx,
             );
         }
-        let agent = start
-            .agent
-            .map(|a| setup::agent_line(a, &start.task, &cx.global::<Config>().agent_launch));
         let Some((script, env)) = setup else {
-            let line = setup::launch_line(&wt.path, None, agent);
+            let line = setup::launch_line(&wt.path, None);
             self.open_worktree_tab(wt, line, window, cx);
             return;
         };
         let key = setup::trust_key(host, &wt.main_root);
         if cx.global::<Config>().worktree_setup_trust.get(&key) == Some(&script.digest) {
-            let line = setup::launch_line(&wt.path, Some((&script.script, &env)), agent);
+            let line = setup::launch_line(&wt.path, Some((&script.script, &env)));
             self.open_worktree_tab(wt, line, window, cx);
             return;
         }
@@ -243,69 +209,11 @@ impl Tty7App {
                     });
                 }
                 let setup = run.then_some((script.script.as_path(), env.as_slice()));
-                let line = setup::launch_line(&wt.path, setup, agent);
+                let line = setup::launch_line(&wt.path, setup);
                 this.open_worktree_tab(wt, line, window, cx);
             });
         })
         .detach();
-    }
-
-    fn close_worktree_start_menu(&mut self, cx: &mut Context<Self>) {
-        if let Some(p) = self.worktree_prompt.as_mut().filter(|p| p.agent_menu) {
-            p.agent_menu = false;
-            cx.notify();
-        }
-    }
-
-    /// The Start dropdown: Shell, then every agent this machine offers.
-    fn render_worktree_start(&self, p: &WorktreePrompt, cx: &mut Context<Self>) -> Div {
-        use crate::ui::settings::kit;
-        let tk = kit::Tk::of(cx);
-        let current = p.agent.map_or(t(L10nKey::WorktreePromptShell), |i| {
-            p.agents[i].display_name()
-        });
-        let trigger = dialog::select_well("worktree-start", current, cx)
-            // Not a click on the form, which closes the menu this reopens.
-            .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .on_click(cx.listener(|this, _, _, cx| {
-                if let Some(p) = this.worktree_prompt.as_mut() {
-                    p.agent_menu = !p.agent_menu;
-                    cx.notify();
-                }
-            }));
-        let menu = p.agent_menu.then(|| {
-            let choices = std::iter::once((None, t(L10nKey::WorktreePromptShell))).chain(
-                p.agents
-                    .iter()
-                    .enumerate()
-                    .map(|(i, a)| (Some(i), a.display_name())),
-            );
-            let mut panel = kit::menu_panel(&tk).min_w(px(220.));
-            for (row, (choice, label)) in choices.enumerate() {
-                panel = panel.child(
-                    kit::menu_row(
-                        gpui::ElementId::NamedInteger("worktree-start-item".into(), row as u64),
-                        false,
-                        &tk,
-                    )
-                    .child(kit::check_mark(choice == p.agent, &tk))
-                    .child(label)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        if let Some(p) = this.worktree_prompt.as_mut() {
-                            p.agent = choice;
-                            p.agent_menu = false;
-                            cx.notify();
-                        }
-                    })),
-                );
-            }
-            kit::popover_below(false, dialog::FIELD_H, 4., panel)
-        });
-        dialog::labelled_control(
-            t(L10nKey::WorktreePromptAgent),
-            div().relative().child(trigger).children(menu),
-            cx,
-        )
     }
 
     pub(crate) fn render_worktree_prompt_overlay(
@@ -354,12 +262,6 @@ impl Tty7App {
             )),
             (false, None) => None,
         };
-        // Only an agent that can open on a first message gets the Task box;
-        // for the rest it would be a field that does nothing.
-        let takes_task = p
-            .agent
-            .is_some_and(|i| p.agents[i].prompt_args("").is_some());
-        let start = (!p.agents.is_empty()).then(|| self.render_worktree_start(p, cx));
 
         let rungs = dialog::popover_rungs(cx);
         let card = dialog::card(
@@ -371,13 +273,6 @@ impl Tty7App {
         .child(dialog::header(t(L10nKey::WorktreePromptTitle), cx))
         .child(
             dialog::body()
-                // A click anywhere else in the form closes the Start menu.
-                .on_mouse_down(
-                    gpui::MouseButton::Left,
-                    cx.listener(|this, _: &gpui::MouseDownEvent, _, cx| {
-                        this.close_worktree_start_menu(cx)
-                    }),
-                )
                 // The path preview hangs off the Name field it follows,
                 // closer to it than the next field is.
                 .child(
@@ -392,15 +287,7 @@ impl Tty7App {
                 .child(
                     dialog::labelled(t(L10nKey::WorktreePromptBase), Input::new(&p.base), cx)
                         .children(setup_note.map(meta)),
-                )
-                .children(start)
-                .when(takes_task, |body| {
-                    body.child(dialog::labelled(
-                        t(L10nKey::WorktreePromptTask),
-                        Input::new(&p.task),
-                        cx,
-                    ))
-                }),
+                ),
         )
         .child(
             dialog::footer(cx)
@@ -441,12 +328,7 @@ impl Tty7App {
                     if ev.keystroke.key != "escape" {
                         return;
                     }
-                    // Escape backs out one level: an open menu first.
-                    if this.worktree_prompt.as_ref().is_some_and(|p| p.agent_menu) {
-                        this.close_worktree_start_menu(cx);
-                    } else {
-                        this.cancel_worktree_prompt(window, cx);
-                    }
+                    this.cancel_worktree_prompt(window, cx);
                 }))
                 .on_mouse_down(
                     gpui::MouseButton::Left,

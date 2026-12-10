@@ -47,41 +47,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SettingsDefinedIn => "Defined in",
         L10nKey::SettingsConnectInNewTab => "Connect in new tab",
         L10nKey::SettingsCopied => "Copied",
-        L10nKey::SettingsNavMobile => "Mobile",
-        L10nKey::SettingsMobileAccess => "Allow phone access",
-        L10nKey::SettingsMobileAccessDesc => {
-            "Phones you pair can see this machine's panes and type into them, even with every window closed. Connections are end-to-end encrypted."
-        }
-        L10nKey::SettingsMobileStatusStarting => "Starting…",
-        L10nKey::SettingsMobileStatusFailed => "Not running: {error}",
-        L10nKey::SettingsMobileStartFailed => "Phone access could not start: {error}",
-        L10nKey::SettingsMobileNoAnswer => {
-            "the tty7 server did not start it. Restart the server in Settings → About, then try again."
-        }
-        L10nKey::SettingsMobilePair => "Pair a phone",
-        L10nKey::SettingsMobileShowCode => "Show code",
-        L10nKey::SettingsMobilePairDesc => "Shows a one-time code for the tty7 app on your phone.",
-        L10nKey::SettingsMobilePairNeedsAccess => "Turn on phone access first.",
-        L10nKey::SettingsMobilePairScan => {
-            "Point your phone's camera at this, or scan it in the tty7 app, or copy the code and paste it there."
-        }
-        L10nKey::SettingsMobilePairValid => "Expires in {time}. Works for one phone.",
-        L10nKey::SettingsMobileNewCode => "New code",
-        L10nKey::SettingsMobilePairExpired => "This code has expired. Make a new one to pair.",
-        L10nKey::SettingsMobilePairTried => {
-            "This code was tried and no longer works — it may have been mistyped, or the connection dropped. Make a new one to pair."
-        }
-        L10nKey::SettingsMobilePairReplaced => {
-            "A newer code has replaced this one. Make a new one to pair."
-        }
-        L10nKey::SettingsMobileCopyCode => "Copy code",
-        L10nKey::SettingsMobilePaired => "Paired with {name}.",
-        L10nKey::SettingsMobilePhones => "Paired phones",
-        L10nKey::SettingsMobileNoPhones => "No phones paired yet.",
-        L10nKey::SettingsMobileUnpair => "Unpair",
-        L10nKey::SettingsSearchMobileKeywords => {
-            "phone mobile iphone android ipad pair qr code remote access"
-        }
         L10nKey::SettingsCopySshCommand => "Copy ssh command",
         L10nKey::SettingsStoredInTty7 => "Stored in tty7 settings",
         L10nKey::SettingsClickAgainToRemove => "Click again to remove",
@@ -89,7 +54,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SettingsEditHost => "Edit",
         L10nKey::SettingsLive => "Connected",
         L10nKey::SettingsPressKeysShort => "Press keys…",
-        L10nKey::SettingsSearchAgents => "Search agents",
         L10nKey::SettingsConnectedMachines => "Connected",
         L10nKey::SettingsInstalledCount => "{count} installed",
         L10nKey::SettingsMachine => "Machine",
@@ -97,10 +61,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
             "Hooks are installed per machine. Remote machines appear here while connected."
         }
         L10nKey::SettingsMachineRemoteDesc => "Installing over the active connection to {name}.",
-        L10nKey::SettingsAgentsInstalledSummary => "{count} of {total} installed",
-        L10nKey::SettingsNoAgentsInstalled => "No agent hooks installed on this machine yet.",
-        L10nKey::SettingsNoAgentsMatch => "No agents match “{query}”",
-        L10nKey::SettingsMoreAgents => "{count} more agents available",
         L10nKey::SettingsShowInstalledOnly => "Show installed only",
         L10nKey::SettingsWorking => "Working…",
         L10nKey::SettingsUpdateAvailable => "Update available",
@@ -163,7 +123,7 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SearchTabSymbols => "Symbols",
         L10nKey::SearchPlaceholderAll => "Search files, actions, terminals and hosts…",
         L10nKey::SearchPlaceholderActions => "Search commands…",
-        L10nKey::SearchPlaceholderTerminals => "Search open tabs, shells and agents…",
+        L10nKey::SearchPlaceholderTerminals => "Search open tabs and shells…",
         L10nKey::SearchPlaceholderHosts => "Search hosts, or type user@host to connect…",
         L10nKey::SearchPlaceholderSymbols => "Go to a symbol in this file…",
         L10nKey::SearchSymbolsNone => "No symbols in this file",
@@ -182,20 +142,10 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SearchFilesCapped => "Large project — only the first {count} files are searched",
         L10nKey::CmdGoToFile => "Go to File…",
         L10nKey::SearchTabSessions => "Sessions",
-        L10nKey::SearchPlaceholderSessions => "Search past agent sessions…",
-        L10nKey::SearchSessionsEmptyHint => {
-            "Past coding-agent sessions on this computer are listed here."
-        }
         L10nKey::SearchSectionSessionsHere => "In {dir}",
         L10nKey::SearchSectionSessionsRecent => "Recent",
         L10nKey::AppSessionNotResumable => "{name} cannot resume a session by id.",
         L10nKey::AppSessionDirectoryGone => "The session's directory no longer exists: {path}",
-        L10nKey::SearchSessionActions => "Choose what to do with this session…",
-        L10nKey::SessionActionsHint => "actions",
-        L10nKey::SessionActionResume => "Resume",
-        L10nKey::SessionActionResumeSubtitle => "continue it in a new tab where it ran",
-        L10nKey::SessionActionHide => "Remove from List",
-        L10nKey::SessionActionHideSubtitle => "the agent's own history is kept",
         L10nKey::SearchMoreIn => "{count} more in {tab}",
         L10nKey::SearchNoResults => "No results",
         L10nKey::SearchSectionNewTerminal => "New Terminal",
@@ -258,7 +208,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::ClosePaneBusyTitle => "Close this pane?",
         L10nKey::CloseTabBusyTitle => "Close this tab?",
         L10nKey::CloseBusyCommandBody => "{what} is still running. Closing ends it.",
-        L10nKey::CloseBusyAgentBody => "{agent} is still working. Closing ends its turn.",
         L10nKey::CloseIdleBody => "Its shell ends with it.",
         L10nKey::CloseTabsTitle => "Close {count} tabs?",
         L10nKey::CloseTabsBody => "The shells in them end too.",
@@ -267,7 +216,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SettingsNavTerminal => "Terminal",
         L10nKey::SettingsNavInput => "Keyboard & Mouse",
         L10nKey::SettingsNavSsh => "SSH",
-        L10nKey::SettingsNavAgents => "Integrations",
         L10nKey::SettingsNavKeybindings => "Keyboard shortcuts",
         L10nKey::SettingsNavAbout => "About",
         L10nKey::SettingsHeader => "SETTINGS",
@@ -692,11 +640,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SettingsKeyboard => "Keyboard",
         L10nKey::SettingsOptionAsMeta => "Option (⌥) acts as Meta",
         L10nKey::SettingsOptionAsMetaDesc => "⌥+key sends Meta, e.g. ⌥B moves back a word.",
-        L10nKey::SettingsAgentsIntro => "Agent hooks",
-        L10nKey::SettingsAgentsIntroDesc => {
-            "Hooks show each agent's status — working, waiting, done — in the tab bar."
-        }
-        L10nKey::SettingsReadingAgentConfig => "Reading this machine's agent config…",
         L10nKey::SettingsStatusNotInstalled => "Not installed",
         L10nKey::SettingsStatusInstalled => "Installed",
         L10nKey::SettingsStatusOutdated => "Outdated",
@@ -736,7 +679,7 @@ pub fn translate_en(key: L10nKey) -> &'static str {
             "Reopen last session's tabs, splits and directories."
         }
         L10nKey::SettingsShowTrayIcon => "Show tray icon",
-        L10nKey::SettingsShowTrayIconDesc => "Alerts when an agent needs input; jumps to its pane.",
+        L10nKey::SettingsShowTrayIconDesc => "Puts the tty7 icon in the system tray.",
         L10nKey::SettingsTabs => "Tabs",
         L10nKey::SettingsNewTabPosition => "New tab position",
         L10nKey::SettingsNewTabPositionDesc => "Where a freshly opened tab is inserted.",
@@ -797,7 +740,7 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::KeybindForkSessionDown => "Fork Session Down",
         L10nKey::KeybindForkSessionUp => "Fork Session Up",
         L10nKey::SettingsAboutDesc1 => {
-            "A terminal workbench for long-running work. Sessions outlive the window, remote hosts feel local, and coding agents report their status right in the sidebar."
+            "A terminal workbench for long-running work. Sessions outlive the window, remote hosts feel local."
         }
         L10nKey::SettingsDefaultTerminal => "Default terminal",
         L10nKey::SettingsDefaultTerminalDesc => {
@@ -896,7 +839,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SettingsCheckUpdatesOnLaunch => "Check for updates on launch",
         L10nKey::SettingsCommandLine => "Command line",
         L10nKey::SettingsCommandLineDesc => "Put the tty7 command on PATH. Applies on next launch.",
-        L10nKey::SettingsInstallCliOnPath => "Install the tty7 command on PATH",
         L10nKey::SettingsServer => "tty7 server",
         L10nKey::SettingsServerDesc => "Keeps terminal sessions running in the background.",
         L10nKey::SettingsRestartServer => "Restart tty7 server…",
@@ -907,31 +849,7 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SettingsAppHttpProxyInvalid => {
             "Not a valid proxy address — this value was not saved."
         }
-        L10nKey::SettingsAgentClaudeCode => "Claude Code",
-        L10nKey::SettingsAgentCodex => "Codex",
-        L10nKey::SettingsAgentTraeCode => "TraeCode",
-        L10nKey::SettingsAgentCopilotCli => "Copilot CLI",
-        L10nKey::SettingsAgentOpencode => "OpenCode",
-        L10nKey::SettingsAgentPi => "Pi",
-        L10nKey::SettingsAgentGrokBuild => "Grok Build",
-        L10nKey::SettingsAgentOhMyPi => "Oh My Pi",
-        L10nKey::SettingsAgentGemini => "Gemini",
-        L10nKey::SettingsAgentDroid => "Droid",
-        L10nKey::SettingsAgentQwenCode => "Qwen Code",
-        L10nKey::SettingsAgentGoose => "Goose",
-        L10nKey::SettingsAgentKimiCode => "Kimi Code",
-        L10nKey::SettingsAgentQoderCLI => "Qoder CLI",
-        L10nKey::SettingsAgentCrush => "Crush",
-        L10nKey::SettingsAgentCodeBuddy => "CodeBuddy",
-        L10nKey::SettingsAgentCursorCli => "Cursor CLI",
-        L10nKey::SettingsAgentPrimeAgent => "Prime Agent",
-        L10nKey::SettingsAgentAntigravity => "Antigravity",
-        L10nKey::SettingsAgentEmpryo => "Empryo",
-        L10nKey::SettingsAgentJcode => "jcode",
-        L10nKey::SettingsAgentMuse => "Muse Code",
         L10nKey::SettingsMuseManualInstall => "Manual install required",
-        L10nKey::AppAgentHooksMuseManualInstall => "Run on the remote host: {command}",
-        L10nKey::SettingsAgentQoderCn => "Qoder CN CLI",
         L10nKey::SettingsSearchAboutKeywords => "version license credits build update check github",
         L10nKey::SettingsSearchAppHttpProxyKeywords => {
             "proxy http https socks socks5 clash v2ray network download update"
@@ -948,19 +866,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
             "transparency translucent frosted vibrancy window background"
         }
         L10nKey::SettingsSearchBoldFontKeywords => "typeface weight",
-        L10nKey::SettingsSearchClaudeCodeKeywords => {
-            "agent integration hooks install uninstall status rich session working waiting tab bar sidebar badge claude"
-        }
-        L10nKey::SettingsSearchCodexKeywords => "agent integration hooks install openai codex",
-        L10nKey::SettingsSearchTraeCodeKeywords => {
-            "agent integration hooks install trae code traecli traex"
-        }
-        L10nKey::SettingsSearchCommandLineToolKeywords => {
-            "command line tool cli tty7 path shell command install symlink terminal iterm agent script"
-        }
-        L10nKey::SettingsSearchCopilotCliKeywords => {
-            "agent integration hooks install github copilot"
-        }
         L10nKey::SettingsSearchCopyOnSelectKeywords => "clipboard selection yank mouse",
         L10nKey::SettingsSearchCursorBlinkKeywords => "caret blinking flash",
         L10nKey::SettingsSearchCursorShapeKeywords => "caret block bar underline beam",
@@ -986,9 +891,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SettingsSearchFontSizeKeywords => "typography text bigger smaller zoom",
         L10nKey::SettingsSearchForwardSshLoopbackLinksKeywords => {
             "ssh remote port tunnel localhost forward links ports autoforward detect"
-        }
-        L10nKey::SettingsSearchGrokBuildKeywords => {
-            "agent integration hooks install xai grok build"
         }
         L10nKey::SettingsSearchHideMouseWhileTypingKeywords => "cursor pointer autohide",
         L10nKey::SettingsSearchHistorySearchKeywords => {
@@ -1022,41 +924,9 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SettingsSearchOpenFilesWithKeywords => {
             "links file editor command external app path line column"
         }
-        L10nKey::SettingsSearchOpencodeKeywords => "agent integration plugin install opencode",
         L10nKey::SettingsSearchOptionAsMetaKeywords => {
             "alt keyboard modifier escape macos option meta option acts as meta"
         }
-        L10nKey::SettingsSearchOhMyPiKeywords => "agent integration extension install omp oh my pi",
-        L10nKey::SettingsSearchGeminiKeywords => "agent integration hooks install gemini google",
-        L10nKey::SettingsSearchDroidKeywords => "agent integration hooks install droid factory",
-        L10nKey::SettingsSearchQwenCodeKeywords => {
-            "agent integration hooks install qwen code qwen-code"
-        }
-        L10nKey::SettingsSearchGooseKeywords => "agent integration hooks plugin install goose",
-        L10nKey::SettingsSearchKimiCodeKeywords => {
-            "agent integration hooks install kimi code kimi-code moonshot"
-        }
-        L10nKey::SettingsSearchQoderCLIKeywords => "agent integration hooks install qoder qodercli",
-        L10nKey::SettingsSearchCrushKeywords => "agent integration hooks install crush",
-        L10nKey::SettingsSearchCodeBuddyKeywords => {
-            "agent integration hooks install codebuddy codebuddy-code cbc tencent"
-        }
-        L10nKey::SettingsSearchCursorCliKeywords => {
-            "agent integration hooks install cursor cursor-agent"
-        }
-        L10nKey::SettingsSearchPrimeAgentKeywords => {
-            "agent integration extension install prime prime-agent primeintellect"
-        }
-        L10nKey::SettingsSearchEmpryoKeywords => "agent integration hooks install empryo",
-        L10nKey::SettingsSearchJcodeKeywords => "agent integration hooks install jcode",
-        L10nKey::SettingsSearchMuseKeywords => "agent integration hooks plugins install muse meta",
-        L10nKey::SettingsSearchAntigravityKeywords => {
-            "agent integration hooks install antigravity agy google"
-        }
-        L10nKey::SettingsSearchQoderCnKeywords => {
-            "agent integration hooks install qodercn qoderclicn qoder-cn qoder china"
-        }
-        L10nKey::SettingsSearchPiKeywords => "agent integration extension install pi",
         L10nKey::SettingsSearchPortForwardingKeywords => {
             "ssh tunnel local remote dynamic socks forward rule"
         }
@@ -1087,7 +957,7 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         }
         L10nKey::SettingsSearchScrollbackKeywords => "history buffer lines scroll",
         L10nKey::SettingsSearchShowTrayIconKeywords => {
-            "tray menu bar status item agent attention system icon"
+            "tray menu bar status item system icon"
         }
         L10nKey::SettingsSearchSidebarGroupingKeywords => {
             "tabs group grouping auto repo repository git ssh host pinned pin ungrouped header sidebar flat folder"
@@ -1214,7 +1084,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::FileTreeContextCdHere => "cd Here",
         L10nKey::FileTreeContextPinAsGroup => "Pin as Group",
         L10nKey::FileTreeContextInsertPath => "Insert Path in Terminal",
-        L10nKey::FileTreeContextAttachAgent => "Attach to Agent",
         L10nKey::FileTreeContextNewFile => "New File",
         L10nKey::FileTreeContextNewFolder => "New Folder",
         L10nKey::FileTreeContextRename => "Rename",
@@ -1390,7 +1259,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::PanelScmTitle => "Changes",
         L10nKey::PanelFilesTitle => "Files",
         L10nKey::PanelSearchTitle => "Search",
-        L10nKey::PanelGitHubTitle => "GitHub",
         L10nKey::PanelNoSession => "No active session.",
         L10nKey::PanelNoSessionHint => {
             "Open a tab to see its shell, directory, and processes here."
@@ -1424,9 +1292,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::PanelSsh => "ssh",
         L10nKey::PanelBranch => "branch",
         L10nKey::PanelChangesRow => "changes",
-        L10nKey::PanelAgentWorking => "working",
-        L10nKey::PanelAgentWaiting => "waiting",
-        L10nKey::PanelAgentDone => "done",
         L10nKey::PanelRevealInFinder => "Reveal in Finder",
         L10nKey::PanelOpenFolder => "Open Folder",
         L10nKey::PanelOpenInBrowser => "Open in Browser",
@@ -1705,9 +1570,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
             "the server answered a machine tree with {reply}"
         }
         L10nKey::RemoteMismatchVersionFromExe => "{version} (from {exe})",
-        L10nKey::AppNoRunningCodingAgent => {
-            "No running coding agent found — start one (claude, codex, …) in a pane first."
-        }
         L10nKey::SwitcherThisComputer => "This Computer",
         L10nKey::SwitcherStartingServer => "Starting tty7's server…",
         L10nKey::SwitcherDownloadingServerWithTotal => {
@@ -1781,7 +1643,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::CmdGroupGit => "Git",
         L10nKey::CmdGroupTerminal => "Terminal",
         L10nKey::CmdGroupSsh => "SSH",
-        L10nKey::CmdGroupAgents => "Agents",
         L10nKey::CmdGroupApplication => "Application",
         L10nKey::CmdNewTab => "New Tab",
         L10nKey::CmdNewWindow => "New Window",
@@ -1816,22 +1677,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::CmdCopyWorkingDirectory => "Copy Working Directory",
         L10nKey::CmdCopyPaneAddress => "Copy Pane Address",
         L10nKey::CmdCopyPaneAddressSubtitle => "the focused pane's %id, for tty7 send/capture",
-        L10nKey::CmdCopySessionId => "Copy Session ID",
-        L10nKey::CmdCopySessionIdSubtitle => "the coding agent's own session id",
-        L10nKey::CmdNewAgentTab => "New Agent Tab",
-        L10nKey::CmdNewAgentTabSubtitle => "open the coding agent you used last in a new tab",
-        L10nKey::CmdNextAgentNeedingAttention => "Agent: Go to Next Needing Attention",
-        L10nKey::CmdNextAgentNeedingAttentionSubtitle => {
-            "waiting agents first, oldest first, then finished turns you have not read"
-        }
-        L10nKey::AppNoAgentNeedsAttention => "No agent in your open windows needs you.",
-        L10nKey::AgentWaitingFor => "waiting {age}",
-        L10nKey::AgeUnderMinute => "<1m",
-        L10nKey::AgeMinutes => "{count}m",
-        L10nKey::AgeHours => "{count}h",
-        L10nKey::AgeDays => "{count}d",
-        L10nKey::CmdForkSession => "Fork Session",
-        L10nKey::CmdForkSessionSubtitle => "branch this agent session into a new tab",
         L10nKey::CmdMarkTabAsUnread => "Mark Tab as Unread",
         L10nKey::CmdHibernateTab => "Hibernate Tab",
         L10nKey::CmdHibernateTabSubtitle => {
@@ -1861,7 +1706,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::CmdRightPanelChanges => "Right Panel: Changes",
         L10nKey::CmdRightPanelFiles => "Right Panel: Files",
         L10nKey::CmdRightPanelSearch => "Right Panel: Search",
-        L10nKey::CmdRightPanelGitHub => "Right Panel: GitHub",
         L10nKey::CmdChangeTheme => "Change Theme…",
         L10nKey::CmdResetFontSize => "Reset Font Size",
         L10nKey::CmdEnterFullScreen => "Enter Full Screen",
@@ -1897,29 +1741,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::CmdGitToggleGraph => "Git: Toggle Commit History",
         L10nKey::CmdClearScrollback => "Clear Scrollback",
         L10nKey::CmdFindInTerminal => "Find in Terminal…",
-        L10nKey::CmdToggleComposer => "Toggle Message Composer",
-        L10nKey::ComposerModeDefault => "Ask before edits",
-        L10nKey::ComposerModeAcceptEdits => "Accept edits",
-        L10nKey::ComposerModePlan => "Plan mode",
-        L10nKey::ComposerModeBypass => "Bypass permissions",
-        L10nKey::ComposerModeAuto => "Auto mode",
-        L10nKey::ComposerModeTip => "Permission mode  ·  Shift+Tab to cycle",
-        L10nKey::ComposerModel => "Model",
-        L10nKey::ComposerModelTip => "Switch model",
-        L10nKey::ComposerModelDefault => "Default (recommended)",
-        L10nKey::ComposerEffort => "Effort",
-        L10nKey::ComposerEffortTip => "Reasoning effort  ·  click to change",
-        L10nKey::ComposerPlaceholder => "Message {agent}   ·   @ files   / commands",
-        L10nKey::ComposerPlaceholderFiles => "Message {agent}   ·   @ files",
-        L10nKey::ComposerSendTip => "Send (Enter)  ·  Shift+Enter for a new line",
-        L10nKey::ComposerAttach => "Attach files or images",
-        L10nKey::ComposerMenuCommands => "Commands",
-        L10nKey::ComposerMenuFiles => "Files",
-        L10nKey::ComposerCmdProject => "Project command",
-        L10nKey::ComposerCmdUser => "User command",
-        L10nKey::ComposerAgentAsking => {
-            "{agent} is asking something. Answer it in the terminal, then send."
-        }
         L10nKey::CmdFindNext => "Find Next",
         L10nKey::CmdFindPrevious => "Find Previous",
         L10nKey::CmdCopy => "Copy",
@@ -1935,10 +1756,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::CmdSshSaveConnection => "SSH: Save Connection as Host…",
         L10nKey::CmdSshSaveConnectionSubtitle => "Keep this connection as a saved host.",
         L10nKey::CmdSshConnectWithInput => "SSH: Connect {input}",
-        L10nKey::CmdAgentSendSelection => "Agent: Send Selection",
-        L10nKey::CmdAgentSendSelectionSubtitle => "selection → running coding agent",
-        L10nKey::CmdAgentSendGitDiffForReview => "Agent: Send Git Diff for Review",
-        L10nKey::CmdAgentSendGitDiffSubtitle => "git diff → running coding agent",
         L10nKey::CmdSettings => "Settings…",
         L10nKey::CmdKeyboardShortcuts => "Keyboard Shortcuts",
         L10nKey::CmdAboutTty7 => "About tty7",
@@ -2013,9 +1830,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::PaneDragHandleTooltip => "Drag to move this pane",
         L10nKey::AppWorktreeRemoved => "Removed worktree \"{branch}\"",
         L10nKey::AppWorktreeRemoveFailed => "Worktree removal failed: {error}",
-        L10nKey::WorktreePromptAgent => "Start",
-        L10nKey::WorktreePromptShell => "Shell",
-        L10nKey::WorktreePromptTask => "Task",
         L10nKey::WorktreePromptSetup => "Runs .tty7/setup first",
         L10nKey::WorktreePromptSetupHint => {
             "No .tty7/setup. Add one to run `{command}` in new worktrees"
@@ -2030,7 +1844,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::AppWorktreeRemovedBranchKept => {
             "Removed worktree; kept branch \"{branch}\", which has unmerged commits"
         }
-        L10nKey::AppPaneNoCodingAgent => "This pane isn't running a coding agent",
         L10nKey::AppForkNoCommand => "tty7 has no fork command for {name}",
         L10nKey::AppForkLocalOnly => {
             "{name} sessions can't be forked from inside an SSH or WSL session"
@@ -2045,15 +1858,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::AppPaneNoKnownDirectory => "This pane has no known directory.",
         L10nKey::AppNoUncommittedChanges => {
             "No uncommitted changes in {cwd} (or not a git repository)."
-        }
-        L10nKey::AppCmdAgentLaunchTitle => "Agent: {name}",
-        L10nKey::AppNoAgentOnPath => "No coding agent was found on this machine's PATH",
-        L10nKey::AppNoAgentSeenHere => {
-            "No coding agent has run in this workspace yet — start one by hand once and it will be offered here"
-        }
-        L10nKey::AppAgentLaunchSaved => "{name} will now launch as: {command}",
-        L10nKey::AppAgentLaunchArgsUnknown => {
-            "{name} did not report the arguments it was started with"
         }
         L10nKey::AppCmdShellTitle => "Shell: {title}",
         L10nKey::AppPlaceholderDescription => "description",
@@ -2082,27 +1886,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::AppThemeAnsiBrightMagenta => "Bright magenta",
         L10nKey::AppThemeAnsiBrightCyan => "Bright cyan",
         L10nKey::AppThemeAnsiBrightWhite => "Bright white",
-        L10nKey::AppAgentHooksThisComputer => "This Computer",
-        L10nKey::AppAgentHooksRemoteMachine => "Remote machine",
-        L10nKey::AppAgentHooksNoHomeDir => {
-            "tty7 could not work out this computer's home directory, so there is nowhere to install to."
-        }
-        L10nKey::AppAgentHooksOffline => {
-            "Not connected to this machine, so its agent config can't be read or written. Open a workspace on it and come back."
-        }
-        L10nKey::AppAgentHooksHomeDirUnresolved => "cannot resolve home directory",
-        L10nKey::AppAgentHooksInstalled => "Installed",
-        L10nKey::AppAgentHooksInstalledEnableCodexThere => {
-            "Installed — run `codex features enable hooks` once on that machine"
-        }
-        L10nKey::AppAgentHooksInstalledCodexEnableFailed => {
-            "Installed, but could not run `codex features enable hooks` ({error}) — run it once manually"
-        }
-        L10nKey::AppAgentHooksRemoved => "Removed",
-        L10nKey::AppAgentHooksNothingInstalled => "Nothing installed; nothing to remove",
-        L10nKey::AppAgentHooksNoTty7Hooks => "No tty7 hooks found; nothing to remove",
-        L10nKey::AppAgentHooksInstallFailed => "Could not install hooks: {error}",
-        L10nKey::AppAgentHooksRemoveFailed => "Could not remove hooks: {error}",
         L10nKey::AppKeybindingDisplacedNote => {
             "{action} took the shortcut from {previous}, which is now unset."
         }
@@ -2161,8 +1944,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::PaneTitleDisconnected => "{title} — disconnected",
         L10nKey::PaneTitleProcessExited => "{title} — process exited",
         L10nKey::LoopbackForwardFailed => "Couldn't forward :{port} — {error}",
-        L10nKey::TrayTooltipAgents => "tty7 — {parts}",
-        L10nKey::TrayAgentSep => ", ",
         L10nKey::CursorShapeBlock => "Block",
         L10nKey::CursorShapeBar => "Bar",
         L10nKey::CursorShapeUnderline => "Underline",
@@ -2213,9 +1994,7 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::AppMenuRenameTab => "Rename Tab…",
         L10nKey::AppMenuCopyWorkingDirectory => "Copy Working Directory",
         L10nKey::AppMenuCopyPaneAddress => "Copy Pane Address",
-        L10nKey::AppMenuCopySessionId => "Copy Session ID",
         L10nKey::AppMenuForkSession => "Fork Session",
-        L10nKey::AppMenuSaveAgentLaunchArgs => "Set Current Launch Args as Default",
         L10nKey::AppMenuClosePaneTab => "Close",
         L10nKey::AppMenuCloseOtherTabs => "Close Other Tabs",
         L10nKey::AppMenuCloseTabsRight => "Close Tabs to the Right",
@@ -2258,14 +2037,8 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::WindowUntitled => "Untitled",
         L10nKey::TrayShowTty7 => "Show tty7",
         L10nKey::TrayNotifications => "Notifications",
-        L10nKey::TrayAgentNeedsInput => "needs input",
-        L10nKey::AgentStatusWorking => "Working",
-        L10nKey::AgentStatusWaiting => "Needs input",
-        L10nKey::AgentStatusDone => "Done",
         L10nKey::NotifyCommandFinished => "Command finished after {secs}s",
         L10nKey::NotifyCommandFinishedWithCommand => "{command} — finished after {secs}s",
-        L10nKey::NotifyAgentFinished => "Finished after {secs}s",
-        L10nKey::NotifyAgentWaiting => "Waiting for your input",
         L10nKey::NotifyTurnFinished => "Turn finished",
         L10nKey::TabTooltipMore => "More",
         L10nKey::TabTooltipShowSidebar => "Show Sidebar",
@@ -2278,7 +2051,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::TabMenuAddHost => "Add SSH Host…",
         L10nKey::TabMenuAllHosts => "All SSH Hosts…",
         L10nKey::TabMenuOtherShells => "Other Shells…",
-        L10nKey::TabMenuOtherAgents => "Other Agents…",
         L10nKey::TabMenuSplitHint => "Hold {key} to split",
         L10nKey::TabUnnamedShell => "Shell {n}",
         L10nKey::ShellDefault => "default",
@@ -2301,87 +2073,16 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::TabContextCloseTab => "Close Tab",
         L10nKey::TerminalContextClear => "Clear",
         L10nKey::TabContextCloseTabsBelow => "Close Tabs Below",
-        L10nKey::AppAgentHooksOpFailed => "Failed: {error}",
         L10nKey::AppMenuEnterFullscreen => "Enter Full Screen",
         L10nKey::HomeTimeOverWeekAgo => "over a week ago",
         L10nKey::Search => "Search",
         L10nKey::SettingsDaemonStaleRestart => "Restart tty7 server",
         L10nKey::SettingsNoneLower => "none",
         L10nKey::SettingsSearchCommandLineToolTitle => "Command line tool",
-        L10nKey::TabContextMarkUnread => "Mark as Unread",
         L10nKey::TabContextHibernate => "Hibernate",
         L10nKey::TabContextWake => "Wake",
         L10nKey::TabTooltipAsleep => "Hibernated — select to wake",
         L10nKey::TabWakeFailed => "Could not wake the tab: none of its panes could be started",
-        // ---- The right panel's GitHub tab ----
-        L10nKey::GitHubIssues => "Issues",
-        L10nKey::GitHubPulls => "Pull Requests",
-        L10nKey::GitHubOpen => "Open",
-        L10nKey::GitHubClosed => "Closed",
-        L10nKey::GitHubMerged => "Merged",
-        L10nKey::GitHubDraft => "Draft",
-        L10nKey::GitHubNotPlanned => "Not planned",
-        L10nKey::GitHubRefresh => "Refresh",
-        L10nKey::GitHubOpenOnGitHub => "Open on GitHub",
-        L10nKey::GitHubShowRemote => "Show issues from",
-        L10nKey::GitHubLoadMore => "Load more",
-        L10nKey::GitHubNoRemote => "No GitHub remote",
-        L10nKey::GitHubNoRemoteHint => "None of this repository's remotes point at github.com.",
-        L10nKey::GitHubNoIssues => "No issues match.",
-        L10nKey::GitHubNoPulls => "No pull requests match.",
-        L10nKey::GitHubSignInHint => "Sign in with `gh auth login` in a terminal, then refresh.",
-        L10nKey::GitHubNotFoundSignedOut => {
-            "GitHub did not find this repository. If it is private, sign in first."
-        }
-        L10nKey::GitHubNotFoundSignedIn => {
-            "GitHub did not find this repository, or none of your gh accounts can see it."
-        }
-        L10nKey::GitHubUnauthorized => "GitHub rejected the saved sign-in.",
-        L10nKey::GitHubRateLimited => "GitHub's rate limit is used up.",
-        L10nKey::GitHubRateLimitResetIn => "It resets in {n} min.",
-        L10nKey::GitHubRateLimitSignedOut => {
-            "Signed out, GitHub allows 60 requests an hour. Sign in with `gh auth login` for more."
-        }
-        L10nKey::GitHubForbidden => "GitHub refused the request.",
-        L10nKey::GitHubNetworkError => "Could not reach GitHub.",
-        L10nKey::GitHubHttpError => "GitHub answered with an error ({code}).",
-        L10nKey::GitHubDecodeError => "GitHub sent a response tty7 could not read.",
-        L10nKey::GitHubMoreOnGitHub => "More on GitHub",
-        L10nKey::GitHubNoDescription => "No description provided.",
-        L10nKey::GitHubFilterByLabel => "Show only this label",
-        L10nKey::GitHubClearLabel => "Clear label filter",
-        L10nKey::GitHubImage => "image",
-        L10nKey::GitHubComments => "{count} comments",
-        L10nKey::GitHubCommits => "{count} commits",
-        L10nKey::GitHubOpenedAt => "opened {when}",
-        L10nKey::GitHubUpdatedAt => "updated {when}",
-        L10nKey::GitHubChecks => "Checks",
-        L10nKey::GitHubChecksPassed => "{passed} of {total} passed",
-        L10nKey::GitHubChecksNoneCounted => "No checks with a result",
-        L10nKey::GitHubCheckPassed => "Passed",
-        L10nKey::GitHubCheckFailed => "Failed",
-        L10nKey::GitHubCheckPending => "In progress",
-        L10nKey::GitHubCheckSkipped => "Skipped",
-        L10nKey::GitHubReviews => "Reviews",
-        L10nKey::GitHubReviewApproved => "Approved",
-        L10nKey::GitHubReviewChangesRequested => "Changes requested",
-        L10nKey::GitHubReviewCommented => "Commented",
-        L10nKey::GitHubReviewRequested => "Requested",
-        L10nKey::GitHubReadyToMerge => "Ready to merge",
-        L10nKey::GitHubMergeConflicts => "Merge conflicts",
-        L10nKey::GitHubReviewRequired => "Review required",
-        L10nKey::GitHubBehindBase => "Behind the base branch",
-        L10nKey::GitHubMergeBlocked => "Blocked by branch protection",
-        L10nKey::GitHubThisBranch => "This branch",
-        L10nKey::GitHubChecksFailing => "{count} checks failing",
-        L10nKey::GitHubWaitingOnChecks => "Waiting on {count} checks",
-        L10nKey::GitHubShowLess => "Show less",
-        L10nKey::GitHubShowAllFiles => "Show all {count} files",
-        L10nKey::GitHubPassedCount => "{count} passed",
-        L10nKey::GitHubSkippedCount => "{count} skipped",
-        L10nKey::GitHubShowFullText => "Show full text",
-        L10nKey::GitHubShowHiddenComments => "Show {count} more comments",
-        L10nKey::GitHubShowAllReviewers => "Show all {count} reviewers",
         L10nKey::CmdCopyRaw => "Copy Raw",
         L10nKey::SettingsSearchCopyJoinWrappedKeywords => {
             "clipboard copy wrap unwrap join lines claude raw"
@@ -2410,9 +2111,6 @@ pub fn translate_variant_en(key: L10nKey, branch: &'static str) -> Option<&'stat
         (L10nKey::SettingsMoreHosts, "zero") => "No more hosts",
         (L10nKey::SettingsMoreHosts, "one") => "1 more host",
         (L10nKey::SettingsMoreHosts, "other") => "{count} more hosts",
-        (L10nKey::SettingsMoreAgents, "zero") => "No more agents",
-        (L10nKey::SettingsMoreAgents, "one") => "1 more agent available",
-        (L10nKey::SettingsMoreAgents, "other") => "{count} more agents available",
         (L10nKey::SettingsAliasesLinked, "zero") => "No aliases linked yet.",
         (L10nKey::SettingsAliasesLinked, "one") => "1 alias linked.",
         (L10nKey::SettingsAliasesLinked, "other") => "{count} aliases linked.",
@@ -2552,34 +2250,6 @@ pub fn translate_variant_en(key: L10nKey, branch: &'static str) -> Option<&'stat
         (L10nKey::WindowDeleteShells, "other") => {
             "{count} running shells will be ended and the layout forgotten."
         }
-        // ---- The right panel's GitHub tab ----
-        (L10nKey::GitHubComments, "zero") => "No comments",
-        (L10nKey::GitHubComments, "one") => "1 comment",
-        (L10nKey::GitHubComments, "other") => "{count} comments",
-        (L10nKey::GitHubCommits, "zero") => "No commits",
-        (L10nKey::GitHubCommits, "one") => "1 commit",
-        (L10nKey::GitHubCommits, "other") => "{count} commits",
-        (L10nKey::GitHubChecksFailing, "zero") => "No checks failing",
-        (L10nKey::GitHubChecksFailing, "one") => "1 check failing",
-        (L10nKey::GitHubChecksFailing, "other") => "{count} checks failing",
-        (L10nKey::GitHubWaitingOnChecks, "zero") => "Not waiting on checks",
-        (L10nKey::GitHubWaitingOnChecks, "one") => "Waiting on 1 check",
-        (L10nKey::GitHubWaitingOnChecks, "other") => "Waiting on {count} checks",
-        (L10nKey::GitHubShowAllFiles, "zero") => "No files",
-        (L10nKey::GitHubShowAllFiles, "one") => "Show 1 file",
-        (L10nKey::GitHubShowAllFiles, "other") => "Show all {count} files",
-        (L10nKey::GitHubPassedCount, "zero") => "None passed",
-        (L10nKey::GitHubPassedCount, "one") => "1 passed",
-        (L10nKey::GitHubPassedCount, "other") => "{count} passed",
-        (L10nKey::GitHubSkippedCount, "zero") => "None skipped",
-        (L10nKey::GitHubSkippedCount, "one") => "1 skipped",
-        (L10nKey::GitHubSkippedCount, "other") => "{count} skipped",
-        (L10nKey::GitHubShowHiddenComments, "zero") => "No more comments",
-        (L10nKey::GitHubShowHiddenComments, "one") => "Show 1 more comment",
-        (L10nKey::GitHubShowHiddenComments, "other") => "Show {count} more comments",
-        (L10nKey::GitHubShowAllReviewers, "zero") => "No reviewers",
-        (L10nKey::GitHubShowAllReviewers, "one") => "Show 1 reviewer",
-        (L10nKey::GitHubShowAllReviewers, "other") => "Show all {count} reviewers",
         _ => return None,
     };
     Some(res)

@@ -3,7 +3,6 @@ use std::collections::HashMap;
 use gpui::{App, Global};
 use tty7_core::core::group_key::AutoKey;
 use tty7_core::core::machine::{LayoutDelta, Machine, PaneRecord, Tab, TabId, Workspace};
-use tty7_core::core::tab_view::same_title_ignoring_status_mark;
 use tty7_core::daemon::control::{ControlRequest, ReplyOk};
 use tty7_core::host::HostId;
 
@@ -305,13 +304,13 @@ impl MachineMirrors {
 /// Whether `new` would put anything on screen that the mirror's record of the
 /// same pane does not already show.
 ///
-/// The OSC title only has to read the same once its status mark is off, since
-/// a tab never draws the mark. Every other field has to match as it stands,
+/// The OSC title compares trimmed, the way a tab trims its label, so the two
+/// agree on what a tab shows. Every other field has to match as it stands,
 /// compared through the record's own equality so that a field added to it later
 /// takes part without anyone remembering to list it here.
 fn shows_the_same(old: &PaneRecord, new: &PaneRecord) -> bool {
     let titles = match (&old.osc_title, &new.osc_title) {
-        (Some(a), Some(b)) => same_title_ignoring_status_mark(a, b),
+        (Some(a), Some(b)) => a.trim() == b.trim(),
         (None, None) => true,
         _ => false,
     };
@@ -1173,7 +1172,7 @@ mod tests {
 
             let mut frame = known.clone();
             frame.osc_title = Some("\u{25D1} fixing the switcher".into());
-            assert!(asked(cx, HostId::LOCAL, &facts(frame)), "a turned frame");
+            assert!(!asked(cx, HostId::LOCAL, &facts(frame)), "a turned frame");
 
             let mut words = known.clone();
             words.osc_title = Some("\u{25D1} fixing the parser".into());
@@ -1200,13 +1199,13 @@ mod tests {
     }
 
     #[test]
-    fn a_spinner_frame_is_not_news_but_any_other_change_is() {
+    fn a_title_that_only_moves_its_mark_is_news_now() {
         let mut old = PaneRecord::new(7);
         old.osc_title = Some("\u{25D0} fixing the switcher".into());
         let mut next = old.clone();
         assert!(shows_the_same(&old, &next), "the same record again");
         next.osc_title = Some("\u{25D1} fixing the switcher".into());
-        assert!(shows_the_same(&old, &next), "only the mark moved");
+        assert!(!shows_the_same(&old, &next), "only the mark moved");
         next.osc_title = Some("\u{25D1} fixing the parser".into());
         assert!(!shows_the_same(&old, &next), "the words changed");
         next.osc_title = None;

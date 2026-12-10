@@ -103,7 +103,7 @@ impl Instance {
     }}
   ],
   "panes": [
-    {{ "id": {pane_id}, "cwd": null, "title": "", "ssh_spec": null, "agent": null, "live": false }}
+    {{ "id": {pane_id}, "cwd": null, "title": "", "ssh_spec": null, "live": false }}
   ]
 }}"#
         );
