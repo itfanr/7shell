@@ -9,9 +9,7 @@ use crate::ui::i18n::L10nKey;
 use gpui_component::notification::Notification;
 
 #[allow(unused_imports)]
-pub use tty7_core::host::{
-    Entry, Host, HostId, MTime, Meta, Output, SearchHit, SharedHost, WatchSub,
-};
+pub use tty7_core::host::{Entry, Host, HostId, MTime, Meta, SearchHit, SharedHost, WatchSub};
 
 mod blocking {
     use std::collections::VecDeque;

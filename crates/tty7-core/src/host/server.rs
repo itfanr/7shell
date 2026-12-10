@@ -3,15 +3,15 @@ use std::io::{self, Read, Write};
 #[cfg(unix)]
 use std::path::Path;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
 use crate::core::machine::{self, Attachment, MachineStore};
 use crate::daemon::control::{
     CONTROL_VERSION, ControlClientMsg, ControlEvent, ControlHello, ControlHelloOk, ControlReply,
-    ControlRequest, ControlServerMsg, GIT_STREAM_CHUNK, GIT_STREAM_CHUNK_MAX, LinkShutdown,
-    MAX_CONCURRENT_GIT_STREAMS, ReplyOk, ServerStatus, WATCH_BURST_CAP, WireError, WireErrorKind,
+    ControlRequest, ControlServerMsg, LinkShutdown,
+    ReplyOk, ServerStatus, WATCH_BURST_CAP, WireError, WireErrorKind,
     WorkspaceId, feature, server_started,
 };
 use crate::daemon::duplex::{Duplex, Halves};
@@ -296,7 +296,6 @@ where
         watches: Mutex::new(HashMap::new()),
         deferred_watches: Mutex::new(HashMap::new()),
         next_watch: AtomicU64::new(1),
-        git_streams: Arc::new(AtomicUsize::new(0)),
         pool: Pool::new(),
         machine: services.machine.clone(),
         machine_origin: machine_sub.as_ref().map(machine::Subscription::id),
@@ -698,14 +697,6 @@ fn run_request(
                 Vec::new(),
             )
         }
-        ControlRequest::Git { cwd, args } => {
-            let borrowed: Vec<&str> = args.iter().map(String::as_str).collect();
-            (ReplyOk::Output(h.git(&p(&cwd), &borrowed)?), Vec::new())
-        }
-        ControlRequest::GitStream { id, cwd, args } => {
-            conn.start_git_stream(id, p(&cwd), args);
-            (ReplyOk::Unit, Vec::new())
-        }
 
         ControlRequest::Shells => (ReplyOk::Shells(h.shells()?), Vec::new()),
 
@@ -1020,7 +1011,6 @@ struct Conn {
     watches: Mutex<HashMap<u64, WatchSub>>,
     deferred_watches: Mutex<HashMap<u64, (u64, smol::channel::Receiver<Vec<PathBuf>>)>>,
     next_watch: AtomicU64,
-    git_streams: Arc<AtomicUsize>,
     pool: Pool,
     machine: Option<Arc<MachineStore>>,
     machine_origin: Option<machine::SubscriberId>,
@@ -1150,88 +1140,6 @@ impl Conn {
         spawn_watch_forwarder(id, rx, Arc::clone(&self.sink));
     }
 
-    fn start_git_stream(&self, id: u64, cwd: PathBuf, args: Vec<String>) {
-        let host = Arc::clone(&self.host);
-        let sink = Arc::clone(&self.sink);
-        let slot = StreamSlot(Arc::clone(&self.git_streams));
-        if slot.0.fetch_add(1, Ordering::AcqRel) >= MAX_CONCURRENT_GIT_STREAMS {
-            drop(slot);
-            let _ = self
-                .sink
-                .send(&ControlServerMsg::Event(ControlEvent::GitEnd {
-                    id,
-                    code: None,
-                    failed: true,
-                }));
-            return;
-        }
-        let spawned = std::thread::Builder::new()
-            .name("tty7-control-git-stream".into())
-            .spawn(move || {
-                let _slot = slot;
-                let borrowed: Vec<&str> = args.iter().map(String::as_str).collect();
-                let mut batch: Vec<u8> = Vec::with_capacity(GIT_STREAM_CHUNK);
-                let mut stopped: Option<StreamStop> = None;
-                let flush = |batch: &mut Vec<u8>, stopped: &mut Option<StreamStop>| {
-                    if stopped.is_some() {
-                        batch.clear();
-                        return;
-                    }
-                    if batch.is_empty() {
-                        return;
-                    }
-                    let bytes = std::mem::take(batch);
-                    for piece in bytes.chunks(GIT_STREAM_CHUNK_MAX) {
-                        let event = ControlServerMsg::Event(ControlEvent::GitChunk {
-                            id,
-                            bytes: piece.to_vec(),
-                        });
-                        let Ok((kind, payload)) = event.to_frame() else {
-                            *stopped = Some(StreamStop::Unencodable);
-                            return;
-                        };
-                        if sink.send_frame(kind, &payload).is_err() {
-                            *stopped = Some(StreamStop::LinkGone);
-                            return;
-                        }
-                    }
-                };
-                let result = host.git_lines(&cwd, &borrowed, &mut |line| {
-                    if stopped.is_some() {
-                        return;
-                    }
-                    batch.extend_from_slice(line.as_bytes());
-                    batch.push(b'\n');
-                    if batch.len() >= GIT_STREAM_CHUNK {
-                        flush(&mut batch, &mut stopped);
-                    }
-                });
-                flush(&mut batch, &mut stopped);
-                if matches!(stopped, Some(StreamStop::LinkGone)) {
-                    return;
-                }
-                let (code, failed) = match (stopped, result) {
-                    (Some(StreamStop::Unencodable), _) => (None, true),
-                    (_, Ok(code)) => (code, false),
-                    (_, Err(_)) => (None, true),
-                };
-                let _ = sink.send(&ControlServerMsg::Event(ControlEvent::GitEnd {
-                    id,
-                    code,
-                    failed,
-                }));
-            });
-        if spawned.is_err() {
-            let _ = self
-                .sink
-                .send(&ControlServerMsg::Event(ControlEvent::GitEnd {
-                    id,
-                    code: None,
-                    failed: true,
-                }));
-        }
-    }
-
     fn set_watch_dirs(&self, id: u64, dirs: &[PathBuf]) -> io::Result<()> {
         let watches = self.watches.lock().unwrap_or_else(|e| e.into_inner());
         let sub = watches.get(&id).ok_or_else(|| {
@@ -1332,20 +1240,6 @@ fn spawn_watch_forwarder(id: u64, rx: smol::channel::Receiver<Vec<PathBuf>>, sin
     if let Err(e) = spawned {
         log::warn!("could not start the watch forwarder for subscription {id}: {e}");
     }
-}
-
-struct StreamSlot(Arc<AtomicUsize>);
-
-impl Drop for StreamSlot {
-    fn drop(&mut self) {
-        self.0.fetch_sub(1, Ordering::AcqRel);
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum StreamStop {
-    LinkGone,
-    Unencodable,
 }
 
 struct Sink {
@@ -2435,7 +2329,7 @@ mod tests {
     use crate::daemon::control::{ControlHello, MTime, feature};
     use crate::host::local::LocalHost;
     use crate::host::remote::RemoteHost;
-    use crate::host::{Entry, HostId, Meta, Output};
+    use crate::host::{Entry, HostId, Meta};
     use std::os::unix::net::UnixStream;
     use std::sync::atomic::AtomicBool;
     use std::time::Instant;
@@ -2553,13 +2447,13 @@ mod tests {
             .to_string()
     }
 
-    struct SlowGit {
+    struct SlowSearch {
         inner: SharedHost,
         delay: Duration,
         running: Arc<AtomicBool>,
     }
 
-    impl Host for SlowGit {
+    impl Host for SlowSearch {
         fn id(&self) -> HostId {
             self.inner.id()
         }
@@ -2589,8 +2483,12 @@ mod tests {
             max_dirs: usize,
             show_hidden: bool,
         ) -> io::Result<Vec<SearchHit>> {
-            self.inner
-                .search(roots, query, limit, max_dirs, show_hidden)
+            let _ = (query, limit, max_dirs, show_hidden);
+            self.running.store(true, Ordering::SeqCst);
+            std::thread::sleep(self.delay);
+            Ok(self
+                .inner
+                .search(roots, query, limit, max_dirs, show_hidden)?)
         }
         fn search_content(
             &self,
@@ -2618,15 +2516,6 @@ mod tests {
         fn repo_root(&self, p: &Path) -> io::Result<Option<PathBuf>> {
             self.inner.repo_root(p)
         }
-        fn git(&self, _cwd: &Path, _args: &[&str]) -> io::Result<Output> {
-            self.running.store(true, Ordering::SeqCst);
-            std::thread::sleep(self.delay);
-            Ok(Output {
-                status: Some(0),
-                stdout: b"slow".to_vec(),
-                stderr: Vec::new(),
-            })
-        }
         fn shells(&self) -> io::Result<crate::host::ShellInventory> {
             self.inner.shells()
         }
@@ -2638,7 +2527,7 @@ mod tests {
     #[test]
     fn a_slow_request_does_not_block_a_fast_one() {
         let running = Arc::new(AtomicBool::new(false));
-        let p = pair_with(Arc::new(SlowGit {
+        let p = pair_with(Arc::new(SlowSearch {
             inner: LocalHost::new(),
             delay: Duration::from_millis(1500),
             running: Arc::clone(&running),
@@ -2647,7 +2536,11 @@ mod tests {
         let tmp = tempfile::TempDir::new().unwrap();
         let slow_host = Arc::clone(&p.host);
         let dir = tmp.path().to_path_buf();
-        let slow = std::thread::spawn(move || slow_host.git(&dir, &["status"]));
+        let slow = std::thread::spawn(move || {
+            slow_host
+                .search(&[dir], "q", 1, 1, false)
+                .expect("the slow search answered")
+        });
 
         let deadline = Instant::now() + Duration::from_secs(5);
         while !running.load(Ordering::SeqCst) && Instant::now() < deadline {
@@ -2660,17 +2553,17 @@ mod tests {
         let elapsed = started.elapsed();
         assert!(
             elapsed < Duration::from_millis(600),
-            "a stat behind an in-flight git took {elapsed:?} —the server is serializing"
+            "a stat behind an in-flight search took {elapsed:?} —the server is serializing"
         );
 
-        let out = slow.join().unwrap().unwrap();
-        assert_eq!(out.stdout, b"slow");
+        let out = slow.join().unwrap();
+        assert_eq!(out.len(), 0);
     }
 
     #[test]
     fn many_slow_requests_still_leave_the_server_answering() {
         let running = Arc::new(AtomicBool::new(false));
-        let p = pair_with(Arc::new(SlowGit {
+        let p = pair_with(Arc::new(SlowSearch {
             inner: LocalHost::new(),
             delay: Duration::from_millis(1200),
             running: Arc::clone(&running),
@@ -2682,7 +2575,7 @@ mod tests {
             let host = Arc::clone(&p.host);
             let dir = tmp.path().to_path_buf();
             slow.push(std::thread::spawn(move || {
-                let _ = host.git(&dir, &["status"]);
+                let _ = host.search(&[dir], "q", 1, 1, false);
             }));
         }
         let deadline = Instant::now() + Duration::from_secs(5);
@@ -2694,7 +2587,7 @@ mod tests {
         assert!(p.host.exists(tmp.path()));
         assert!(
             started.elapsed() < Duration::from_millis(800),
-            "24 in-flight gits stalled a trivial request"
+            "24 in-flight searches stalled a trivial request"
         );
         for t in slow {
             let _ = t.join();
@@ -2702,49 +2595,9 @@ mod tests {
     }
 
     #[test]
-    fn a_short_deadline_gives_up_on_a_slow_git() {
-        let p = pair_with(Arc::new(SlowGit {
-            inner: LocalHost::new(),
-            delay: Duration::from_millis(300),
-            running: Arc::new(AtomicBool::new(false)),
-        }));
-        let tmp = tempfile::TempDir::new().unwrap();
-
-        let err = p
-            .host
-            .git_with_deadline(tmp.path(), &["status"], Duration::from_millis(100))
-            .unwrap_err();
-        assert_eq!(err.kind(), io::ErrorKind::TimedOut, "{err}");
-    }
-
-    #[test]
-    fn a_long_deadline_outlasts_the_one_a_git_request_would_get() {
-        let p = pair_with(Arc::new(SlowGit {
-            inner: LocalHost::new(),
-            delay: Duration::from_millis(300),
-            running: Arc::new(AtomicBool::new(false)),
-        }));
-        let tmp = tempfile::TempDir::new().unwrap();
-
-        // The first call abandons its request mid-flight. The server has no
-        // timer of its own —it runs the job to completion and answers into a
-        // slot nobody is waiting on —so the point of doing it twice is that
-        // the link is still usable afterwards. A `push` behind a cancelled
-        // probe depends on exactly that.
-        let _ = p
-            .host
-            .git_with_deadline(tmp.path(), &["status"], Duration::from_millis(100));
-        let out = p
-            .host
-            .git_with_deadline(tmp.path(), &["status"], Duration::from_secs(5))
-            .unwrap();
-        assert_eq!(out.stdout, b"slow");
-    }
-
-    #[test]
     fn replies_come_back_out_of_order() {
         let running = Arc::new(AtomicBool::new(false));
-        let p = pair_with(Arc::new(SlowGit {
+        let p = pair_with(Arc::new(SlowSearch {
             inner: LocalHost::new(),
             delay: Duration::from_millis(800),
             running: Arc::clone(&running),
@@ -2756,8 +2609,8 @@ mod tests {
         let dir = tmp.path().to_path_buf();
         let slow_tx = tx.clone();
         let slow = std::thread::spawn(move || {
-            let _ = host.git(&dir, &["status"]);
-            let _ = slow_tx.send("git");
+            let _ = host.search(&[dir], "q", 1, 1, false);
+            let _ = slow_tx.send("search");
         });
         let deadline = Instant::now() + Duration::from_secs(5);
         while !running.load(Ordering::SeqCst) && Instant::now() < deadline {
@@ -2771,7 +2624,7 @@ mod tests {
             "stat",
             "the later request answered first"
         );
-        assert_eq!(rx.recv().unwrap(), "git");
+        assert_eq!(rx.recv().unwrap(), "search");
         slow.join().unwrap();
     }
 
@@ -2976,23 +2829,6 @@ mod tests {
                 "{kind:?} is not its own round trip"
             );
         }
-    }
-
-    #[test]
-    fn a_failing_git_is_ok_across_the_wire() {
-        let p = pair();
-        let tmp = tempfile::TempDir::new().unwrap();
-        let Ok(out) = p.host.git(tmp.path(), &["rev-parse", "--show-toplevel"]) else {
-            return;
-        };
-        if out.success() {
-            return;
-        }
-        assert!(out.status.is_some());
-        assert!(
-            !out.stderr.is_empty(),
-            "stderr crosses the wire, not dropped"
-        );
     }
 
     #[test]
@@ -3426,107 +3262,6 @@ mod tests {
                 Err(_) => std::thread::sleep(Duration::from_millis(20)),
             }
         }
-    }
-
-    #[test]
-    fn a_stream_slot_comes_back_however_it_leaves() {
-        let count = Arc::new(AtomicUsize::new(0));
-
-        {
-            let slot = StreamSlot(Arc::clone(&count));
-            slot.0.fetch_add(1, Ordering::AcqRel);
-            assert_eq!(count.load(Ordering::Acquire), 1);
-        }
-        assert_eq!(count.load(Ordering::Acquire), 0, "released on drop");
-
-        let refused = StreamSlot(Arc::clone(&count));
-        refused.0.fetch_add(1, Ordering::AcqRel);
-        drop(refused);
-        assert_eq!(count.load(Ordering::Acquire), 0);
-
-        let panicking = Arc::clone(&count);
-        let _ = std::thread::spawn(move || {
-            let slot = StreamSlot(panicking);
-            slot.0.fetch_add(1, Ordering::AcqRel);
-            panic!("the read blew up");
-        })
-        .join();
-        assert_eq!(
-            count.load(Ordering::Acquire),
-            0,
-            "a panicking stream must not take its slot with it"
-        );
-    }
-
-    #[test]
-    fn git_stream_delivers_the_same_lines_as_the_buffered_read() {
-        let (mut client, _hello) = raw();
-        let here = env!("CARGO_MANIFEST_DIR");
-        let args: Vec<String> = ["log", "--oneline", "-n", "30"]
-            .iter()
-            .map(|s| s.to_string())
-            .collect();
-
-        let buffered = match ask(
-            &mut client,
-            1,
-            ControlRequest::Git {
-                cwd: here.to_string(),
-                args: args.clone(),
-            },
-        ) {
-            ControlReply::Ok(ReplyOk::Output(o)) => o,
-            other => panic!("expected output, got {other:?}"),
-        };
-        if buffered.status != Some(0) {
-            return;
-        }
-        let expected: Vec<String> = String::from_utf8_lossy(&buffered.stdout)
-            .lines()
-            .map(str::to_string)
-            .collect();
-
-        ControlClientMsg::Request {
-            req_id: 2,
-            req: ControlRequest::GitStream {
-                id: 77,
-                cwd: here.to_string(),
-                args,
-            },
-        }
-        .encode(&mut client)
-        .unwrap();
-        client.flush().unwrap();
-
-        let mut split = crate::core::git::LineSplitter::default();
-        let mut got: Vec<String> = Vec::new();
-        let mut accepted = false;
-        let code = loop {
-            match ControlServerMsg::read(&mut client).unwrap() {
-                ControlServerMsg::Response { req_id: 2, reply } => {
-                    assert!(
-                        matches!(reply, ControlReply::Ok(ReplyOk::Unit)),
-                        "{reply:?}"
-                    );
-                    accepted = true;
-                }
-                ControlServerMsg::Event(ControlEvent::GitChunk { id, bytes }) => {
-                    assert_eq!(id, 77, "chunks carry the id the client chose");
-                    split.push(&bytes, |l| got.push(l.to_string()));
-                }
-                ControlServerMsg::Event(ControlEvent::GitEnd { id, code, failed }) => {
-                    assert_eq!(id, 77);
-                    assert!(!failed, "git ran");
-                    break code;
-                }
-                other => panic!("unexpected {other:?}"),
-            }
-        };
-        split.finish(|l| got.push(l.to_string()));
-        assert!(accepted, "the request was answered");
-        assert_eq!(code, Some(0));
-        assert_eq!(got, expected, "streamed lines match the buffered read");
-        assert!(!got.is_empty(), "this repo has commits");
     }
 
     fn ask(client: &mut UnixStream, req_id: u64, req: ControlRequest) -> ControlReply {

@@ -187,9 +187,6 @@ pub(crate) struct TabRow {
     pub(crate) named: bool,
     pub(crate) ssh: Option<u32>,
     pub(crate) active: bool,
-    /// Branch and diff counts, the same line the tab sidebar shows. Only this
-    /// window's own tabs have it — the machine tree carries no git state.
-    pub(crate) git: Option<tty7_core::core::git::GitStatus>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -1031,7 +1028,6 @@ impl Tty7App {
                             .unwrap_or_default(),
                         ssh: self.tab_ssh_dot(tab, cx),
                         active: i == self.active,
-                        git: tab.git_status(None, cx),
                     }
                 })
                 .collect();
@@ -1040,18 +1036,7 @@ impl Tty7App {
         let Some((views, active)) = crate::ui::machine_mirror::tab_views_for(cx, id) else {
             return Vec::new();
         };
-        // Git state is cached globally per (host, cwd) and outlives the panes
-        // that filled it, so a workspace this window recently left still has
-        // its branches on hand. Read-only on purpose: probing every cwd of
-        // every workspace to populate a panel that closes in a second would
-        // cost a git invocation each, and a round trip each when the host is
-        // remote.
         let host = WorkspaceStore::all(cx).get(id).map(|w| w.host_id());
-        let git = |cwd: Option<&str>| -> Option<tty7_core::core::git::GitStatus> {
-            let (host, cwd) = (host?, cwd?);
-            cx.try_global::<crate::terminal::git_status::GitStatusCache>()?
-                .status_for(host, std::path::Path::new(cwd))
-        };
         // These rows describe a workspace on `host`, and the cwds they carry
         // are that machine's. Only its home may shorten them (#580).
         let home = host.and_then(|host| crate::ui::path_display::home_for_host(cx, host));
@@ -1072,7 +1057,6 @@ impl Tty7App {
                     .unwrap_or_default(),
                 ssh: None,
                 active: Some(v.id) == active,
-                git: git(v.cwd.as_deref()),
                 index: i,
                 id: v.id,
             })
@@ -3063,27 +3047,9 @@ impl Tty7App {
             let tab = &row.tabs[*i];
             let picked = nth == right_sel && column == Column::Right;
             let (id, index) = (tab.id, tab.index);
-            // The second line is what tells two tabs on the same repo apart —
-            // the branch, then the diff counts, the same words the tab sidebar
-            // uses, all secondary. A named tab off any repo shows its path.
-            let meta = match tab.git.as_ref() {
-                Some(g) => {
-                    let mut parts = vec![g.branch.clone()];
-                    let counts = [
-                        (g.added > 0).then(|| format!("+{}", g.added)),
-                        (g.removed > 0).then(|| format!("−{}", g.removed)),
-                    ]
-                    .into_iter()
-                    .flatten()
-                    .collect::<Vec<_>>();
-                    if !counts.is_empty() {
-                        parts.push(counts.join(" "));
-                    }
-                    Some(parts.join("  ·  "))
-                }
-                None if tab.named && !tab.path.is_empty() => Some(tab.path.clone()),
-                None => None,
-            };
+            // A tab someone named shows its path as the second line; a tab
+            // named by its directory already shows that place in the label.
+            let meta = (tab.named && !tab.path.is_empty()).then(|| tab.path.clone());
 
             list = list.child(
                 h_flex()
@@ -3758,7 +3724,6 @@ mod tests {
             named: false,
             ssh: None,
             active: false,
-            git: None,
         }
     }
 

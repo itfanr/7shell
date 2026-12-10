@@ -39,9 +39,7 @@ pub(crate) const INSET: f32 = 18.;
 /// shape. The field's own `.small()` padding (8px) is what sets the text in.
 pub(crate) const FIELD_H: f32 = 28.;
 
-/// Space between a field's label and its well, and between one field and the
-/// next. Four-pixel grid: tight inside a pair, a step wider between pairs.
-const LABEL_GAP: f32 = 6.;
+/// Space between one field and the next. Four-pixel grid.
 const FIELD_GAP: f32 = 14.;
 
 /// A button: the field's height and the field's corner — the v5 confirm
@@ -160,14 +158,6 @@ pub(crate) fn field(input: Input, cx: &App) -> Div {
                 .min_w_0()
                 .child(input.appearance(false).small()),
         )
-}
-
-/// A label over its field.
-pub(crate) fn labelled(name: impl IntoElement, input: Input, cx: &App) -> Div {
-    v_flex()
-        .gap(px(LABEL_GAP))
-        .child(label(name, cx))
-        .child(field(input, cx))
 }
 
 /// A block of read-only detail — a host and its key — set on the field's

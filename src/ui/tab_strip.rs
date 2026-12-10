@@ -15,7 +15,7 @@ use unicode_segmentation::UnicodeSegmentation as _;
 
 use crate::core::actions::{
     CloseActiveTab, CloseOtherTabs, CloseTabsToTheRight, CopyWorkingDirectory, HibernateTab,
-    NewWorktreeTab, RenameTab, SelectWorkspace1, SelectWorkspace2, SelectWorkspace3,
+    RenameTab, SelectWorkspace1, SelectWorkspace2, SelectWorkspace3,
     SelectWorkspace4, SelectWorkspace5, SelectWorkspace6, SelectWorkspace7, SelectWorkspace8,
     SelectWorkspace9, SplitDown, SplitRight,
 };
@@ -470,38 +470,6 @@ pub(crate) fn elide_label(
     }
 }
 
-/// Keeps the longest head of `text` that fits before a trailing ellipsis —
-/// the plain cut a reader expects, for a string read left to right like a
-/// branch name.
-pub(crate) fn elide_end_clusters(
-    text_system: &gpui::WindowTextSystem,
-    font: &gpui::Font,
-    size: f32,
-    text: &str,
-    max_width: f32,
-) -> SharedString {
-    if measure_text(text_system, font, size, text) <= max_width {
-        return SharedString::from(text.to_string());
-    }
-    let budget = max_width - measure_text(text_system, font, size, "…");
-    if budget <= 0. {
-        return SharedString::from("…");
-    }
-    let cells = clusters(text);
-    let (mut lo, mut hi) = (0usize, cells.len());
-    while lo < hi {
-        let mid = (lo + hi + 1) / 2;
-        if measure_text(text_system, font, size, &cells[..mid].concat()) <= budget {
-            lo = mid;
-        } else {
-            hi = mid - 1;
-        }
-    }
-    let mut out = cells[..lo].concat();
-    out.push('…');
-    SharedString::from(out)
-}
-
 /// Keeps the longest tail of `text` that fits after a bare ellipsis. Shared
 /// by the path and token elisions as their last resort.
 pub(crate) fn elide_tail_clusters(
@@ -665,13 +633,11 @@ pub(crate) fn chrome_tile(button: Button, selected: bool, cx: &gpui::App) -> But
 }
 
 /// The right panel's tabs, left to right, by name. Info leads as the default
-/// and the pane's overview; then the project's files, and its version
-/// control. Search is not among them: the Files tab searches names and
-/// contents in one field.
-const RIGHT_PANEL_TABS: [(RightPanelTab, L10nKey); 3] = [
+/// and the pane's overview; then the project's files. Search is not among
+/// them: the Files tab searches names and contents in one field.
+const RIGHT_PANEL_TABS: [(RightPanelTab, L10nKey); 2] = [
     (RightPanelTab::Info, L10nKey::PanelInfoTitle),
     (RightPanelTab::Files, L10nKey::PanelFilesTitle),
-    (RightPanelTab::Scm, L10nKey::PanelChangesTitle),
 ];
 
 fn right_panel_tab_size(window: &Window) -> f32 {
@@ -1842,21 +1808,6 @@ impl Tty7App {
         }
         // Read again: the submenu above needed `cx` mutably.
         let this = entity.read(cx);
-
-        let in_repo = this.tab_is_in_repo(index, window, cx);
-        if in_repo {
-            menu = menu.separator().item(
-                PopupMenuItem::new(t(L10nKey::AppMenuNewWorktreeTab))
-                    .action(Box::new(NewWorktreeTab))
-                    .on_click({
-                        let app = app.clone();
-                        move |_, window, cx| {
-                            let _ =
-                                app.update(cx, |this, cx| this.new_worktree_tab(index, window, cx));
-                        }
-                    }),
-            );
-        }
 
         // The connection this tab is on, editable from the tab itself. A
         // hostname or password typed wrong used to be fixable only by finding
@@ -3084,19 +3035,6 @@ mod tests {
         assert!(out.contains('…'));
         assert!(measure_text(&ts, &font, size, &out) <= max);
         assert!(out.chars().count() < branch.chars().count());
-    }
-
-    #[gpui::test]
-    fn elide_end_keeps_the_head_of_a_branch(cx: &mut TestAppContext) {
-        let (ts, font, size) = elide_setup(cx);
-        let branch = "fix/rpc-proxy-and-error-classification";
-        let max = 140.;
-        let out = elide_end_clusters(&ts, &font, size, branch, max);
-        assert!(out.starts_with("fix/rpc-"), "head survives: {out}");
-        assert!(out.ends_with('…') && out.matches('…').count() == 1, "{out}");
-        assert!(measure_text(&ts, &font, size, &out) <= max);
-        let fits = measure_text(&ts, &font, size, branch);
-        assert_eq!(elide_end_clusters(&ts, &font, size, branch, fits), branch);
     }
 
     #[gpui::test]

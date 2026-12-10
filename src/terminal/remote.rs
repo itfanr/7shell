@@ -790,7 +790,7 @@ impl RemoteTerminal {
     }
 
     /// Remember the directory the daemon was asked to spawn in, so everything
-    /// that keys off a pane's cwd — the sidebar's repo grouping above all —
+    /// that keys off a pane's cwd — the sidebar's grouping above all —
     /// has an answer before the shell gets far enough to report its own via
     /// OSC 7. The reader thread is already running, so a report that beat us
     /// here wins: it describes where the shell actually landed, which is not
@@ -800,6 +800,15 @@ impl RemoteTerminal {
         let Some(cwd) = cwd else { return };
         if let Ok(mut guard) = self.cwd.lock() {
             guard.get_or_insert(cwd);
+        }
+    }
+
+    /// Test-only: report `cwd` the way a [`DaemonMsg::Cwd`] would, overwriting
+    /// any previous answer — [`Self::seed_cwd`] only fills a gap.
+    #[cfg(test)]
+    pub(crate) fn set_cwd_for_test(&self, cwd: PathBuf) {
+        if let Ok(mut guard) = self.cwd.lock() {
+            *guard = Some(cwd);
         }
     }
 

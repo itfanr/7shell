@@ -365,10 +365,6 @@ impl Tty7App {
             EditorJoinLines,
             EditorRemoveSurroundingBrackets,
             EditorFindReferences,
-            EditorNextChange,
-            EditorPrevChange,
-            EditorRevertChange,
-            EditorPeekChange,
             ToggleDocumentPreview,
             ToggleDocumentWrap,
         )

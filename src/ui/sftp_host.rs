@@ -18,7 +18,7 @@ use tty7_core::host::ShellInventory;
 
 use crate::daemon::protocol::{SftpEntry, SftpEntryKind, SftpOp, SftpOpResult};
 use crate::daemon::ssh::sftp::remote_parent;
-use crate::ui::host_ops::{Entry, Host, HostId, MTime, Meta, Output, SearchHit, WatchSub};
+use crate::ui::host_ops::{Entry, Host, HostId, MTime, Meta, SearchHit, WatchSub};
 use crate::ui::sftp::SftpRoute;
 
 pub(crate) struct SftpHost {
@@ -232,10 +232,6 @@ impl Host for SftpHost {
 
     fn repo_root(&self, _p: &Path) -> io::Result<Option<PathBuf>> {
         Ok(None)
-    }
-
-    fn git(&self, _cwd: &Path, _args: &[&str]) -> io::Result<Output> {
-        Err(unsupported("git"))
     }
 
     fn shells(&self) -> io::Result<ShellInventory> {

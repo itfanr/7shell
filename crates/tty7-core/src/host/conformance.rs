@@ -49,15 +49,6 @@ macro_rules! for_each_host_case {
             remove_dir_non_recursive_needs_empty,
             remove_dir_recursive_clears_tree,
             repo_root_finds_nearest_git,
-            repo_root_handles_worktree_file,
-            git_status_porcelain_reflects_changes,
-            git_nonzero_exit_is_ok_not_err,
-            git_that_cannot_run_is_err,
-            git_optional_locks_env_is_set,
-            git_terminal_prompt_is_disabled,
-            git_stdin_is_null,
-            git_output_preserves_nul_bytes,
-            git_args_survive_pathspec_magic,
             join_uses_host_separator,
             is_absolute_matches_host_semantics,
             search_is_breadth_first,
@@ -148,17 +139,6 @@ fn names(entries: &[super::Entry]) -> Vec<&str> {
 
 fn hit_names(hits: &[SearchHit]) -> Vec<&str> {
     hits.iter().map(|h| h.name.as_str()).collect()
-}
-
-fn git_repo(h: &dyn Host, dir: &Path) -> Option<()> {
-    let out = h.git(dir, &["init", "--quiet"]).ok()?;
-    out.success().then_some(())?;
-    // A developer's `status.showUntrackedFiles=no` would hide the files a
-    // check just wrote.
-    let out = h
-        .git(dir, &["config", "status.showUntrackedFiles", "normal"])
-        .ok()?;
-    out.success().then_some(())
 }
 
 fn drain(sub: &super::WatchSub) {
@@ -585,228 +565,6 @@ pub fn repo_root_finds_nearest_git(h: &dyn Host, sb: &dyn Sandbox) {
     mkdir(h, &deep);
     assert_eq!(h.repo_root(&deep).unwrap(), Some(repo.clone()));
     assert_eq!(h.repo_root(&repo).unwrap(), Some(repo));
-}
-
-pub fn repo_root_handles_worktree_file(h: &dyn Host, sb: &dyn Sandbox) {
-    let sandbox = sb.path();
-    let wt = h.join(sandbox, "worktree");
-    mkdir(h, &wt);
-    write(
-        h,
-        &h.join(&wt, ".git"),
-        "gitdir: /elsewhere/.git/worktrees/wt\n",
-    );
-    let deep = h.join(&wt, "src");
-    mkdir(h, &deep);
-    assert_eq!(h.repo_root(&deep).unwrap(), Some(wt));
-}
-
-pub fn git_status_porcelain_reflects_changes(h: &dyn Host, sb: &dyn Sandbox) {
-    let sandbox = sb.path();
-    let repo = h.join(sandbox, "repo");
-    mkdir(h, &repo);
-    let Some(()) = git_repo(h, &repo) else { return };
-
-    write(h, &h.join(&repo, "new.txt"), "hello");
-    let out = h.git(&repo, &["status", "--porcelain"]).unwrap();
-    assert!(out.success(), "status exited {:?}", out.status);
-    assert!(
-        out.stdout_trimmed().contains("new.txt"),
-        "porcelain: {:?}",
-        out.stdout_trimmed()
-    );
-}
-
-pub fn git_nonzero_exit_is_ok_not_err(h: &dyn Host, sb: &dyn Sandbox) {
-    let sandbox = sb.path();
-    let plain = h.join(sandbox, "not-a-repo");
-    mkdir(h, &plain);
-    let out = match h.git(&plain, &["rev-parse", "--show-toplevel"]) {
-        Ok(out) => out,
-        Err(_) => return,
-    };
-    if out.success() {
-        return;
-    }
-    assert!(
-        out.status.is_some(),
-        "a failing git still exited with a code"
-    );
-    assert!(
-        !out.stderr.is_empty(),
-        "stderr is captured, not discarded — worktree errors are read from it"
-    );
-}
-
-pub fn git_that_cannot_run_is_err(h: &dyn Host, sb: &dyn Sandbox) {
-    let sandbox = sb.path();
-    let gone = h.join(sandbox, "no-such-directory");
-    let err = h.git(&gone, &["status"]).unwrap_err();
-    assert_eq!(err.kind(), io::ErrorKind::NotFound, "{err}");
-}
-
-pub fn git_optional_locks_env_is_set(h: &dyn Host, sb: &dyn Sandbox) {
-    let sandbox = sb.path();
-    let repo = h.join(sandbox, "repo");
-    mkdir(h, &repo);
-    let Some(()) = git_repo(h, &repo) else { return };
-
-    let configured = h.git(
-        &repo,
-        &[
-            "config",
-            "alias.tty7probe",
-            "!echo LOCKS=[$GIT_OPTIONAL_LOCKS]",
-        ],
-    );
-    let Ok(out) = configured else { return };
-    if !out.success() {
-        return;
-    }
-    let Ok(out) = h.git(&repo, &["tty7probe"]) else {
-        return;
-    };
-    if !out.success() {
-        return;
-    }
-    assert!(
-        out.stdout_trimmed().contains("LOCKS=[0]"),
-        "GIT_OPTIONAL_LOCKS must reach git: {:?}",
-        out.stdout_trimmed()
-    );
-}
-
-pub fn git_terminal_prompt_is_disabled(h: &dyn Host, sb: &dyn Sandbox) {
-    let sandbox = sb.path();
-    let repo = h.join(sandbox, "repo");
-    mkdir(h, &repo);
-    let Some(()) = git_repo(h, &repo) else { return };
-
-    // Failures past this point assert rather than return: a broken alias or a
-    // failing run is exactly a git that misbehaved, and returning would make
-    // this case pass vacuously in precisely that situation.
-    let out = h
-        .git(
-            &repo,
-            &[
-                "config",
-                "alias.tty7prompt",
-                "!echo PROMPT=[$GIT_TERMINAL_PROMPT] REQUIRE=[$SSH_ASKPASS_REQUIRE]",
-            ],
-        )
-        .unwrap();
-    assert!(
-        out.success(),
-        "config exited {:?}: {:?}",
-        out.status,
-        out.stderr_trimmed()
-    );
-    let out = h.git(&repo, &["tty7prompt"]).unwrap();
-    assert!(
-        out.success(),
-        "alias run exited {:?}: {:?}",
-        out.status,
-        out.stderr_trimmed()
-    );
-    // A `push` that stops to ask for a username never comes back — and on the
-    // far side of a control link there is no terminal to answer at anyway. The
-    // remote host inherits this from the server's own local host, so both ends
-    // have to agree.
-    let text = out.stdout_trimmed();
-    assert!(
-        text.contains("PROMPT=[0]"),
-        "GIT_TERMINAL_PROMPT must reach git: {text:?}"
-    );
-    assert!(
-        text.contains("REQUIRE=[never]"),
-        "SSH_ASKPASS_REQUIRE must reach git: {text:?}"
-    );
-}
-
-pub fn git_stdin_is_null(h: &dyn Host, sb: &dyn Sandbox) {
-    let sandbox = sb.path();
-    let repo = h.join(sandbox, "repo");
-    mkdir(h, &repo);
-
-    let (tx, rx) = std::sync::mpsc::channel();
-    std::thread::scope(|s| {
-        s.spawn(|| {
-            let _ = tx.send(h.git(&repo, &["stripspace"]).map(|o| o.stdout));
-        });
-        match rx.recv_timeout(Duration::from_secs(10)) {
-            Ok(Ok(stdout)) => assert!(stdout.is_empty(), "stripspace read something from stdin"),
-            Ok(Err(_)) => {}
-            Err(_) => panic!("git blocked on stdin — it must be nulled"),
-        }
-    });
-}
-
-pub fn git_output_preserves_nul_bytes(h: &dyn Host, sb: &dyn Sandbox) {
-    let sandbox = sb.path();
-    let repo = h.join(sandbox, "repo");
-    mkdir(h, &repo);
-    let Some(()) = git_repo(h, &repo) else { return };
-
-    write(h, &h.join(&repo, "one two.txt"), "x");
-    write(h, &h.join(&repo, "three.txt"), "y");
-    let out = h.git(&repo, &["status", "--porcelain=v2", "-z"]).unwrap();
-    assert!(
-        out.success(),
-        "status exited {:?}: {:?}",
-        out.status,
-        out.stderr_trimmed()
-    );
-
-    // `git` hands back bytes, not lines. The `-z` formats are the only ones
-    // whose paths are unambiguous, and the SCM panel reads them through this
-    // method precisely because `git_lines` cannot: it splits on newlines and
-    // rejoins with them, which turns a NUL stream into mush.
-    assert!(
-        out.stdout.contains(&0),
-        "`-z` came back with no NUL at all: {:?}",
-        String::from_utf8_lossy(&out.stdout)
-    );
-    assert!(
-        !out.stdout.contains(&b'\n'),
-        "`-z` records were re-terminated with newlines: {:?}",
-        String::from_utf8_lossy(&out.stdout)
-    );
-    assert!(
-        contains_bytes(&out.stdout, b"one two.txt"),
-        "the raw, unquoted path did not survive: {:?}",
-        String::from_utf8_lossy(&out.stdout)
-    );
-}
-
-pub fn git_args_survive_pathspec_magic(h: &dyn Host, sb: &dyn Sandbox) {
-    let sandbox = sb.path();
-    let repo = h.join(sandbox, "repo");
-    mkdir(h, &repo);
-    let Some(()) = git_repo(h, &repo) else { return };
-
-    // Staging a single file means naming it as a pathspec, and a name with
-    // glob characters only stages itself behind `:(literal)`. Nothing between
-    // here and git may re-split, re-quote or shell-expand that argument.
-    let name = "a[b].txt";
-    write(h, &h.join(&repo, name), "x");
-    let added = h.git(&repo, &["add", "--", ":(literal)a[b].txt"]).unwrap();
-    assert!(
-        added.success(),
-        "add exited {:?}: {:?}",
-        added.status,
-        added.stderr_trimmed()
-    );
-
-    let out = h.git(&repo, &["status", "--porcelain"]).unwrap();
-    let text = out.stdout_trimmed();
-    assert!(
-        text.lines().any(|l| l.starts_with('A') && l.contains(name)),
-        "`:(literal)` did not reach git intact: {text:?}"
-    );
-}
-
-fn contains_bytes(haystack: &[u8], needle: &[u8]) -> bool {
-    haystack.windows(needle.len()).any(|w| w == needle)
 }
 
 pub fn join_uses_host_separator(h: &dyn Host, sb: &dyn Sandbox) {
@@ -1372,7 +1130,7 @@ mod tests {
         }
         assert_eq!(defined.len(), registered.len(), "duplicate registration");
         assert!(
-            defined.len() >= 52,
+            defined.len() >= 49,
             "the suite lost cases: {}",
             defined.len()
         );

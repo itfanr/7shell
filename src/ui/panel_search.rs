@@ -895,7 +895,7 @@ mod gpui_tests {
         // second by design; what is measured is the panel, so the pane gets
         // focus back first.
         app.update_in(&mut vcx, |app, window, cx| app.focus_active(window, cx));
-        test_window::quiesce(&mut vcx, Some(&root));
+        test_window::quiesce(&mut vcx);
         render_probe::arm(200);
         vcx.executor()
             .advance_clock(std::time::Duration::from_secs(9));

@@ -532,7 +532,7 @@ mod tests {
     /// above the divider and back down before it is let go only reorders.
     #[test]
     fn a_pin_lasts_only_as_long_as_the_header_is_above_the_divider() {
-        let key = AutoKey::Repo("/w/r".into());
+        let key = AutoKey::SshHost("r".into());
         let fresh = || Some(column(3, 30., 2., 0).of_auto(key.clone()));
 
         let state: ReorderState = Rc::new(RefCell::new(fresh()));

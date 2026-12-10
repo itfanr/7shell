@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 
 use gpui::{App, Global};
-use tty7_core::core::group_key::AutoKey;
 use tty7_core::core::machine::{LayoutDelta, Machine, PaneRecord, Tab, TabId, Workspace};
 use tty7_core::daemon::control::{ControlRequest, ReplyOk};
 use tty7_core::host::HostId;
@@ -471,24 +470,10 @@ pub fn subject_path_of(ws: &Workspace, panes: &[PaneRecord]) -> Option<String> {
     // `work/urgent` down to `urgent`.
     //
     // A pinned folder is the strongest statement of what a workspace is
-    // about, so the most common one wins. Failing that, the repo most of the
-    // auto-grouped tabs were last filed under — a worktree counts toward the
-    // repo it belongs to, since the hint is the repo home — which is what the
-    // title read before groups could be pinned. A tab kept in a pinned group
-    // casts no repo vote: it was put there by hand, as a hand-made group's tab
-    // was before. Failing both, a pane's cwd.
+    // about, so the most common one wins. Failing that, a pane's cwd.
     let folders = ws.tabs.iter().filter_map(|t| {
         let group = ws.groups.get(t.group?)?;
         group.folder.clone()
-    });
-    let repos = ws.tabs.iter().filter_map(|t| {
-        if t.group.is_some_and(|g| ws.groups.contains(g)) {
-            return None;
-        }
-        match t.last_auto.as_ref()? {
-            AutoKey::Repo(home) => Some(home.to_string_lossy().into_owned()),
-            AutoKey::SshHost(_) => None,
-        }
     });
     let first_cwd = ws
         .tabs
@@ -500,9 +485,7 @@ pub fn subject_path_of(ws: &Workspace, panes: &[PaneRecord]) -> Option<String> {
                 .find(|p| p.id == id)
                 .and_then(|p| p.cwd.as_deref())
         });
-    most_common(folders)
-        .or_else(|| most_common(repos))
-        .or_else(|| first_cwd.map(str::to_string))
+    most_common(folders).or_else(|| first_cwd.map(str::to_string))
 }
 
 /// The value seen most often, ties going to the one that reached the count
@@ -1304,47 +1287,13 @@ mod tests {
         );
     }
 
-    /// With nothing pinned the title falls back the way it did before groups
-    /// could be pinned: to the repo most tabs are in — a worktree counting
-    /// toward its repo home, which is what the hint holds — and only then to
-    /// a pane's cwd.
+    /// A pinned folder names the workspace even when no pane reports a cwd.
     #[test]
-    fn with_nothing_pinned_the_most_common_repo_names_the_workspace() {
-        let mut ws = Workspace::default();
-        let panes = vec![PaneRecord {
-            cwd: Some("/home/me/scratch".into()),
-            ..PaneRecord::new(1)
-        }];
-        ws.tabs = vec![leaf_tab(1), leaf_tab(2), leaf_tab(3)];
-        assert_eq!(display_name_of(&ws, &panes), "scratch", "no hints: the cwd");
-
-        // Two tabs in tty7 (one of them a worktree, filed under its home) and
-        // one in api: tty7 wins.
-        ws.tabs[0].last_auto = Some(AutoKey::Repo("/repo/api".into()));
-        ws.tabs[1].last_auto = Some(AutoKey::Repo("/repo/tty7".into()));
-        ws.tabs[2].last_auto = Some(AutoKey::Repo("/repo/tty7".into()));
-        assert_eq!(display_name_of(&ws, &panes), "tty7");
-
-        // A tab kept in a label group casts no repo vote.
-        let work = PinnedGroup::label("work");
-        ws.tabs[2].group = Some(work.id);
-        ws.groups.pinned.push(work);
-        ws.tabs[0].last_auto = Some(AutoKey::Repo("/repo/api".into()));
-        ws.tabs.push(leaf_tab(4));
-        ws.tabs[3].last_auto = Some(AutoKey::Repo("/repo/api".into()));
-        assert_eq!(display_name_of(&ws, &panes), "api");
-    }
-
-    /// A pinned folder outranks any number of repo hints.
-    #[test]
-    fn a_pinned_folder_outranks_the_repo_majority() {
+    fn a_pinned_folder_names_the_workspace_without_panes() {
         let mut ws = Workspace {
             tabs: vec![leaf_tab(1), leaf_tab(2), leaf_tab(3)],
             ..Default::default()
         };
-        for t in &mut ws.tabs {
-            t.last_auto = Some(AutoKey::Repo("/repo/tty7".into()));
-        }
         let site = PinnedGroup::folder(std::path::Path::new("/w/site"));
         ws.tabs[0].group = Some(site.id);
         ws.groups.pinned.push(site);

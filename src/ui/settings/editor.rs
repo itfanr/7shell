@@ -29,16 +29,12 @@ impl Tty7App {
 
     pub(super) fn render_editor_group(&self, cx: &mut Context<Self>) -> AnyElement {
         let cfg = cx.global::<Config>();
-        let (git_gutter, lsp, soft_wrap, markdown) = (
-            cfg.editor_git_gutter,
+        let (lsp, soft_wrap, markdown) = (
             cfg.editor_lsp,
             cfg.editor_soft_wrap,
             cfg.editor_markdown_preview,
         );
-        let git_gutter =
-            self.settings_switch("wt-editor-git-gutter", git_gutter, cx, |this, on, _, cx| {
-                this.set_editor_git_gutter(on, cx)
-            });
+
         let lsp = self.settings_switch("wt-editor-lsp", lsp, cx, |this, on, _, cx| {
             this.set_editor_lsp(on, cx)
         });
@@ -54,12 +50,7 @@ impl Tty7App {
             Some(t(L10nKey::SettingsEditor)),
             None,
             [
-                self.settings_row(
-                    t(L10nKey::SettingsEditorGitGutter),
-                    t(L10nKey::SettingsEditorGitGutterDesc),
-                    git_gutter,
-                    cx,
-                ),
+
                 self.settings_row(
                     t(L10nKey::SettingsEditorLsp),
                     t(L10nKey::SettingsEditorLspDesc),

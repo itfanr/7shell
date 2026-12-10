@@ -18,15 +18,13 @@ use crate::core::group_key::{
     AutoKey, GroupId, GroupKey, PinnedGroup, WorkspaceGroups, auto_key, auto_names, pinned_names,
     place,
 };
-use crate::terminal::git_status::GitStatusCache;
 use crate::ui::app::{TITLE_BAR_BORDER, Tab, TitleStripRow as _, Tty7App};
 use crate::ui::hints::tab_badge_label;
 use crate::ui::i18n::{L10nKey, t, t_fmt};
 use crate::ui::reorder::{self, Reorder, Surface};
 use crate::ui::right_panel::RESIZE_HANDLE_WIDTH;
 use crate::ui::tab_strip::{
-    DragTab, REORDER_SLIDE_MS, abbreviate_home, elide_end_clusters, elide_label,
-    elide_path_keep_tail, measure_text,
+    DragTab, REORDER_SLIDE_MS, abbreviate_home, elide_label, elide_path_keep_tail, measure_text,
 };
 
 pub(crate) const MIN_SIDEBAR_WIDTH: f32 = 180.;
@@ -43,14 +41,11 @@ const ROW_GAP: f32 = 1.;
 /// group carries it.
 const PIN_MARK: &str = "icons/pin.svg";
 
-/// The mark's size: the header's 11px text, like a row's branch icon.
+/// The mark's size: the header's 11px text.
 const PIN_MARK_SIZE: f32 = 11.;
 
 /// A single-line tab row: one line of `text_sm` and a little air.
 const ROW_HEIGHT: f32 = 30.;
-
-/// A row with a branch line under its title.
-const ROW_HEIGHT_TWO_LINE: f32 = 42.;
 
 /// The air between two groups — what makes a group a group without a box.
 const GROUP_GAP: f32 = 16.;
@@ -58,7 +53,7 @@ const GROUP_GAP: f32 = 16.;
 /// A group heading's line.
 const HEADER_HEIGHT: f32 = 22.;
 
-/// The group heading and the row's branch line: 11.5px at the default size.
+/// The group heading and the row's path line: 11.5px at the default size.
 const META_REM: f32 = 11.5 / 16.;
 
 /// The rail's side inset, for its header tiles, controls and rows alike.
@@ -68,10 +63,8 @@ const RAIL_INSET: f32 = 12.;
 const HEAD_CONTROL_HEIGHT: f32 = 28.;
 const HEAD_CONTROL_RADIUS: f32 = 7.;
 
-/// What sits between a group's branch and its diff counts.
-const META_SEP_TRIMMED: &str = "·";
-
-/// Tabular numerals, so a column of diff counts lines up digit for digit.
+/// Tabular numerals, so the header's folded row count lines up digit for
+/// digit.
 fn tabular() -> gpui::FontFeatures {
     gpui::FontFeatures(std::sync::Arc::new(vec![("tnum".to_string(), 1)]))
 }
@@ -95,7 +88,7 @@ mod row_metrics {
     pub(super) const BADGE: f32 = 20.;
     /// The zoom mark, when the tab has a pane zoomed over the others.
     pub(super) const ZOOM: f32 = 16.;
-    /// `gap_1p5`, between a branch and the counts after it.
+    /// `gap_1p5`, between a row's title and the path beside it.
     pub(super) const META_GAP: f32 = 6.;
     /// `px_2` on a group header.
     pub(super) const HEADER_PAD: f32 = 8. + 8.;
@@ -108,10 +101,10 @@ mod row_metrics {
         width - BORDER - 2. * LIST_PAD - 2. * ROW_PAD - AVATAR - GAP
     }
 
-    /// What a group header can spend on its name and the branch beside it.
+    /// What a group header can spend on its name.
     /// The chevron, the pin and the folded row count come off at the call
-    /// site, which knows whether they are drawn — an open group draws no
-    /// chevron, and reserving one anyway elided its branch with 18px to spare.
+    /// site, which knows whether they are drawn — an open group draws
+    /// no chevron, and reserving one anyway wasted 18px.
     pub(super) const fn header_budget(width: f32) -> f32 {
         width - BORDER - 2. * LIST_PAD - HEADER_PAD
     }
@@ -127,57 +120,6 @@ const HEADER_NAME_FLOOR: f32 = 40.;
 const ROW_TITLE_FLOOR: f32 = 48.;
 const ROW_CWD_FLOOR: f32 = 24.;
 
-/// How a group header divides its line between the heading and the branch its
-/// rows share. The branch takes what it wants up to half the line, and the
-/// heading keeps the rest — so a long branch can no longer crush the name
-/// (flex used to hand the overflow to them in proportion to what each asked
-/// for, which gave the longer string the smaller cut), and a long group name
-/// cannot crush the branch in return. `git_want` is `None` for a header with
-/// no shared branch on it, which then owns the whole line.
-fn header_name_avail(avail: f32, git_want: Option<f32>) -> f32 {
-    match git_want {
-        Some(want) => (avail - want.min(avail * 0.5)).max(HEADER_NAME_FLOOR),
-        None => avail,
-    }
-}
-
-/// What a diff's counts occupy on a line, measured against real glyphs: the
-/// two numbers, the gap between them when both are drawn, and the gap that
-/// separates them from the branch. They never wrap and never shrink, so this
-/// is the width a branch has to be elided around — on a row and on the group
-/// header that lifts the branch off its rows alike.
-fn counts_width(
-    ts: &gpui::WindowTextSystem,
-    font: &gpui::Font,
-    size: f32,
-    status: &crate::terminal::git_status::GitStatus,
-) -> f32 {
-    let mut w = 0.;
-    if status.added > 0 {
-        w += measure_text(ts, font, size, &format!("+{}", status.added));
-    }
-    if status.removed > 0 {
-        w += measure_text(ts, font, size, &format!("−{}", status.removed));
-    }
-    if status.added > 0 && status.removed > 0 {
-        w += row_metrics::META_GAP;
-    }
-    if w > 0. {
-        w += row_metrics::META_GAP;
-    }
-    w
-}
-
-/// The branch a whole group shares, lifted off its rows and onto its header.
-struct SharedGit {
-    status: crate::terminal::git_status::GitStatus,
-    /// Where a click on the counts opens the diff overlay, if the setting
-    /// allows one.
-    click: Option<(crate::ui::host_ops::HostId, PathBuf)>,
-    /// Every row the group counts, drawn or folded away.
-    rows: Vec<usize>,
-}
-
 /// What a sidebar row rendered, next to what it had to leave out, so the
 /// hover card can be built by comparison instead of deriving the same strings
 /// a second time — the two derivations have to agree, and the shortest way to
@@ -187,7 +129,6 @@ struct SidebarRowShown {
     /// row is showing a placeholder (`Shell 3`) rather than a real title,
     /// which nothing can expand.
     title: Option<(SharedString, SharedString)>,
-    branch: Option<(SharedString, SharedString, u32, u32)>,
     cwd: Option<(SharedString, SharedString)>,
 }
 
@@ -207,8 +148,6 @@ impl Render for DragGroup {
 struct SidebarInfo {
     /// Full path, when the row's title was elided.
     title: Option<SharedString>,
-    /// Full branch plus diff counts, when the row's branch was elided.
-    branch: Option<(SharedString, u32, u32)>,
     /// Full working directory, when the row's second line was elided.
     cwd: Option<SharedString>,
     /// Remote host, when the avatar only shows a dot for it.
@@ -322,11 +261,9 @@ impl Tty7App {
             pos
         };
 
-        // The row shows an elided title and a branch; the filter used to read
-        // only the elided title, so typing the branch you can see, or the part
-        // of the path the row dropped, matched nothing. The label is built
-        // here only when there is a query to match it against — the rows
-        // themselves elide against measured width and no longer need it.
+        // The row shows an elided title beside the working directory; the
+        // filter reads the full label and the pane's own title, so typing
+        // either side of what a row dropped matches.
         let visible_by_section: Vec<Vec<usize>> = sections
             .iter()
             .map(|s| {
@@ -343,9 +280,6 @@ impl Tty7App {
                                 .leaf_title(Some(window), cx)
                                 .to_lowercase()
                                 .contains(&query)
-                            || self.tabs[i]
-                                .git_status(Some(window), cx)
-                                .is_some_and(|g| g.branch.to_lowercase().contains(&query))
                     })
                     .collect()
             })
@@ -373,10 +307,9 @@ impl Tty7App {
         let rem = window.rem_size().as_f32();
         // Measure with the same interface scale used to paint the header.
         let header_size = rem * META_REM;
-        // The git lines and the group header paint with `tabular()` figures,
-        // which set a `1` as wide as an `8`; measuring them proportionally
-        // came out a few pixels short on counts like `+1565 −124`, and the
-        // front-elided branch then lost its tail to CSS truncation as well.
+        // The header paints with `tabular()` figures, which set a `1` as
+        // wide as an `8`; measuring its folded row count proportionally
+        // came out a few pixels short.
         let meta_font = gpui::Font {
             features: tabular(),
             ..font.clone()
@@ -385,21 +318,7 @@ impl Tty7App {
             weight: FontWeight::MEDIUM,
             ..meta_font.clone()
         };
-        // On the rail the diff counts are metadata like the branch beside
-        // them, so they take its caption ink; the hover card, which is where
-        // someone goes to read them, keeps the resting green and red.
         let rail_fill: gpui::Hsla = gpui::rgb(sf.base).into();
-        let count_ink = cx.theme().muted_foreground;
-        let added_ink = crate::ui::presets::resting_ink(
-            cx.theme().success,
-            cx.theme().muted_foreground,
-            rail_fill,
-        );
-        let removed_ink = crate::ui::presets::resting_ink(
-            cx.theme().danger,
-            cx.theme().muted_foreground,
-            rail_fill,
-        );
         // A pinned group is drawn with no tabs in it — it is kept, and the
         // row it grows says how to fill it — except while a search is
         // narrowing the list, where a group with nothing matching is noise.
@@ -559,41 +478,6 @@ impl Tty7App {
                 visible.len(),
                 pointer,
             );
-            // A group whose rows all sit on the same branch with the same
-            // diff says so once, on its header, instead of once per row.
-            // Four copies of `pr-818 +94 −26` under one heading describe the
-            // repo, not the tabs, and being the only coloured text in the
-            // column they were also the loudest thing in it. Read off every
-            // row the group counts rather than the ones it draws, so a folded
-            // group still names its branch.
-            //
-            // A lone row is no exception. Its branch describes the same repo
-            // the heading above it names, and leaving it down there gave a
-            // one-tab group a shape no other group in the column has: a
-            // bare heading over a two-line row. It lifts like any other.
-            let shared_git: Option<SharedGit> = section.name.as_ref().and_then(|_| {
-                let rows = &visible_by_section[group_ix];
-                if rows.is_empty() {
-                    return None;
-                }
-                // Only rows that *have* a status get a vote. A tab that was
-                // just opened has none until its shell reports a directory
-                // and the poll comes back; counting it as a disagreement
-                // pulled the branch off the header and grew a branch line
-                // under every sibling for the half second it took, then
-                // folded them all back — the column jumped twice for every
-                // ⌘T. Unknown is not different; it is not yet known.
-                let mut known = rows
-                    .iter()
-                    .filter_map(|&i| Some((i, self.tabs[i].git_status(Some(window), cx)?)));
-                let (first, status) = known.next()?;
-                let same = known.all(|(_, other)| other == status);
-                same.then(|| SharedGit {
-                    status,
-                    click: git_click(&self.tabs[first], window, cx),
-                    rows: rows.clone(),
-                })
-            });
             for (slot, i) in visible.into_iter().enumerate() {
                 let badge_pos = badge_pos[i];
                 let tab = &self.tabs[i];
@@ -601,7 +485,6 @@ impl Tty7App {
                 let is_active = i == active;
                 let ssh_dot = self.tab_ssh_dot(tab, cx);
                 let asleep = tab.is_asleep();
-                let git_cwd = git_click(tab, window, cx);
                 let badge_extra = if show_badges && badge_pos < 9 {
                     row_metrics::BADGE + row_metrics::GAP
                 } else {
@@ -621,7 +504,7 @@ impl Tty7App {
                     zoom_extra
                 };
                 // Elision is measured against this budget so the label and
-                // branch never wrap or overflow into CSS truncation.
+                // path never wrap or overflow into CSS truncation.
                 let label_avail =
                     (row_metrics::text_budget(width) - badge_extra - zoom_extra).max(48.);
                 let title_size = 0.875 * rem;
@@ -660,111 +543,26 @@ impl Tty7App {
                         (placeholder, None)
                     }
                 };
-                let mut branch_shown: Option<(SharedString, SharedString, u32, u32)> = None;
                 let mut cwd_shown: Option<(SharedString, SharedString)> = None;
-                let git_line = match shared_git.is_some() {
-                    true => None,
-                    false => tab.git_status(Some(window), cx),
-                }
-                .map(|g| {
-                    let mut line = h_flex()
-                        .id(("sidebar-git", i))
-                        .w_full()
-                        .items_center()
-                        .gap_1p5()
-                        .text_size(px(meta_size))
-                        .text_color(cx.theme().muted_foreground)
-                        .font_features(tabular());
-                    let counts_w = counts_width(&window.text_system(), &meta_font, meta_size, &g);
-                    // Branch: cut from the end, the way any other label is.
-                    let branch_avail = (label_avail - counts_w).max(0.);
-                    let shown = elide_end_clusters(
-                        &window.text_system(),
-                        &meta_font,
-                        meta_size,
-                        &g.branch,
-                        branch_avail,
-                    );
-                    branch_shown = Some((
-                        shown.clone(),
-                        SharedString::from(g.branch.clone()),
-                        g.added,
-                        g.removed,
-                    ));
-                    line = line.child(div().flex_1().min_w_0().truncate().child(shown));
-                    if g.added > 0 || g.removed > 0 {
-                        let mut counts = h_flex()
-                            .id(("sidebar-diff", i))
-                            .flex_shrink_0()
-                            .items_center()
-                            .gap_1p5()
-                            .when_some(git_cwd, |counts, (host, cwd)| {
-                                // A click target inside a click target: the row
-                                // highlights as a whole, which says nothing
-                                // about the counts being their own button. The
-                                // underline the SFTP breadcrumb uses for
-                                // clickable text says where this one starts.
-                                counts
-                                    .cursor_pointer()
-                                    .hover(|s| s.underline())
-                                    .on_mouse_down(
-                                        MouseButton::Left,
-                                        cx.listener(move |this, _: &MouseDownEvent, window, cx| {
-                                            cx.stop_propagation();
-                                            // Swallowing the press also swallows the
-                                            // row's click, the only thing that
-                                            // activates a tab — so this row has to
-                                            // activate itself, or the overlay lands
-                                            // in whichever tab was already on
-                                            // screen, carrying this row's repo (#706).
-                                            this.activate(i, window, cx);
-                                            this.toggle_diff_overlay(host, cwd.clone(), window, cx);
-                                        }),
-                                    )
-                            });
-                        if g.added > 0 {
-                            counts = counts
-                                .child(div().text_color(count_ink).child(format!("+{}", g.added)));
-                        }
-                        if g.removed > 0 {
-                            counts = counts.child(
-                                div().text_color(count_ink).child(format!("−{}", g.removed)),
-                            );
-                        }
-                        line = line.child(counts);
-                    }
-                    line
-                });
-                // Outside a repo there is no branch line, and the working
-                // directory rides on the title's own line rather than growing
-                // a second one under it: a group of plain shells was a column
-                // of two-line rows describing paths that mostly agree, which
-                // is twice the height for a line of small grey text nobody
-                // was reading. A row keeps its second line only for a branch.
-                let cwd_full: Option<SharedString> = match git_line.is_none()
-                    && shared_git.is_none()
-                {
-                    false => None,
-                    true => tab
-                        .pane
-                        .focused_or_first(window, cx)
-                        .and_then(|leaf| {
-                            let leaf = leaf.read(cx);
-                            Some((leaf.effective_cwd()?, leaf.display_home(cx)))
-                        })
-                        .map(|(cwd, home)| {
-                            let text = cwd.display().to_string();
-                            SharedString::from(abbreviate_home(&text, home.as_deref()).into_owned())
-                        })
-                        // The title already carries the whole path; a second
-                        // copy adds noise, not information.
-                        .filter(|full| full.as_ref() != title_text.as_ref()),
-                };
+                // The working directory rides beside the title on the row's
+                // one line. The title already carrying the whole path makes
+                // the copy noise, not information.
+                let cwd_full: Option<SharedString> = tab
+                    .pane
+                    .focused_or_first(window, cx)
+                    .and_then(|leaf| {
+                        let leaf = leaf.read(cx);
+                        Some((leaf.effective_cwd()?, leaf.display_home(cx)))
+                    })
+                    .map(|(cwd, home)| {
+                        let text = cwd.display().to_string();
+                        SharedString::from(abbreviate_home(&text, home.as_deref()).into_owned())
+                    })
+                    .filter(|full| full.as_ref() != title_text.as_ref());
                 // The path takes what it needs up to half the line and the
-                // title keeps the rest — the same split a group header makes
-                // with the branch beside its heading. Flex would hand the
-                // overflow to the two of them in proportion to what each
-                // asked for, which cuts the longer string hardest.
+                // title keeps the rest. Flex would hand the overflow to the
+                // two of them in proportion to what each asked for, which
+                // cuts the longer string hardest.
                 let cwd_want = cwd_full.as_ref().map(|full| {
                     row_metrics::META_GAP
                         + measure_text(&window.text_system(), &font, meta_size, full)
@@ -812,23 +610,12 @@ impl Tty7App {
 
                 let shown = SidebarRowShown {
                     title: full_title.map(|full| (shown_title.clone(), full)),
-                    branch: branch_shown.clone(),
                     cwd: cwd_shown.clone(),
                 };
                 let info = self.sidebar_info(tab, window, cx, &shown);
                 // Colors are captured by value so the tooltip builder (which
                 // borrows no app state) can style the card on its own.
                 let muted = cx.theme().muted_foreground;
-                let success = added_ink;
-                let danger = removed_ink;
-
-                // A row that grows a branch line under its title stands at
-                // `ROW_HEIGHT_TWO_LINE`; a one-line row at `ROW_HEIGHT`.
-                let two_line = git_line.is_some();
-                let row_h = match two_line {
-                    true => ROW_HEIGHT_TWO_LINE,
-                    false => ROW_HEIGHT,
-                };
                 let label_region = match rename_input {
                     Some(input) => div()
                         .id(("sidebar-rename", i))
@@ -873,39 +660,6 @@ impl Tty7App {
                                                     .child(title),
                                             )
                                         })
-                                        .when_some(
-                                            info.branch.clone(),
-                                            |c, (branch, added, removed)| {
-                                                let mut line = h_flex()
-                                                    .items_center()
-                                                    .gap_1p5()
-                                                    .text_xs()
-                                                    .text_color(muted)
-                                                    .child(
-                                                        gpui::svg()
-                                                            .path("icons/git-branch.svg")
-                                                            .flex_shrink_0()
-                                                            .size(px(11.))
-                                                            .text_color(muted),
-                                                    )
-                                                    .child(div().child(branch));
-                                                if added > 0 {
-                                                    line = line.child(
-                                                        div()
-                                                            .text_color(success)
-                                                            .child(format!("+{added}")),
-                                                    );
-                                                }
-                                                if removed > 0 {
-                                                    line = line.child(
-                                                        div()
-                                                            .text_color(danger)
-                                                            .child(format!("−{removed}")),
-                                                    );
-                                                }
-                                                c.child(line)
-                                            },
-                                        )
                                         .when_some(info.cwd.clone(), |c, cwd| {
                                             c.child(
                                                 div()
@@ -965,7 +719,6 @@ impl Tty7App {
                                     )
                                 }),
                         )
-                        .children(git_line)
                         .into_any_element(),
                 };
 
@@ -1000,7 +753,7 @@ impl Tty7App {
                         }
                     })
                     .w_full()
-                    .h(px(row_h))
+                    .h(px(ROW_HEIGHT))
                     .flex_shrink_0()
                     .items_center()
                     .justify_between()
@@ -1230,10 +983,8 @@ impl Tty7App {
                 })
                 .collect();
             // A pinned group carries a mark. It is the only thing separating
-            // it on sight from a derived one — they behave differently (a
-            // `cd` moves a tab out of a repo group and never out of this
-            // one), and a group pinned on a real repo would otherwise print a
-            // header identical to that repo's.
+            // it on sight from a derived one — a folder walk moves the derived
+            // one and never this one.
             let pinned_id = section.pinned();
             let pinned = pinned_id.is_some();
             let pinned_folder: Option<SharedString> = pinned_id
@@ -1247,17 +998,9 @@ impl Tty7App {
                 .filter(|r| Some(r.group) == pinned_id)
                 .map(|r| r.input.clone());
             let header = section.name.clone().map(|name| {
-                // The header packs a heading and the branch its whole group
-                // shares onto one 11px line, and the branch is the unbounded
-                // half of it: beside `fix/rpc-proxy-and-error-classification`,
-                // `DELTA-NEUTRAL-BOT` came out as `DEL…`. Flex splits an
-                // overflow between the two in proportion to how much room each
-                // asked for, which is backwards here — the name is what the
-                // group *is*, the branch only what it happens to be sitting
-                // on. So both are measured against the header's real chrome:
-                // the branch gets what it needs up to half the line, the name
-                // keeps the rest, and each is elided into its share the way a
-                // row already elides its own.
+                // The heading elides against the header's real chrome: the
+                // chevron, the pin and the folded row count are taken off
+                // above, so what is left is what the name may really spend.
                 let ts = window.text_system();
                 let mut avail = row_metrics::header_budget(width);
                 if folded {
@@ -1272,25 +1015,7 @@ impl Tty7App {
                         + row_metrics::META_GAP;
                 }
                 let avail = avail.max(HEADER_NAME_FLOOR);
-                // What the shared branch would take if nothing were in its
-                // way: the branch itself, the `·` before its counts, the
-                // counts, and the gaps the spacer between the name and the
-                // branch sits in.
-                // Drawn as a bare `·` with a gap on either side; the gap before
-                // it is the one `counts_width` already reserves.
-                let sep_w = measure_text(&ts, &meta_font, header_size, META_SEP_TRIMMED)
-                    + row_metrics::META_GAP;
-                let git_want = shared_git.as_ref().map(|shared| {
-                    let counts = counts_width(&ts, &meta_font, header_size, &shared.status);
-                    let sep = if counts > 0. { sep_w } else { 0. };
-                    2. * row_metrics::META_GAP
-                        + measure_text(&ts, &meta_font, header_size, &shared.status.branch)
-                        + sep
-                        + counts
-                });
-                let name_avail = header_name_avail(avail, git_want);
-                let label = elide_label(&ts, &header_font, header_size, &name, name_avail);
-                let name_w = measure_text(&ts, &header_font, header_size, &label);
+                let label = elide_label(&ts, &header_font, header_size, &name, avail);
                 let hover_group = SharedString::from(format!("sidebar-group-{group_ix}"));
                 let bar = h_flex()
                     .id(("sidebar-group", group_ix))
@@ -1394,7 +1119,7 @@ impl Tty7App {
                             .into_any_element(),
                         // Elided above, so the truncation here is only the
                         // backstop for a face that measures wider than it
-                        // paints; the name no longer gives room to the branch.
+                        // paints.
                         None => div()
                             .id(("sidebar-group-name", group_ix))
                             .flex_shrink_0()
@@ -1403,7 +1128,7 @@ impl Tty7App {
                             // A caption, not a title: the rows under it are
                             // what the column is for, so the heading keeps
                             // the metadata's grey and only a medium weight
-                            // to stand apart from the branch beside it.
+                            // to stand apart from them.
                             .font_weight(FontWeight::MEDIUM)
                             .child(label)
                             // A folder group may have been renamed to anything;
@@ -1415,90 +1140,6 @@ impl Tty7App {
                                 })
                             })
                             .into_any_element(),
-                    })
-                    .when_some(shared_git, |bar, shared| {
-                        let SharedGit {
-                            status,
-                            click,
-                            rows,
-                        } = shared;
-                        let counts_w = counts_width(&ts, &meta_font, header_size, &status);
-                        let sep = if counts_w > 0. { sep_w } else { 0. };
-                        let branch_avail =
-                            (avail - name_w - 2. * row_metrics::META_GAP - sep - counts_w).max(0.);
-                        // Cut from the end, like a row's.
-                        let branch = elide_end_clusters(
-                            &ts,
-                            &meta_font,
-                            header_size,
-                            &status.branch,
-                            branch_avail,
-                        );
-                        let mut line = h_flex()
-                            .id(("sidebar-group-git", group_ix))
-                            .flex_shrink(1.)
-                            .min_w_0()
-                            .items_center()
-                            .gap_1p5()
-                            .child(div().min_w_0().truncate().child(branch));
-                        if status.added > 0 || status.removed > 0 {
-                            line = line.child(
-                                div()
-                                    .flex_shrink_0()
-                                    .whitespace_nowrap()
-                                    .child(META_SEP_TRIMMED),
-                            );
-                            let mut counts = h_flex()
-                                .id(("sidebar-group-diff", group_ix))
-                                .flex_shrink_0()
-                                .items_center()
-                                .gap_1p5()
-                                .when_some(click, |counts, (host, cwd)| {
-                                    counts
-                                        .cursor_pointer()
-                                        .hover(|s| s.underline())
-                                        .on_mouse_down(
-                                            MouseButton::Left,
-                                            cx.listener(
-                                                move |this, _: &MouseDownEvent, window, cx| {
-                                                    cx.stop_propagation();
-                                                    // The overlay opens over the
-                                                    // active tab; make sure that
-                                                    // is one of this group's,
-                                                    // the same way a row's counts
-                                                    // activate their row first.
-                                                    if !rows.contains(&this.active)
-                                                        && let Some(&first) = rows.first()
-                                                    {
-                                                        this.activate(first, window, cx);
-                                                    }
-                                                    this.toggle_diff_overlay(
-                                                        host,
-                                                        cwd.clone(),
-                                                        window,
-                                                        cx,
-                                                    );
-                                                },
-                                            ),
-                                        )
-                                });
-                            if status.added > 0 {
-                                counts = counts.child(
-                                    div()
-                                        .text_color(count_ink)
-                                        .child(format!("+{}", status.added)),
-                                );
-                            }
-                            if status.removed > 0 {
-                                counts = counts.child(
-                                    div()
-                                        .text_color(count_ink)
-                                        .child(format!("−{}", status.removed)),
-                                );
-                            }
-                            line = line.child(counts);
-                        }
-                        bar.child(div().flex_1()).child(line)
                     })
                     // The count is redundant while the rows are on screen; it
                     // is what a shut group has instead of them.
@@ -1515,8 +1156,8 @@ impl Tty7App {
                 // Renaming is offered on a menu rather than a double click:
                 // the first click of a double would fold the group, so the
                 // name would be edited on a box that just shut. An auto group
-                // offers no rename — it is named after its repo or host, and a
-                // rename there could only lie about where its tabs are; pin it
+                // offers no rename — it is named after its host, and a rename
+                // there could only lie about where its tabs are; pin it
                 // first, and it is the user's to name.
                 //
                 // Attached last and erased to `AnyElement`, because the menu
@@ -2002,11 +1643,11 @@ impl Tty7App {
     /// an auto group, and "+" to open a tab in the group. `None` for
     /// Ungrouped, which has neither.
     ///
-    /// Laid over the branch rather than beside it, the way a row's close
+    /// Laid over the heading rather than beside it, the way a row's close
     /// button covers its badge, so a header does not give up width it would
-    /// only use while the pointer is on it. Acted on at the press, as a row's
-    /// diff counts are: the header folds on click and picks itself up on a
-    /// drag, and swallowing the press is what keeps both from happening too.
+    /// only use while the pointer is on it. Acted on at the press: the header
+    /// folds on click and picks itself up on a drag, and swallowing the press
+    /// is what keeps both from happening too.
     fn header_actions(
         &self,
         group_ix: usize,
@@ -2098,8 +1739,8 @@ impl Tty7App {
         )
     }
 
-    /// What the sidebar row hid: the full title, the full branch and diff
-    /// counts, the working directory, and the remote host the avatar only
+    /// What the sidebar row hid: the full title, the working directory, and
+    /// the remote host the avatar only
     /// dots. `None` when the row showed everything — a card would add noise,
     /// not information. The host is included even for an untruncated row,
     /// because the title strips the `user@host:` prefix the avatar cannot
@@ -2123,14 +1764,9 @@ impl Tty7App {
         };
         let mut info = SidebarInfo {
             title: elided(&shown.title),
-            branch: shown
-                .branch
-                .as_ref()
-                .filter(|(shown, full, _, _)| shown != full)
-                .map(|(_, full, added, removed)| (full.clone(), *added, *removed)),
             // The cwd only earns a card line when it was rendered *and*
-            // elided: a repo row already shows the full path as its title, so
-            // repeating the cwd under it would be noise, not information.
+            // elided: a row whose title is the whole path would repeat it as
+            // noise, not information.
             cwd: elided(&shown.cwd),
             host: None,
         };
@@ -2144,7 +1780,7 @@ impl Tty7App {
         }) {
             info.host = Some(target);
         }
-        (info.title.is_some() || info.branch.is_some() || info.cwd.is_some() || info.host.is_some())
+        (info.title.is_some() || info.cwd.is_some() || info.host.is_some())
             .then_some(info)
     }
 
@@ -2336,10 +1972,8 @@ impl Tty7App {
 
     /// Keep the auto group `key`: pin it, with the tabs in it now.
     ///
-    /// A repo group becomes a folder group on the repo's home, so tabs that
-    /// walk into the repo later join it too, and it reads the repo's name
-    /// until renamed. A host group has no folder on this workspace's machine
-    /// to keep, so it becomes a label group named after the host.
+    /// A host group becomes a label group named after the host — it has no
+    /// folder on this workspace's machine to keep.
     ///
     /// The fold comes along: a group that was shut stays shut, rather than
     /// springing open in its new place.
@@ -2351,22 +1985,10 @@ impl Tty7App {
     /// new group in the same edit.
     fn pin_auto_group_with(&mut self, key: AutoKey, also: Option<usize>, cx: &mut Context<Self>) {
         let mut group = match &key {
-            AutoKey::Repo(root) => PinnedGroup::folder(root),
             AutoKey::SshHost(host) => PinnedGroup::label(host.clone()),
         };
         group.collapsed = self.sidebar_groups.auto_collapsed.contains(&key);
-        // A repo whose folder is already kept — a tab dragged out of that
-        // group while still in the repo is drawn under the repo again — joins
-        // the kept group rather than making a second: two groups keeping one
-        // folder split its tabs between them by nothing but list order.
-        let kept = group.folder.as_deref().and_then(|folder| {
-            self.sidebar_groups
-                .pinned
-                .iter()
-                .find(|g| g.folder.as_deref() == Some(folder))
-                .map(|g| g.id)
-        });
-        let id = kept.unwrap_or(group.id);
+        let id = group.id;
         let wanted = Some(GroupKey::Auto(key.clone()));
         for (i, (tab, place)) in self
             .tabs
@@ -2380,9 +2002,7 @@ impl Tty7App {
         }
         self.edit_groups(cx, |groups| {
             groups.auto_collapsed.retain(|k| *k != key);
-            if kept.is_none() {
-                groups.pinned.push(group);
-            }
+            groups.pinned.push(group);
         });
     }
 
@@ -2532,11 +2152,10 @@ impl Tty7App {
     /// Open a tab in the group drawn under `key` — a header's "+" and its
     /// menu's "New Tab".
     ///
-    /// A folder group opens in its folder, a repo group in its repo; a label
-    /// group has no directory of its own and opens where ⌘T would. The tab
-    /// joins a pinned group outright rather than waiting for its cwd to walk
-    /// in: a label group has nothing to walk into, and "new tab here" should
-    /// not depend on a probe.
+    /// A folder group opens in its folder; a label group has no directory of
+    /// its own and opens where the shortcut would. The tab joins a pinned
+    /// group outright rather than waiting for its cwd to walk in: a label
+    /// group has nothing to walk into.
     pub(crate) fn new_tab_in_group(
         &mut self,
         key: GroupKey,
@@ -2549,7 +2168,6 @@ impl Tty7App {
                 .sidebar_groups
                 .get(*id)
                 .and_then(|g| g.folder_path().map(Path::to_path_buf)),
-            GroupKey::Auto(AutoKey::Repo(root)) => Some(root.clone()),
             GroupKey::Auto(AutoKey::SshHost(_)) => None,
         };
         match folder {
@@ -2658,12 +2276,6 @@ impl Tty7App {
     /// inside, so staying there is no entry. Only a tab not already kept in a
     /// pinned group acts on an entry; a kept tab never leaves on its own.
     ///
-    /// A tab is only looked at once its repo probe has answered. Before that
-    /// the question "is it inside" has half an answer — the cwd without the
-    /// repo home a worktree is matched by — and recording that half as where
-    /// the tab *was* would read the other half landing a frame later as an
-    /// entry, pulling every restored worktree tab into its group at launch.
-    ///
     /// SSH panes are never looked at: their cwd is on another machine, and a
     /// folder pinned in this workspace names a directory on this one.
     ///
@@ -2676,12 +2288,6 @@ impl Tty7App {
             let before = tab.auto_group.borrow().clone();
             changed |= self.tab_auto_group(tab, cx) != before;
         }
-        let Some(cache) = cx.try_global::<GitStatusCache>() else {
-            if changed {
-                self.save_session(cx);
-            }
-            return;
-        };
         let mut joined = changed;
         for tab in &self.tabs {
             let Some(leaf) = tab.pane.first_leaf() else {
@@ -2694,13 +2300,10 @@ impl Tty7App {
             if view.remote_context().is_some() {
                 continue;
             }
-            let Some(cwd) = view.git_status_cwd() else {
+            let Some(cwd) = view.effective_cwd() else {
                 continue;
             };
-            let Some(home) = cache.known_repo_for(view.host_id(), cwd) else {
-                continue;
-            };
-            let inside = self.sidebar_groups.folder_for(Some(cwd), home.as_deref());
+            let inside = self.sidebar_groups.folder_for(Some(&cwd));
             let mut watch = tab.folder_watch.get();
             let entered = watch.observe(inside);
             tab.folder_watch.set(watch);
@@ -2715,30 +2318,26 @@ impl Tty7App {
                 joined = true;
             }
         }
-        if joined {
+        if changed || joined {
             self.save_session(cx);
         }
     }
 
     /// The auto group tab `tab` resolves to (rule 3): the host for an SSH
-    /// pane, otherwise the repo its cwd is in, otherwise none (Ungrouped).
+    /// pane, otherwise none (Ungrouped).
     ///
     /// Remembered on the tab, and the memory is what answers while there is
-    /// nothing to go on — a probe in flight, or a pane (a WSL one, say) whose
-    /// paths no probe reaches — so a tab does not bounce through Ungrouped
-    /// between one answer and the next.
+    /// nothing to go on — a pane whose remote context has not landed yet —
+    /// so a tab does not bounce through Ungrouped between one answer and
+    /// the next.
     fn tab_auto_group(&self, tab: &Tab, cx: &gpui::App) -> Option<AutoKey> {
         let resolved = tab.pane.first_leaf().and_then(|leaf| {
             let view = leaf.terminal()?.read(cx);
             let host = ssh_host(view.remote_context().as_ref());
-            let known = view.git_status_cwd().and_then(|cwd| {
-                cx.try_global::<GitStatusCache>()?
-                    .known_repo_for(view.host_id(), cwd)
-            });
-            auto_key(host.as_deref(), known)
+            auto_key(host.as_deref())
         });
         if let Some(key) = resolved {
-            *tab.auto_group.borrow_mut() = key;
+            *tab.auto_group.borrow_mut() = Some(key);
         }
         tab.auto_group.borrow().clone()
     }
@@ -2805,33 +2404,20 @@ impl Tty7App {
     /// inherit from. Without this, ⌘T inside a folded group would draw
     /// nothing but the header's count going up by one.
     ///
-    /// Otherwise a cwd inside a pinned folder joins that folder's group, and
-    /// the auto group is seeded from the repo cache when its probe for that
-    /// directory has already landed. A tab's auto group otherwise starts
-    /// empty and only fills in once its shell has reported a cwd, which parks
-    /// every new tab in Ungrouped at the bottom of the sidebar until then; a
-    /// tab spawned from one already in a repo inherits a warm cache, so this
-    /// lands it in its group on the first frame.
-    pub(crate) fn spawn_group(&self, cwd: Option<&Path>, cx: &gpui::App) -> SpawnPlace {
+    /// Otherwise a cwd inside a pinned folder joins that folder's group. The
+    /// auto group is only seeded for a tab dialling a host (see
+    /// [`SpawnPlace::on_host`]); a local tab's starts empty and fills in once
+    /// its shell has reported a cwd, which parks it in Ungrouped until then.
+    pub(crate) fn spawn_group(&self, cwd: Option<&Path>) -> SpawnPlace {
         let kept = self
             .tabs
             .get(self.active)
             .and_then(|t| t.group.get())
             .filter(|g| self.sidebar_groups.contains(*g));
-        let known = cwd.and_then(|cwd| {
-            let host = self
-                .window_workspace(cx)
-                .as_ref()
-                .map_or(crate::ui::host_ops::HostId::LOCAL, |ws| ws.target.host_id());
-            cx.try_global::<GitStatusCache>()?.known_repo_for(host, cwd)
-        });
-        let entered = cwd.and_then(|cwd| {
-            let home = known.clone().flatten();
-            self.sidebar_groups.folder_for(Some(cwd), home.as_deref())
-        });
+        let entered = cwd.and_then(|cwd| self.sidebar_groups.folder_for(Some(cwd)));
         SpawnPlace {
             group: kept.or(entered),
-            auto: auto_key(None, known),
+            auto: None,
         }
     }
 }
@@ -2929,30 +2515,22 @@ fn pinned_header_menu(
     ))
 }
 
-/// An auto group's header menu: pin it, or open a tab in it. Nothing else —
-/// an auto group is derived, so there is nothing about it to edit until it
-/// is pinned, and pinning is always an explicit act.
+/// An auto group's header menu: pin it. Nothing else — an auto group is
+/// derived, so there is nothing about it to edit until it is pinned, and
+/// pinning is always an explicit act. There is no "New Tab" on it either: a
+/// host group has no directory to open a tab in, and no way to open a shell
+/// on the host that would not guess at how the others got there.
 fn auto_header_menu(
     menu: gpui_component::menu::PopupMenu,
     key: AutoKey,
     app: &gpui::WeakEntity<Tty7App>,
 ) -> gpui_component::menu::PopupMenu {
     let pin = key.clone();
-    let mut menu = menu.min_w(px(200.)).item(menu_item(
+    menu.min_w(px(200.)).item(menu_item(
         L10nKey::SidebarPinGroup,
         app,
         move |this, _, cx| this.pin_auto_group(pin.clone(), cx),
-    ));
-    // A host group has no directory to open a tab in, and no way to open a
-    // shell on the host that would not guess at how the others got there.
-    if let AutoKey::Repo(_) = &key {
-        menu = menu.item(menu_item(
-            L10nKey::SidebarGroupNewTab,
-            app,
-            move |this, w, cx| this.new_tab_in_group(GroupKey::Auto(key.clone()), w, cx),
-        ));
-    }
-    menu
+    ))
 }
 
 /// Where a tab about to be spawned goes, worked out before it exists — see
@@ -2966,8 +2544,8 @@ impl SpawnPlace {
     /// Seed the auto group with SSH host `host`, for a tab dialling a machine
     /// whose pane has not reported its remote context yet.
     pub(crate) fn on_host(mut self, host: Option<String>) -> Self {
-        if let Some(auto) = auto_key(host.as_deref(), None) {
-            self.auto = Some(auto);
+        if let Some(auto) = auto_key(host.as_deref()) {
+            self.auto = Some(Some(auto));
         }
         self
     }
@@ -2987,12 +2565,11 @@ impl SpawnPlace {
 ///
 /// A native SSH pane and a shell that has ssh'd onward from a local prompt
 /// are grouped alike, by the target they name: in neither case does a `Host`
-/// of ours reach the far side, so neither has a repo to probe — the first
-/// reports a remote cwd that names nothing here, the second only the local
-/// directory the `ssh` was typed in, which says nothing about where its shell
-/// now is. The host is the one thing about either that is certain. A WSL pane
-/// is not an SSH one: its distro is on this machine, and it keeps the group it
-/// had.
+/// of ours reach the far side, so the first reports a remote cwd that names
+/// nothing here, and the second only the local directory the `ssh` was typed
+/// in — which says nothing about where its shell now is. The host is the one
+/// thing about either that is certain. A WSL pane is not an SSH one: its
+/// distro is on this machine, and it keeps the group it had.
 fn ssh_host(remote: Option<&crate::daemon::protocol::RemoteContext>) -> Option<String> {
     use crate::daemon::protocol::RemoteKind;
     remote
@@ -3202,20 +2779,6 @@ fn reordered_pinned(
         .collect()
 }
 
-/// Where a click on a tab's diff counts opens the overlay: the focused pane's
-/// repo.
-fn git_click(
-    tab: &Tab,
-    window: &Window,
-    cx: &gpui::App,
-) -> Option<(crate::ui::host_ops::HostId, PathBuf)> {
-    tab.pane.focused_or_first(window, cx).and_then(|leaf| {
-        let view = leaf.read(cx);
-        let cwd = view.git_status_cwd()?.to_path_buf();
-        Some((view.host_id(), cwd))
-    })
-}
-
 #[cfg(test)]
 mod fold_tests {
     use super::*;
@@ -3229,60 +2792,14 @@ mod fold_tests {
         app.sidebar_slots.borrow()[i].size.height > px(0.)
     }
 
-    /// Put tab `i` in a directory and tell the cache that directory is in the
-    /// repo `root`, whose home is `home` — the same as `root` unless the
-    /// checkout is a linked worktree. Both halves are needed: the sidebar
-    /// reads the tab's cwd and looks it up in the cache, and either one
-    /// missing makes it return "no decision", which would leave every group
-    /// below untouched and every assertion about moving vacuous.
-    fn plant(app: &Tty7App, i: usize, cwd: &str, root: &str, home: &str, cx: &mut gpui::App) {
-        use crate::terminal::git_status::{GitStatusCache, RepoSnapshot};
-        use crate::ui::host_ops::HostId;
-
-        let cwd = PathBuf::from(cwd);
+    /// Put tab `i`'s shell in `cwd` — the answer an OSC 7 report would give.
+    fn put_in_cwd(app: &Tty7App, i: usize, cwd: &str, cx: &mut gpui::App) {
         let leaf = app.tabs[i].pane.first_leaf().expect("test tab has a pane");
         leaf.terminal()
             .expect("test pane is a terminal")
             .update(cx, |view, _| {
-                view.set_git_status_cwd_for_test(Some(cwd.clone()))
+                view.terminal.set_cwd_for_test(PathBuf::from(cwd))
             });
-        cx.update_global::<GitStatusCache, _>(|cache, _| {
-            cache.finish_probe(
-                HostId::LOCAL,
-                &cwd,
-                Some(RepoSnapshot {
-                    root: PathBuf::from(root),
-                    home: PathBuf::from(home),
-                    branch: "main".into(),
-                    counts: Some((0, 0)),
-                }),
-            );
-        });
-    }
-
-    fn plant_repo(app: &Tty7App, i: usize, cwd: &str, root: &str, cx: &mut gpui::App) {
-        plant(app, i, cwd, root, root, cx);
-    }
-
-    /// Put tab `i` somewhere the cache knows is in no repo at all.
-    fn plant_plain(app: &Tty7App, i: usize, cwd: &str, cx: &mut gpui::App) {
-        use crate::terminal::git_status::GitStatusCache;
-        use crate::ui::host_ops::HostId;
-
-        let cwd = PathBuf::from(cwd);
-        let leaf = app.tabs[i].pane.first_leaf().expect("test tab has a pane");
-        leaf.terminal()
-            .expect("test pane is a terminal")
-            .update(cx, |view, _| {
-                view.set_git_status_cwd_for_test(Some(cwd.clone()))
-            });
-        cx.update_global::<GitStatusCache, _>(|cache, _| {
-            cache.finish_probe(HostId::LOCAL, &cwd, None);
-        });
-    }
-
-    fn repo(s: &str) -> Option<GroupKey> {
-        Some(GroupKey::Auto(AutoKey::Repo(PathBuf::from(s))))
     }
 
     /// Pin a label group called `name`, answering its id.
@@ -3304,74 +2821,6 @@ mod fold_tests {
             .id
     }
 
-    /// Rule 1. A tab kept in a pinned group is not the probe's to move:
-    /// without this the cwd would drag a hand-placed tab back into its repo
-    /// on the very next frame, and no amount of clicking would keep it where
-    /// it was put.
-    ///
-    /// Tab 1 is the control. It is kept nowhere, so the same probe that must
-    /// leave tab 0 alone has to file tab 1 — otherwise this test would pass
-    /// just as well with the probe switched off entirely.
-    #[gpui::test]
-    fn a_probe_files_an_auto_tab_and_never_a_pinned_one(cx: &mut TestAppContext) {
-        let (app, mut vcx, _streams) = harness_with_tabs(cx, 2);
-
-        let work = app.update(&mut vcx, |app, cx| {
-            let work = label(app, "work", cx);
-            app.set_tab_group(0, Some(work), cx);
-            for i in 0..2 {
-                plant_repo(app, i, "/w/probed/sub", "/w/probed", cx);
-            }
-            cx.notify();
-            work
-        });
-        vcx.run_until_parked();
-
-        app.update(&mut vcx, |app, cx| {
-            let keys = app.sidebar_group_keys(cx);
-            assert_eq!(
-                keys[0],
-                Some(GroupKey::Pinned(work)),
-                "the pinned group survived a probe that had a real answer"
-            );
-            assert_eq!(
-                keys[1],
-                repo("/w/probed"),
-                "and that same probe did file the tab that was kept nowhere"
-            );
-        });
-    }
-
-    /// Dropping a tab below the divider is the way out of a pinned group: the
-    /// cwd decides again.
-    #[gpui::test]
-    fn a_tab_handed_back_to_auto_follows_its_cwd_again(cx: &mut TestAppContext) {
-        let (app, mut vcx, _streams) = harness_with_tabs(cx, 1);
-
-        let (work, dragged) = app.update(&mut vcx, |app, cx| {
-            plant_repo(app, 0, "/w/probed/sub", "/w/probed", cx);
-            let work = label(app, "work", cx);
-            app.set_tab_group(0, Some(work), cx);
-            (work, app.tabs[0].tree_id.get())
-        });
-        vcx.run_until_parked();
-        app.update(&mut vcx, |app, cx| {
-            assert_eq!(app.sidebar_group_keys(cx)[0], Some(GroupKey::Pinned(work)));
-        });
-
-        app.update(&mut vcx, |app, cx| {
-            app.regroup_tab(dragged, reorder::Regroup::ToAuto, cx)
-        });
-        vcx.run_until_parked();
-
-        app.update(&mut vcx, |app, cx| {
-            assert_eq!(
-                app.sidebar_group_keys(cx)[0],
-                repo("/w/probed"),
-                "dropped below the divider, so the probe takes the tab back"
-            );
-        });
-    }
 
     /// A drag is several frames long, so the tab it is carrying is named by
     /// id. Were it an index, any tab closing before the drop — in another
@@ -3411,18 +2860,13 @@ mod fold_tests {
         });
     }
 
-    /// ⌘T inside a pinned group has to land in it. Otherwise the new tab
-    /// goes wherever its cwd says, and if the group it was opened from is
-    /// folded, the only thing that happens on screen is the header's count
-    /// going up by one — the symptom #804 fixed for repo groups.
+    /// A tab about to be spawned inherits the active tab's kept group
+    /// outright, ahead of anything its own cwd could say.
     #[gpui::test]
     fn a_tab_spawned_inside_a_pinned_group_joins_it(cx: &mut TestAppContext) {
         let (app, mut vcx, _streams) = harness_with_tabs(cx, 1);
 
         let work = app.update(&mut vcx, |app, cx| {
-            // A probe that would send the tab somewhere else if it were
-            // consulted, so this cannot pass by there being no answer.
-            plant_repo(app, 0, "/w/probed/sub", "/w/probed", cx);
             let work = label(app, "work", cx);
             app.set_tab_group(0, Some(work), cx);
             app.active = 0;
@@ -3430,8 +2874,8 @@ mod fold_tests {
         });
         vcx.run_until_parked();
 
-        app.update(&mut vcx, |app, cx| {
-            let place = app.spawn_group(Some(&PathBuf::from("/w/probed/sub")), cx);
+        app.update(&mut vcx, |app, _| {
+            let place = app.spawn_group(Some(&PathBuf::from("/w/probed/sub")));
             assert_eq!(
                 place.group,
                 Some(work),
@@ -3442,14 +2886,9 @@ mod fold_tests {
         app.update(&mut vcx, |app, cx| app.set_tab_group(0, None, cx));
         vcx.run_until_parked();
 
-        app.update(&mut vcx, |app, cx| {
-            let place = app.spawn_group(Some(&PathBuf::from("/w/probed/sub")), cx);
+        app.update(&mut vcx, |app, _| {
+            let place = app.spawn_group(Some(&PathBuf::from("/w/probed/sub")));
             assert_eq!(place.group, None, "with nothing kept, nothing inherited");
-            assert_eq!(
-                place.auto,
-                Some(Some(AutoKey::Repo(PathBuf::from("/w/probed")))),
-                "and the cwd seeds the auto group from the warm cache"
-            );
         });
     }
 
@@ -3460,13 +2899,13 @@ mod fold_tests {
     fn a_tab_dialling_a_host_is_filed_under_it(cx: &mut TestAppContext) {
         let (app, mut vcx, _streams) = harness_with_tabs(cx, 1);
 
-        app.update(&mut vcx, |app, cx| {
-            let place = app.spawn_group(None, cx).on_host(Some("hermes_ali".into()));
+        app.update(&mut vcx, |app, _| {
+            let place = app.spawn_group(None).on_host(Some("hermes_ali".into()));
             assert_eq!(
                 place.auto,
                 Some(Some(AutoKey::SshHost("hermes_ali".into())))
             );
-            let place = app.spawn_group(None, cx).on_host(None);
+            let place = app.spawn_group(None).on_host(None);
             assert_eq!(place.auto, None, "no host, no opinion");
         });
     }
@@ -3479,9 +2918,9 @@ mod fold_tests {
 
         app.update(&mut vcx, |app, cx| {
             let tty7 = folder(app, "/w/tty7", cx);
-            let place = app.spawn_group(Some(&PathBuf::from("/w/tty7/src")), cx);
+            let place = app.spawn_group(Some(&PathBuf::from("/w/tty7/src")));
             assert_eq!(place.group, Some(tty7));
-            let place = app.spawn_group(Some(&PathBuf::from("/w/else")), cx);
+            let place = app.spawn_group(Some(&PathBuf::from("/w/else")));
             assert_eq!(place.group, None);
         });
     }
@@ -3576,8 +3015,8 @@ mod fold_tests {
         let work = app.update(&mut vcx, |app, cx| {
             let work = label(app, "work", cx);
             app.set_tab_group(0, Some(work), cx);
-            plant_repo(app, 1, "/w/alpha", "/w/alpha", cx);
-            plant_plain(app, 2, "/tmp", cx);
+            *app.tabs[1].auto_group.borrow_mut() = Some(AutoKey::SshHost("alpha".into()));
+            // Tab 2 stays a plain local shell: it answers Ungrouped.
             let mut cfg = cx.global::<Config>().clone();
             cfg.sidebar_auto_grouping = false;
             cx.set_global(cfg);
@@ -3609,7 +3048,11 @@ mod fold_tests {
             let keys = app.sidebar_group_keys(cx);
             assert_eq!(
                 keys,
-                vec![Some(GroupKey::Pinned(work)), repo("/w/alpha"), None]
+                vec![
+                    Some(GroupKey::Pinned(work)),
+                    Some(GroupKey::Auto(AutoKey::SshHost("alpha".into()))),
+                    None,
+                ]
             );
             let sections = sidebar_sections(&keys, &app.sidebar_groups);
             assert_eq!(
@@ -3626,15 +3069,15 @@ mod fold_tests {
         let (app, mut vcx, _streams) = harness_with_tabs(cx, 2);
 
         let probed = app.update(&mut vcx, |app, cx| {
-            plant_plain(app, 0, "/w/elsewhere", cx);
-            plant_plain(app, 1, "/w/elsewhere", cx);
+            put_in_cwd(app, 0, "/w/elsewhere", cx);
+            put_in_cwd(app, 1, "/w/elsewhere", cx);
             let probed = folder(app, "/w/probed", cx);
             cx.notify();
             probed
         });
         vcx.run_until_parked();
         app.update(&mut vcx, |app, cx| {
-            plant_repo(app, 0, "/w/probed/sub", "/w/probed", cx);
+            put_in_cwd(app, 0, "/w/probed/sub", cx);
             cx.notify();
         });
         vcx.run_until_parked();
@@ -3645,7 +3088,7 @@ mod fold_tests {
             assert_eq!(
                 app.sidebar_group_keys(cx)[0],
                 Some(GroupKey::Pinned(probed)),
-                "and the pinned folder beats the repo root it sits in"
+                "and the tab is drawn in the folder it walked into"
             );
         });
     }
@@ -3660,8 +3103,8 @@ mod fold_tests {
         let (mono, pkg) = app.update(&mut vcx, |app, cx| {
             let mono = folder(app, "/w/mono", cx);
             let pkg = folder(app, "/w/mono/pkg", cx);
-            plant_repo(app, 0, "/w/mono/pkg/src", "/w/mono", cx);
-            plant_repo(app, 1, "/w/mono/docs", "/w/mono", cx);
+            put_in_cwd(app, 0, "/w/mono/pkg/src", cx);
+            put_in_cwd(app, 1, "/w/mono/docs", cx);
             cx.notify();
             (mono, pkg)
         });
@@ -3670,32 +3113,6 @@ mod fold_tests {
         app.update(&mut vcx, |app, _| {
             assert_eq!(app.tabs[0].group.get(), Some(pkg));
             assert_eq!(app.tabs[1].group.get(), Some(mono));
-        });
-    }
-
-    /// A linked worktree lives outside its main checkout, but its repo home
-    /// is that checkout — so pinning the repo keeps its worktrees too.
-    #[gpui::test]
-    fn a_worktree_joins_the_folder_its_repo_home_is_pinned_as(cx: &mut TestAppContext) {
-        let (app, mut vcx, _streams) = harness_with_tabs(cx, 1);
-
-        let tty7 = app.update(&mut vcx, |app, cx| {
-            let tty7 = folder(app, "/w/tty7", cx);
-            plant(
-                app,
-                0,
-                "/tmp/wt/feature/src",
-                "/tmp/wt/feature",
-                "/w/tty7",
-                cx,
-            );
-            cx.notify();
-            tty7
-        });
-        vcx.run_until_parked();
-
-        app.update(&mut vcx, |app, _| {
-            assert_eq!(app.tabs[0].group.get(), Some(tty7));
         });
     }
 
@@ -3708,7 +3125,7 @@ mod fold_tests {
 
         let probed = app.update(&mut vcx, |app, cx| {
             let probed = folder(app, "/w/probed", cx);
-            plant_repo(app, 0, "/w/probed/sub", "/w/probed", cx);
+            put_in_cwd(app, 0, "/w/probed/sub", cx);
             cx.notify();
             probed
         });
@@ -3727,13 +3144,13 @@ mod fold_tests {
         }
         app.update(&mut vcx, |app, cx| {
             assert_eq!(app.tabs[0].group.get(), None, "still inside: stays out");
-            plant_plain(app, 0, "/w/elsewhere", cx);
+            put_in_cwd(app, 0, "/w/elsewhere", cx);
             cx.notify();
         });
         vcx.run_until_parked();
         app.update(&mut vcx, |app, cx| {
             assert_eq!(app.tabs[0].group.get(), None, "left: nothing to join");
-            plant_repo(app, 0, "/w/probed/sub", "/w/probed", cx);
+            put_in_cwd(app, 0, "/w/probed/sub", cx);
             cx.notify();
         });
         vcx.run_until_parked();
@@ -3753,7 +3170,7 @@ mod fold_tests {
                 .folder_watch
                 .set(crate::core::group_key::EntryWatch::baseline());
             folder(app, "/w/probed", cx);
-            plant_repo(app, 0, "/w/probed/sub", "/w/probed", cx);
+            put_in_cwd(app, 0, "/w/probed/sub", cx);
             cx.notify();
         });
         vcx.run_until_parked();
@@ -3770,7 +3187,7 @@ mod fold_tests {
 
         let work = app.update(&mut vcx, |app, cx| {
             let work = label(app, "work", cx);
-            plant_repo(app, 0, "/w/alpha", "/w/alpha", cx);
+            *app.tabs[0].auto_group.borrow_mut() = Some(AutoKey::SshHost("alpha".into()));
             app.set_tab_group(0, Some(work), cx);
             app.set_tab_group(1, Some(work), cx);
             work
@@ -3784,7 +3201,11 @@ mod fold_tests {
             assert_eq!(app.tabs.len(), 2, "no tab was closed");
             assert!(app.sidebar_groups.pinned.is_empty());
             assert!(app.tabs.iter().all(|t| t.group.get().is_none()));
-            assert_eq!(app.sidebar_group_keys(cx)[0], repo("/w/alpha"));
+            assert_eq!(
+                app.sidebar_group_keys(cx)[0],
+                Some(GroupKey::Auto(AutoKey::SshHost("alpha".into()))),
+                "back to auto grouping"
+            );
         });
     }
 
@@ -3824,28 +3245,27 @@ mod fold_tests {
         });
     }
 
-    /// Pinning an auto group keeps the tabs in it now, keeps its fold, and —
-    /// for a repo — keeps its folder, so tabs walking in later join too.
+    /// Pinning an auto group keeps the tabs in it now and keeps its fold.
     #[gpui::test]
-    fn pinning_an_auto_group_keeps_its_tabs_and_its_folder(cx: &mut TestAppContext) {
+    fn pinning_an_auto_group_keeps_its_tabs_and_its_fold(cx: &mut TestAppContext) {
         let (app, mut vcx, _streams) = harness_with_tabs(cx, 3);
+        let alpha = AutoKey::SshHost("alpha".into());
+        let beta = AutoKey::SshHost("beta".into());
 
         app.update(&mut vcx, |app, cx| {
-            plant_repo(app, 0, "/w/alpha", "/w/alpha", cx);
-            plant_repo(app, 1, "/w/alpha/src", "/w/alpha", cx);
-            plant_repo(app, 2, "/w/beta", "/w/beta", cx);
-            app.toggle_sidebar_group(repo("/w/alpha").as_ref(), cx);
+            *app.tabs[0].auto_group.borrow_mut() = Some(alpha.clone());
+            *app.tabs[1].auto_group.borrow_mut() = Some(alpha.clone());
+            *app.tabs[2].auto_group.borrow_mut() = Some(beta.clone());
+            app.toggle_sidebar_group(Some(&GroupKey::Auto(alpha.clone())), cx);
             cx.notify();
         });
         vcx.run_until_parked();
-        app.update(&mut vcx, |app, cx| {
-            app.pin_auto_group(AutoKey::Repo(PathBuf::from("/w/alpha")), cx)
-        });
+        app.update(&mut vcx, |app, cx| app.pin_auto_group(alpha.clone(), cx));
         vcx.run_until_parked();
 
         app.update(&mut vcx, |app, _| {
             let group = app.sidebar_groups.pinned.first().expect("pinned");
-            assert_eq!(group.folder.as_deref(), Some("/w/alpha"));
+            assert_eq!(group.given_name(), Some("alpha"));
             assert!(group.collapsed, "the fold came along");
             assert!(app.sidebar_groups.auto_collapsed.is_empty());
             assert_eq!(app.tabs[0].group.get(), Some(group.id));
@@ -3855,16 +3275,16 @@ mod fold_tests {
     }
 
     /// Moving a tab into an auto group pins that group, in one edit: the
-    /// group's own tabs and the moved one end up in a single folder group.
+    /// group's own tabs and the moved one end up in a single kept group.
     #[gpui::test]
     fn moving_a_tab_into_an_auto_group_pins_it_with_the_tab(cx: &mut TestAppContext) {
         let (app, mut vcx, _streams) = harness_with_tabs(cx, 3);
-        let r = AutoKey::Repo(PathBuf::from("/w/r"));
+        let r = AutoKey::SshHost("r".into());
         app.update(&mut vcx, |app, cx| {
             for i in 0..2 {
                 *app.tabs[i].auto_group.borrow_mut() = Some(r.clone());
             }
-            *app.tabs[2].auto_group.borrow_mut() = Some(AutoKey::Repo(PathBuf::from("/w/s")));
+            *app.tabs[2].auto_group.borrow_mut() = Some(AutoKey::SshHost("s".into()));
             cx.notify();
         });
         vcx.run_until_parked();
@@ -3878,7 +3298,7 @@ mod fold_tests {
             let [group] = app.sidebar_groups.pinned.as_slice() else {
                 panic!("exactly one pinned group: {:?}", app.sidebar_groups.pinned);
             };
-            assert_eq!(group.folder.as_deref(), Some("/w/r"));
+            assert_eq!(group.given_name(), Some("r"));
             for i in 0..3 {
                 assert_eq!(app.tabs[i].group.get(), Some(group.id), "tab {i}");
             }
@@ -3887,49 +3307,6 @@ mod fold_tests {
                 !keys.contains(&Some(GroupKey::Auto(r.clone()))),
                 "r is no longer an auto group"
             );
-        });
-    }
-
-    /// A tab dragged out of a folder group while still in the repo is drawn
-    /// under the repo's auto group, beside the folder group keeping the same
-    /// directory. Moving a tab into that auto group joins the kept group
-    /// rather than pinning the folder a second time.
-    #[gpui::test]
-    fn moving_into_an_auto_group_whose_folder_is_kept_joins_the_kept_group(
-        cx: &mut TestAppContext,
-    ) {
-        let (app, mut vcx, _streams) = harness_with_tabs(cx, 3);
-        let r = AutoKey::Repo(PathBuf::from("/w/r"));
-        let kept = PinnedGroup::folder(Path::new("/w/r"));
-        let id = kept.id;
-        app.update(&mut vcx, |app, cx| {
-            app.sidebar_groups.pinned.push(kept);
-            app.tabs[0].group.set(Some(id));
-            for i in 0..2 {
-                *app.tabs[i].auto_group.borrow_mut() = Some(r.clone());
-            }
-            *app.tabs[2].auto_group.borrow_mut() = Some(AutoKey::Repo(PathBuf::from("/w/s")));
-            cx.notify();
-        });
-        vcx.run_until_parked();
-        app.update(&mut vcx, |app, cx| {
-            assert!(
-                app.sidebar_group_keys(cx)
-                    .contains(&Some(GroupKey::Auto(r.clone()))),
-                "tab 1 is drawn under the repo's auto group"
-            );
-            app.move_tab_to(2, GroupKey::Auto(r.clone()), cx)
-        });
-        vcx.run_until_parked();
-
-        app.update(&mut vcx, |app, _| {
-            let [group] = app.sidebar_groups.pinned.as_slice() else {
-                panic!("still one pinned group: {:?}", app.sidebar_groups.pinned);
-            };
-            assert_eq!(group.id, id);
-            for i in 0..3 {
-                assert_eq!(app.tabs[i].group.get(), Some(id), "tab {i}");
-            }
         });
     }
 
@@ -3951,8 +3328,8 @@ mod fold_tests {
     #[gpui::test]
     fn folding_a_group_takes_its_rows_off_the_sidebar(cx: &mut TestAppContext) {
         let (app, mut vcx, _streams) = harness_with_tabs(cx, 3);
-        let alpha = AutoKey::Repo(PathBuf::from("/w/alpha"));
-        let beta = AutoKey::Repo(PathBuf::from("/w/beta"));
+        let alpha = AutoKey::SshHost("alpha".into());
+        let beta = AutoKey::SshHost("beta".into());
 
         app.update(&mut vcx, |app, cx| {
             for (i, root) in [(0, &alpha), (1, &alpha), (2, &beta)] {
@@ -4028,7 +3405,7 @@ mod fold_tests {
     #[gpui::test]
     fn a_search_outranks_a_fold(cx: &mut TestAppContext) {
         let (app, mut vcx, _streams) = harness_with_tabs(cx, 2);
-        let alpha = AutoKey::Repo(PathBuf::from("/w/alpha"));
+        let alpha = AutoKey::SshHost("alpha".into());
 
         app.update(&mut vcx, |app, cx| {
             for i in 0..2 {
@@ -4067,7 +3444,7 @@ mod fold_tests {
     #[gpui::test]
     fn a_fold_hides_the_active_row_too(cx: &mut TestAppContext) {
         let (app, mut vcx, _streams) = harness_with_tabs(cx, 2);
-        let alpha = GroupKey::Auto(AutoKey::Repo(PathBuf::from("/w/alpha")));
+        let alpha = GroupKey::Auto(AutoKey::SshHost("alpha".into()));
 
         app.update(&mut vcx, |app, cx| {
             for i in 0..2 {
@@ -4267,7 +3644,7 @@ mod fold_tests {
         let (app, mut vcx, _streams) = harness_with_tabs(cx, 1);
 
         app.update(&mut vcx, |app, cx| {
-            plant_repo(app, 0, "/w/probed/sub", "/w/probed", cx);
+            put_in_cwd(app, 0, "/w/probed/sub", cx);
             cx.notify();
         });
         vcx.run_until_parked();
@@ -4285,67 +3662,16 @@ mod fold_tests {
         });
     }
 
-    /// A tab restored from the tree is drawn in the auto group it last had
-    /// before any probe has answered — the launch no longer parks every tab
-    /// in Ungrouped — and the live answer, once it lands, wins and becomes
-    /// the new hint. A hint never outranks a pinned group.
-    #[gpui::test]
-    fn a_restored_tab_is_drawn_from_its_hint_until_a_probe_answers(cx: &mut TestAppContext) {
-        let (app, mut vcx, _streams) = harness_with_tabs(cx, 2);
-
-        app.update(&mut vcx, |app, cx| {
-            for i in 0..2 {
-                let pane = std::mem::replace(&mut app.tabs[i].pane, crate::ui::pane::Pane::Empty);
-                let tree = tty7_core::core::machine::Tab {
-                    id: app.tabs[i].tree_id.get(),
-                    name: None,
-                    group: None,
-                    last_auto: Some(AutoKey::Repo(PathBuf::from("/w/alpha"))),
-                    root: tty7_core::core::machine::PaneNode::Leaf { pane: 1 },
-                    hibernated: false,
-                };
-                app.tabs[i] = crate::ui::app::Tab::from_tree(&tree, pane);
-            }
-            let work = label(app, "work", cx);
-            app.tabs[1].group.set(Some(work));
-            let keys = app.sidebar_group_keys(cx);
-            assert_eq!(
-                keys[0],
-                repo("/w/alpha"),
-                "drawn from the hint, no probe yet"
-            );
-            assert_eq!(
-                keys[1],
-                Some(GroupKey::Pinned(work)),
-                "a pinned group outranks any hint"
-            );
-            plant_repo(app, 0, "/w/beta/src", "/w/beta", cx);
-            cx.notify();
-        });
-        vcx.run_until_parked();
-
-        app.update(&mut vcx, |app, cx| {
-            assert_eq!(
-                app.sidebar_group_keys(cx)[0],
-                repo("/w/beta"),
-                "the probe wins"
-            );
-            let (desired, _, _) = crate::ui::tree_sync::desired_tabs(app, cx);
-            assert_eq!(
-                desired[0].last_auto,
-                Some(AutoKey::Repo(PathBuf::from("/w/beta"))),
-                "and is what goes up as the next launch's hint"
-            );
-        });
-    }
-
-    /// A header's pin and "+" are 24px targets though the header is 22px,
-    /// and take a press while faded out: the pointer has not been over the
+    /// A header's buttons are 24px targets though the header is 22px, and
+    /// take a press while faded out: the pointer has not been over the
     /// header yet, so the buttons are at zero opacity when the click lands.
+    /// A host group's header carries the pin; once kept, the pinned header
+    /// trades it for a "+", since a host group itself offers no "+" (a new
+    /// tab's host is picked elsewhere).
     #[gpui::test]
     fn header_buttons_are_full_size_targets_that_take_a_press(cx: &mut TestAppContext) {
         let (app, mut vcx, _streams) = harness_with_tabs(cx, 2);
-        let alpha = AutoKey::Repo(PathBuf::from("/w/alpha"));
+        let alpha = AutoKey::SshHost("alpha".into());
         app.update(&mut vcx, |app, cx| {
             for i in 0..2 {
                 *app.tabs[i].auto_group.borrow_mut() = Some(alpha.clone());
@@ -4361,16 +3687,11 @@ mod fold_tests {
         let pin = vcx
             .debug_bounds("sidebar-group-pin-0")
             .expect("an auto group's header draws a pin button");
-        let add = vcx
-            .debug_bounds("sidebar-group-add-0")
-            .expect("and a new-tab button");
-        for (name, b) in [("pin", pin), ("+", add)] {
-            assert!(
-                b.size.width >= min && b.size.height >= min,
-                "the {name} button is a {:?} target, under the 24px floor",
-                b.size
-            );
-        }
+        assert!(
+            pin.size.width >= min && pin.size.height >= min,
+            "the pin button is a {:?} target, under the 24px floor",
+            pin.size
+        );
 
         vcx.simulate_click(pin.center(), gpui::Modifiers::none());
         vcx.run_until_parked();
@@ -4379,10 +3700,22 @@ mod fold_tests {
                 app.sidebar_groups
                     .pinned
                     .iter()
-                    .any(|g| g.folder.as_deref() == Some("/w/alpha")),
+                    .any(|g| g.given_name() == Some("alpha")),
                 "a press on the faded pin keeps the group"
             );
         });
+
+        vcx.update(|window, cx| {
+            let _ = window.draw(cx);
+        });
+        let add = vcx
+            .debug_bounds("sidebar-group-add-0")
+            .expect("the kept group's header draws a new-tab button");
+        assert!(
+            add.size.width >= min && add.size.height >= min,
+            "the + button is a {:?} target, under the 24px floor",
+            add.size
+        );
     }
 
     /// Double-clicking a row opens the same rename box the context menu does,
@@ -4444,13 +3777,9 @@ mod tests {
         assert_eq!(reveal_shift((px(500.), px(530.)), px(23.), view), px(-130.));
     }
 
-    fn p(s: &str) -> PathBuf {
-        PathBuf::from(s)
-    }
-
-    /// The auto group keyed on repo root `s`.
+    /// The auto group keyed on host `s`.
     fn g(s: &str) -> GroupKey {
-        GroupKey::Auto(AutoKey::Repo(p(s)))
+        GroupKey::Auto(AutoKey::SshHost(s.into()))
     }
 
     fn host(s: &str) -> GroupKey {
@@ -4505,10 +3834,10 @@ mod tests {
     #[test]
     fn sections_order_groups_by_first_appearance_ungrouped_last() {
         let keys = vec![
-            Some(g("/w/beta")),
+            Some(g("beta")),
             None,
-            Some(g("/w/alpha")),
-            Some(g("/w/beta")),
+            Some(g("alpha")),
+            Some(g("beta")),
         ];
         let sections = sidebar_sections(&keys, &none());
         let shape: Vec<(Option<GroupKey>, Option<String>, Vec<usize>)> = sections
@@ -4518,8 +3847,8 @@ mod tests {
         assert_eq!(
             shape,
             vec![
-                (Some(g("/w/beta")), Some("beta".into()), vec![0, 3]),
-                (Some(g("/w/alpha")), Some("alpha".into()), vec![2]),
+                (Some(g("beta")), Some("beta".into()), vec![0, 3]),
+                (Some(g("alpha")), Some("alpha".into()), vec![2]),
                 (None, Some("Ungrouped".into()), vec![1]),
             ]
         );
@@ -4542,7 +3871,7 @@ mod tests {
         );
         groups.pinned = vec![a.clone(), b.clone(), c.clone()];
         let keys = vec![
-            Some(g("/w/r")),
+            Some(g("r")),
             Some(GroupKey::Pinned(c.id)),
             Some(GroupKey::Pinned(a.id)),
             None,
@@ -4570,7 +3899,7 @@ mod tests {
         let work = PinnedGroup::label("work");
         groups.pinned = vec![work.clone()];
         let keys = vec![
-            Some(g("/w/r")),
+            Some(g("r")),
             Some(GroupKey::Pinned(work.id)),
             Some(host("u@h")),
             None,
@@ -4585,7 +3914,7 @@ mod tests {
             shape(0),
             vec![
                 (GroupKey::Pinned(work.id), "work".into(), false),
-                (g("/w/r"), "r".into(), true),
+                (g("r"), "r".into(), true),
                 (host("u@h"), "u@h".into(), false),
             ]
         );
@@ -4621,10 +3950,10 @@ mod tests {
     #[test]
     fn a_row_badge_names_the_chord_that_opens_that_row() {
         let keys = vec![
-            Some(g("/w/beta")),
+            Some(g("beta")),
             None,
-            Some(g("/w/alpha")),
-            Some(g("/w/beta")),
+            Some(g("alpha")),
+            Some(g("beta")),
         ];
         // What `visual_tab_order` returns for a left tab bar.
         let order: Vec<usize> = sidebar_sections(&keys, &none())
@@ -4651,12 +3980,12 @@ mod tests {
     #[test]
     fn reordered_rows_moves_within_the_group_only() {
         let keys = vec![
-            Some(g("/w/alpha")),
-            Some(g("/w/beta")),
-            Some(g("/w/alpha")),
+            Some(g("alpha")),
+            Some(g("beta")),
+            Some(g("alpha")),
             None,
         ];
-        let alpha = Some(g("/w/alpha"));
+        let alpha = Some(g("alpha"));
         assert_eq!(
             reordered_rows(&keys, &none(), &alpha, &[0, 2], 0, 1),
             Some(vec![2, 0, 1, 3])
@@ -4670,8 +3999,8 @@ mod tests {
 
     #[test]
     fn reordered_rows_leaves_filtered_out_rows_alone() {
-        let keys = vec![Some(g("/w/a")), Some(g("/w/a")), Some(g("/w/a"))];
-        let a = Some(g("/w/a"));
+        let keys = vec![Some(g("a")), Some(g("a")), Some(g("a"))];
+        let a = Some(g("a"));
         assert_eq!(
             reordered_rows(&keys, &none(), &a, &[0, 2], 0, 1),
             Some(vec![1, 2, 0])
@@ -4679,14 +4008,14 @@ mod tests {
     }
 
     /// A pinned group is where a tab was put, and rows move within it the
-    /// same way they move within a repo group.
+    /// same way they move within an auto group.
     #[test]
     fn rows_reorder_inside_a_pinned_group_too() {
         let mut groups = none();
         let work = PinnedGroup::label("work");
         groups.pinned = vec![work.clone()];
         let w = Some(GroupKey::Pinned(work.id));
-        let keys = vec![w.clone(), Some(g("/w/beta")), w.clone()];
+        let keys = vec![w.clone(), Some(g("beta")), w.clone()];
         assert_eq!(
             reordered_rows(&keys, &groups, &w, &[0, 2], 0, 1),
             Some(vec![2, 0, 1])
@@ -4696,30 +4025,30 @@ mod tests {
     #[test]
     fn regrouped_order_moves_the_group_into_the_target_slot() {
         let keys = vec![
-            Some(g("/w/alpha")),
+            Some(g("alpha")),
             None,
-            Some(g("/w/beta")),
-            Some(g("/w/alpha")),
-            Some(g("/w/gamma")),
+            Some(g("beta")),
+            Some(g("alpha")),
+            Some(g("gamma")),
         ];
-        let r = |s: &str| AutoKey::Repo(p(s));
+        let r = |s: &str| AutoKey::SshHost(s.into());
         assert_eq!(
-            regrouped_order(&keys, &r("/w/gamma"), &r("/w/alpha")),
+            regrouped_order(&keys, &r("gamma"), &r("alpha")),
             Some(vec![4, 0, 3, 2, 1])
         );
         assert_eq!(
-            regrouped_order(&keys, &r("/w/alpha"), &r("/w/gamma")),
+            regrouped_order(&keys, &r("alpha"), &r("gamma")),
             Some(vec![2, 4, 0, 3, 1])
         );
     }
 
     #[test]
-    fn regrouped_order_ignores_self_and_unknown_roots() {
-        let keys = vec![Some(g("/w/alpha")), Some(g("/w/beta"))];
-        let r = |s: &str| AutoKey::Repo(p(s));
-        assert_eq!(regrouped_order(&keys, &r("/w/alpha"), &r("/w/alpha")), None);
-        assert_eq!(regrouped_order(&keys, &r("/w/gone"), &r("/w/beta")), None);
-        assert_eq!(regrouped_order(&keys, &r("/w/alpha"), &r("/w/gone")), None);
+    fn regrouped_order_ignores_self_and_unknown_hosts() {
+        let keys = vec![Some(g("alpha")), Some(g("beta"))];
+        let r = |s: &str| AutoKey::SshHost(s.into());
+        assert_eq!(regrouped_order(&keys, &r("alpha"), &r("alpha")), None);
+        assert_eq!(regrouped_order(&keys, &r("gone"), &r("beta")), None);
+        assert_eq!(regrouped_order(&keys, &r("alpha"), &r("gone")), None);
     }
 
     #[test]
@@ -4734,27 +4063,4 @@ mod tests {
         assert_eq!(reordered_pinned(&ids, &shown, 2, 0), Some(vec![3, 0, 1, 2]));
     }
 
-    /// A header with a long branch on it used to leave the heading as `DEL…`
-    /// while the branch kept thirty characters. The name is the group; the
-    /// branch is what it happens to be sitting on, and it may take at most
-    /// half the line before the heading starts paying for it.
-    #[test]
-    fn a_long_branch_takes_half_the_header_and_no_more() {
-        let avail = 200.;
-        assert_eq!(header_name_avail(avail, Some(400.)), 100.);
-        assert_eq!(header_name_avail(avail, Some(100.)), 100.);
-    }
-
-    #[test]
-    fn a_short_branch_leaves_the_heading_the_rest_of_the_header() {
-        assert_eq!(header_name_avail(200., Some(40.)), 160.);
-        assert_eq!(header_name_avail(200., None), 200.);
-    }
-
-    /// Even a header narrow enough that the branch's half swallows the line
-    /// keeps a readable stub of the name, rather than eliding it away.
-    #[test]
-    fn the_heading_keeps_a_floor_on_a_narrow_sidebar() {
-        assert_eq!(header_name_avail(60., Some(400.)), HEADER_NAME_FLOOR);
-    }
 }

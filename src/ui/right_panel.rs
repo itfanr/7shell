@@ -26,20 +26,6 @@ pub(crate) fn shown_tab(tab: RightPanelTab) -> RightPanelTab {
     }
 }
 
-/// Which of the two panel button paints an empty state's way out takes.
-///
-/// No danger tone: a way back from an empty or failed state is never the
-/// thing a panel warns about.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum PanelActionTone {
-    /// The inverted neutral — body ink as the fill — for the one thing the
-    /// state is waiting on.
-    Primary,
-    /// The light neutral fill, for a way out the panel offers rather than
-    /// asks for.
-    Secondary,
-}
-
 /// Space between an empty state's words and its button, on top of the 3px the
 /// column already puts between its lines: 8 in all, the panel's step.
 pub(crate) const PANEL_ACTION_GAP: f32 = 5.;
@@ -51,49 +37,26 @@ type PanelActionHandler = Box<dyn Fn(&gpui::ClickEvent, &mut Window, &mut gpui::
 pub(crate) struct PanelAction {
     id: gpui::SharedString,
     label: gpui::SharedString,
-    tone: PanelActionTone,
     on_click: PanelActionHandler,
 }
 
 impl PanelAction {
-    pub(crate) fn primary(
-        id: impl Into<gpui::SharedString>,
-        label: impl Into<gpui::SharedString>,
-        on_click: impl Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static,
-    ) -> Self {
-        Self::new(id, label, PanelActionTone::Primary, on_click)
-    }
-
     pub(crate) fn secondary(
         id: impl Into<gpui::SharedString>,
         label: impl Into<gpui::SharedString>,
         on_click: impl Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static,
     ) -> Self {
-        Self::new(id, label, PanelActionTone::Secondary, on_click)
-    }
-
-    fn new(
-        id: impl Into<gpui::SharedString>,
-        label: impl Into<gpui::SharedString>,
-        tone: PanelActionTone,
-        on_click: impl Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static,
-    ) -> Self {
         Self {
             id: id.into(),
             label: label.into(),
-            tone,
             on_click: Box::new(on_click),
         }
     }
 
-    /// The dialog button, on the panel's own surface ladder so the primary's
-    /// label reads as cut out of the panel and the secondary's fill is the
-    /// panel's next rung. Findable by `id` as a debug selector, for tests.
+    /// The dialog button, on the panel's own surface ladder so the fill is
+    /// the panel's next rung. Findable by `id` as a debug selector, for tests.
     pub(crate) fn render(self, cx: &gpui::App) -> AnyElement {
-        let tone = match self.tone {
-            PanelActionTone::Primary => crate::ui::dialog::Tone::Primary,
-            PanelActionTone::Secondary => crate::ui::dialog::Tone::Secondary,
-        };
+        let tone = crate::ui::dialog::Tone::Secondary;
         let rungs = cx.global::<crate::ui::presets::Surfaces>().sidebar;
         let on_click = self.on_click;
         let id = self.id;
@@ -201,9 +164,8 @@ pub(crate) const ROW_GLYPH: f32 = crate::ui::app::TILE_GLYPH;
 //
 // Every tab of the panel is on this ladder now. The px constants that used to
 // live here — PANEL_TEXT and its steps — went when the interface font scale
-// landed, and `scm/` followed a branch later: it had been cut from main hours
-// before that commit and had copied the ladder as it stood, which left the
-// Source Control tab frozen at the *old* 12/11/10.5 while its neighbours moved
+// landed: a branch had copied the ladder as it stood, which left one tab
+// frozen at the *old* 12/11/10.5 while its neighbours moved
 // to 14/13/12/11 and started tracking `ui_font_size`. Nothing in git conflicted
 // — the two touched different files — so the only thing that would have caught
 // it was a reader noticing that one tab was a step smaller than the rest.
@@ -300,15 +262,6 @@ pub(crate) fn action_strip(row: &gpui::SharedString, backing: u32) -> gpui::Div 
 ///
 /// gpui-component sizes an `Input` border-box, and `.xsmall()` is
 /// `input_h(Size::XSmall)` = `h_5()` = 20px: one `LINE_HEIGHT` of `Rems(1.25)`
-/// = 20px with `input_py(Size::XSmall)` = 0 above and below. (`.appearance(false)`
-/// only drops the background, border and radius; the padding and the height
-/// stay.) Thirty leaves that field 5px of slack top and bottom.
-///
-/// The filled search well of [`Tty7App::panel_search`] is not this: it is its
-/// own 28px shape, and the strip around it is exactly that tall so the well
-/// sits on the panel's 8px top inset rather than a pixel under it.
-pub(crate) const SEARCH_H: f32 = 30.;
-
 /// The search well's glyph, and the space between it and the field. The
 /// `.xsmall()` field adds 4px of leading padding of its own, so the text lands
 /// 11 + 3 + 4 = 18px past the glyph's left edge — on `TEXT_INSET + 18`.
@@ -404,25 +357,11 @@ pub(crate) struct PaneForwardCtx {
 }
 
 /// What a session row draws in its value column.
-///
-/// Every row used to be a `(&str, String)` pair rendered identically, and the
-/// column paid for it twice: `changes` came out as an inert mono `+0 −0` —
-/// the same fact the sidebar draws in green and red and opens the diff overlay
-/// from — and the agent's state came out as a word where the sidebar has a
-/// coloured dot. A row carries its own shape now, so one pane's facts read the
-/// same whichever surface is showing them.
 enum InfoValue {
     /// Mono text, truncated from the tail.
     Text(String),
     /// A filesystem path, shrunk from the head so the leaf survives.
     Path(String),
-    /// `+N −M` in the sidebar's two colours, and a click into the diff
-    /// overlay when the setting that governs the sidebar's counts allows it.
-    Diff {
-        added: u32,
-        removed: u32,
-        open: Option<(crate::ui::host_ops::HostId, PathBuf)>,
-    },
 }
 
 /// The table convention for a cell with nothing in it. Needs no translating,
@@ -478,7 +417,6 @@ impl InfoRow {
     fn copyable(mut self) -> Self {
         self.copy = match &self.value {
             InfoValue::Text(v) | InfoValue::Path(v) => Some(v.clone()),
-            _ => None,
         };
         self
     }
@@ -487,9 +425,7 @@ impl InfoRow {
     /// decides the hover fill, so the fill never promises an action the row
     /// does not have.
     fn interactive(&self) -> bool {
-        self.copy.is_some()
-            || self.reveal.is_some()
-            || matches!(self.value, InfoValue::Diff { open: Some(_), .. })
+        self.copy.is_some() || self.reveal.is_some()
     }
 }
 
@@ -628,7 +564,6 @@ impl Tty7App {
 
         let body = match tab {
             RightPanelTab::Info => self.render_panel_info(window, cx),
-            RightPanelTab::Scm => self.render_panel_scm(window, cx),
             RightPanelTab::Files | RightPanelTab::Search => self.render_panel_files(window, cx),
         };
         let (backing, handle) = self.right_panel_resize(window, cx);
@@ -1003,9 +938,6 @@ impl Tty7App {
         // its ports. Worked out once, by the same call the watch uses.
         let ctx = self.pane_forward_ctx(window, cx);
         let mut pane_id: Option<u64> = None;
-        // Where the `changes` row's counts lead. Same source as the sidebar's.
-        let mut diff_target: Option<(crate::ui::host_ops::HostId, PathBuf)> = None;
-        let mut git: Option<crate::terminal::git_status::GitStatus> = None;
 
         if let Some(tab) = self.tabs.get(self.active) {
             if let Some(leaf) = tab.detail_pane(window, cx) {
@@ -1019,9 +951,6 @@ impl Tty7App {
                 rows.push(
                     InfoRow::text(t(L10nKey::PanelPane), format!("%{}", view.pane_id)).copyable(),
                 );
-                diff_target = view
-                    .git_status_cwd()
-                    .map(|cwd| (view.host_id(), cwd.to_path_buf()));
                 if let Some(cwd) = view.effective_cwd() {
                     let home = view.display_home(cx);
                     // Whether this pane's paths are this machine's decides
@@ -1080,30 +1009,6 @@ impl Tty7App {
                             .unwrap_or_else(|| EMPTY.to_string()),
                     ));
                 }
-                git = view.git_status(cx);
-            }
-            // Read off the same pane the rows above describe, rather than off
-            // `Tab::git_status`, which resolves a split tab to its *first* leaf
-            // while `detail_pane` resolves it to the *last focused* one. The
-            // two agreed while the row was inert text; now that the counts open
-            // a diff, disagreeing means a click that opens a repository other
-            // than the one whose numbers were clicked.
-            if let Some(git) = git {
-                rows.push(InfoRow::text(t(L10nKey::PanelBranch), git.branch.clone()).copyable());
-                rows.push(InfoRow {
-                    label: t(L10nKey::PanelChangesRow),
-                    value: InfoValue::Diff {
-                        added: git.added,
-                        removed: git.removed,
-                        // A clean tree has no diff to open, so the row keeps
-                        // its place in the table but stops being a button.
-                        open: (git.added > 0 || git.removed > 0)
-                            .then_some(diff_target.clone())
-                            .flatten(),
-                    },
-                    copy: None,
-                    reveal: None,
-                });
             }
         }
 
@@ -1156,7 +1061,6 @@ impl Tty7App {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let sf = cx.global::<crate::ui::presets::Surfaces>().sidebar;
-        let mono = cx.theme().mono_font_family.clone();
         let id = gpui::SharedString::from(format!("panel-info-row-{i}"));
         let interactive = row.interactive();
         let tiles_wide = usize::from(row.reveal.is_some()) + usize::from(row.copy.is_some());
@@ -1175,8 +1079,7 @@ impl Tty7App {
             row.label,
             match &row.value {
                 InfoValue::Text(v) | InfoValue::Path(v) => v.clone(),
-                InfoValue::Diff { added, removed, .. } => format!("+{added} −{removed}"),
-            }
+            },
         );
         let value = match row.value {
             // A path identifies a pane by its last segment, and plain
@@ -1210,64 +1113,6 @@ impl Tty7App {
                 .text_color(cx.theme().foreground)
                 .child(v)
                 .into_any_element(),
-            InfoValue::Diff {
-                added,
-                removed,
-                open,
-            } => {
-                let clean = added == 0 && removed == 0;
-                // Sized to the two numbers, not to the row: `flex_1` here made
-                // the whole rest of the line a button, so a click on the empty
-                // half of the row opened the overlay and a pointer crossing it
-                // underlined counts it was nowhere near. The slack belongs to
-                // the value slot around this, which is what holds it.
-                let counts = h_flex()
-                    .flex_none()
-                    .items_baseline()
-                    .gap(px(6.))
-                    .text_size(rems(TEXT_MONO))
-                    .font_family(mono.clone())
-                    // A clean tree said "+0 −0", which is two numbers to read
-                    // before learning there was nothing to read. The dash is
-                    // the table convention for an empty cell, and it needs no
-                    // translating.
-                    .when(clean, |this| {
-                        this.child(
-                            div()
-                                .text_color(cx.theme().muted_foreground)
-                                .child(EMPTY.to_string()),
-                        )
-                    })
-                    .when(added > 0, |this| {
-                        this.child(
-                            div()
-                                .text_color(cx.theme().success)
-                                .child(format!("+{added}")),
-                        )
-                    })
-                    .when(removed > 0, |this| {
-                        this.child(
-                            div()
-                                .text_color(cx.theme().danger)
-                                .child(format!("−{removed}")),
-                        )
-                    });
-                match open {
-                    // The row's hover fill says the line reacts; the underline
-                    // says where the button inside it starts — the same pair
-                    // the sidebar's counts wear.
-                    Some((host, cwd)) => counts
-                        .id(("panel-info-diff", i))
-                        .cursor_pointer()
-                        .hover(|s| s.underline())
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            cx.stop_propagation();
-                            this.toggle_diff_overlay(host, cwd.clone(), window, cx);
-                        }))
-                        .into_any_element(),
-                    None => counts.into_any_element(),
-                }
-            }
         };
 
         // The strip is opaque and pinned to the row's right edge, so whatever
@@ -2184,18 +2029,12 @@ impl Tty7App {
     }
 }
 
-/// Width of the fixed cell a git status letter is centred in: the widest
+/// Width of the fixed cell a status letter is centred in: the widest
 /// letter at `META_MONO`, and nothing more, so the name after it starts
 /// `ROW_INSET + 10 + 8` = 18px past the row's fill edge.
-///
-/// Load-bearing beyond this function: `scm/panel.rs` sets its group-header
-/// chevron in a box no wider than this, flush with the cell's leading edge, so
-/// the group arrows sit over the status letters, and it keeps its own
-/// `BADGE_W` in step. Changing it here without changing it there breaks that
-/// column.
 pub(crate) const BADGE_W: f32 = 10.;
 
-/// A single-letter git status marker in a fixed-width cell.
+/// A single-letter status marker in a fixed-width cell.
 ///
 /// Mono and SEMIBOLD so `M`, `A`, `D` and `U` all read as the same kind of
 /// mark at a glance, and centred in a cell wide enough for the widest of them
@@ -2258,7 +2097,7 @@ fn compact_path(path: &std::path::Path, home: Option<&std::path::Path>) -> Strin
 
 #[cfg(test)]
 mod tests {
-    use super::{InfoRow, InfoValue, format_rtt, forwards_port};
+    use super::{InfoRow, format_rtt, forwards_port};
     use crate::daemon::protocol::{ForwardStatus, ManagedForward, SshForwardKind};
 
     fn forward(kind: SshForwardKind, target_host: &str, target_port: u16) -> ManagedForward {
@@ -2313,24 +2152,6 @@ mod tests {
         assert!(!forwards_port(&off, 3000));
     }
 
-    fn diff(added: u32, removed: u32, open: bool) -> InfoRow {
-        InfoRow {
-            label: "changes",
-            value: InfoValue::Diff {
-                added,
-                removed,
-                open: open.then(|| {
-                    (
-                        crate::ui::host_ops::HostId::LOCAL,
-                        std::path::PathBuf::from("/w/repo"),
-                    )
-                }),
-            },
-            copy: None,
-            reveal: None,
-        }
-    }
-
     #[test]
     fn a_row_lights_up_only_when_there_is_something_behind_it() {
         // The hover fill is the panel's only "this line does something", so a
@@ -2352,25 +2173,6 @@ mod tests {
             }
             .interactive(),
             "so is Reveal, even with nothing else on the row"
-        );
-    }
-
-    #[test]
-    fn counts_are_a_button_only_when_there_is_a_diff_to_open() {
-        assert!(
-            diff(3, 1, true).interactive(),
-            "changes with somewhere to go open the overlay"
-        );
-        // Both halves have to hold: a clean tree has no diff to show, and the
-        // setting that governs the sidebar's counts can take the target away
-        // from a dirty one.
-        assert!(
-            !diff(0, 0, false).interactive(),
-            "a clean tree is a readout, not a link"
-        );
-        assert!(
-            !diff(3, 1, false).interactive(),
-            "no target means no link, however dirty the tree"
         );
     }
 
@@ -2405,11 +2207,6 @@ mod tests {
                 .as_deref(),
             Some("box")
         );
-        assert_eq!(
-            diff(3, 1, true).copyable().copy,
-            None,
-            "there is no sensible clipboard form of two coloured numbers"
-        );
     }
 }
 
@@ -2428,7 +2225,6 @@ mod panel_empty_gpui_tests {
     /// on it and nothing else.
     struct EmptyState {
         app: Entity<Tty7App>,
-        primary: bool,
         with_action: bool,
         clicks: Rc<Cell<u32>>,
     }
@@ -2443,10 +2239,9 @@ mod panel_empty_gpui_tests {
             let on_click = move |_: &gpui::ClickEvent, _: &mut gpui::Window, _: &mut gpui::App| {
                 clicks.set(clicks.get() + 1);
             };
-            let action = self.with_action.then(|| match self.primary {
-                true => PanelAction::primary(ACTION, "Refresh", on_click),
-                false => PanelAction::secondary(ACTION, "Retry", on_click),
-            });
+            let action = self
+                .with_action
+                .then(|| PanelAction::secondary(ACTION, "Retry", on_click));
             let body = self.app.update(cx, |app, cx| {
                 app.panel_empty_with("Something failed", Some("A hint."), action, cx)
             });
@@ -2457,14 +2252,12 @@ mod panel_empty_gpui_tests {
     fn open(
         cx: &mut TestAppContext,
         app: &Entity<Tty7App>,
-        primary: bool,
         with_action: bool,
     ) -> (VisualTestContext, Rc<Cell<u32>>) {
         let clicks = Rc::new(Cell::new(0));
         let (app, seen) = (app.clone(), clicks.clone());
         let window = cx.add_window(move |_, _| EmptyState {
             app,
-            primary,
             with_action,
             clicks: seen,
         });
@@ -2480,22 +2273,20 @@ mod panel_empty_gpui_tests {
     #[gpui::test]
     fn an_empty_states_action_renders_and_its_handler_fires(cx: &mut TestAppContext) {
         let (app, _vcx) = test_window::harness(cx);
-        for primary in [true, false] {
-            let (mut vcx, clicks) = open(cx, &app, primary, true);
-            let button = vcx
-                .debug_bounds(ACTION)
-                .expect("an empty state with an action draws its button");
-            assert_eq!(button.size.height, px(crate::ui::dialog::BUTTON_H));
-            vcx.simulate_click(button.center(), gpui::Modifiers::none());
-            assert_eq!(clicks.get(), 1, "primary: {primary}");
-        }
+        let (mut vcx, clicks) = open(cx, &app, true);
+        let button = vcx
+            .debug_bounds(ACTION)
+            .expect("an empty state with an action draws its button");
+        assert_eq!(button.size.height, px(crate::ui::dialog::BUTTON_H));
+        vcx.simulate_click(button.center(), gpui::Modifiers::none());
+        assert_eq!(clicks.get(), 1);
     }
 
     /// `panel_empty` is unchanged: words only, no button to find.
     #[gpui::test]
     fn an_empty_state_without_an_action_draws_no_button(cx: &mut TestAppContext) {
         let (app, _vcx) = test_window::harness(cx);
-        let (mut vcx, _) = open(cx, &app, false, false);
+        let (mut vcx, _) = open(cx, &app, false);
         assert!(vcx.debug_bounds(ACTION).is_none());
     }
 }

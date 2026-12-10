@@ -2,7 +2,6 @@ pub mod clipboard;
 pub mod codename;
 pub mod config;
 pub mod crash;
-pub mod git;
 pub mod gitignore;
 pub mod group_key;
 #[allow(dead_code)]
@@ -23,4 +22,3 @@ pub mod tab_view;
 pub mod term_modes;
 pub mod threads;
 pub mod window_state;
-pub mod worktree;

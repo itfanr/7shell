@@ -2,9 +2,6 @@ pub mod app;
 pub mod assets;
 pub mod code_editor;
 pub mod dialog;
-pub mod diff_list;
-pub mod diff_overlay;
-pub mod diff_rows;
 pub mod document_column;
 pub mod editor_session;
 pub mod editor_text;
@@ -39,7 +36,6 @@ pub mod remote_workspace;
 pub mod reorder;
 pub mod right_panel;
 pub mod rounding;
-pub mod scm;
 pub mod scrollbar;
 pub mod search;
 pub mod settings;
@@ -55,7 +51,6 @@ pub mod theme;
 pub mod tray;
 pub mod tree_sync;
 pub mod windows;
-pub mod worktree_prompt;
 
 /// The two answers a confirmation dialog gets, arranged the way macOS arranges
 /// them: the action on the right, where Return lands and where every other app

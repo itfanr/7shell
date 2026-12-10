@@ -103,12 +103,11 @@ impl MTime {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Output {
-    pub status: Option<i32>,
-    #[serde(with = "b64")]
-    pub stdout: Vec<u8>,
-    #[serde(with = "b64")]
-    pub stderr: Vec<u8>,
+pub struct SearchHit {
+    pub name: String,
+    pub path: PathBuf,
+    pub is_dir: bool,
+    pub ignored: bool,
 }
 
 pub(crate) mod b64 {
@@ -124,28 +123,6 @@ pub(crate) mod b64 {
         let s = String::deserialize(d)?;
         STANDARD.decode(&s).map_err(serde::de::Error::custom)
     }
-}
-
-impl Output {
-    pub fn success(&self) -> bool {
-        self.status == Some(0)
-    }
-
-    pub fn stdout_trimmed(&self) -> String {
-        String::from_utf8_lossy(&self.stdout).trim().to_string()
-    }
-
-    pub fn stderr_trimmed(&self) -> String {
-        String::from_utf8_lossy(&self.stderr).trim().to_string()
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct SearchHit {
-    pub name: String,
-    pub path: PathBuf,
-    pub is_dir: bool,
-    pub ignored: bool,
 }
 
 /// What [`Host::search_content`] looks for.
@@ -330,57 +307,6 @@ pub trait Host: Send + Sync + 'static {
 
     fn repo_root(&self, p: &Path) -> io::Result<Option<PathBuf>>;
 
-    fn git(&self, cwd: &Path, args: &[&str]) -> io::Result<Output>;
-
-    /// The repository `cwd` is in, answered without running `git` — or
-    /// `None` when this host cannot, and [`crate::core::git::probe_repo`]
-    /// asks `git` instead.
-    ///
-    /// Only this machine answers. A remote host could read the same files on
-    /// its side, but asking it to would be a request its server has never
-    /// heard of, and one of those takes the whole link down; the `git` it
-    /// runs over there has no Xcode shim to trip on anyway.
-    fn repo_head(&self, _cwd: &Path) -> Option<Option<crate::core::git::head::RepoHead>> {
-        None
-    }
-
-    /// `git`, but with an explicit ceiling on how long to wait for the far side.
-    ///
-    /// Network verbs (`fetch`/`pull`/`push`) run for as long as the network
-    /// takes, which is minutes, not the seconds an interactive query is allowed.
-    ///
-    /// `LocalHost` deliberately does not override this: `Command::output()`
-    /// blocks until the child exits and has no timeout of its own, so waiting
-    /// "until the deadline" and waiting "until git is done" are the same wait —
-    /// forwarding to `git` is the honest implementation, not a stub. `RemoteHost`
-    /// does override it, because its per-request deadline is sized for
-    /// interactive queries and a push walks straight into it.
-    ///
-    /// The reply is still the plain `Git` request on the wire, so a server that
-    /// predates this method serves it unchanged.
-    fn git_with_deadline(
-        &self,
-        cwd: &Path,
-        args: &[&str],
-        deadline: std::time::Duration,
-    ) -> io::Result<Output> {
-        let _ = deadline;
-        self.git(cwd, args)
-    }
-
-    fn git_lines(
-        &self,
-        cwd: &Path,
-        args: &[&str],
-        on_line: &mut dyn FnMut(&str),
-    ) -> io::Result<Option<i32>> {
-        let out = self.git(cwd, args)?;
-        let mut split = crate::core::git::LineSplitter::default();
-        split.push(&out.stdout, &mut *on_line);
-        split.finish(&mut *on_line);
-        Ok(out.status)
-    }
-
     fn shells(&self) -> io::Result<ShellInventory>;
 
     fn watch(&self, dirs: &[PathBuf]) -> io::Result<WatchSub>;
@@ -411,11 +337,10 @@ pub trait Host: Send + Sync + 'static {
 /// watch can feed itself. `notify`'s inotify backend asks for `IN_OPEN`, so
 /// every `open(2)` under a watched directory arrives as an event — and the one
 /// thing every consumer of a watch does with an event is go and read the
-/// directory it came from. Reading `.git/index` to answer "did the repository
-/// change" is itself an event saying the repository may have changed, so the
+/// directory it came from. Reading a file to answer "did this directory
+/// change" is itself an event saying the directory may have changed, so the
 /// answer schedules the next question, at whatever rate the debounce allows,
-/// forever. Measured at ~2.6 `git status -uall` per second on an idle Source
-/// Control panel before this filter existed (issue #523).
+/// forever.
 ///
 /// `IN_CLOSE_WRITE` also arrives as `Access`, and that one is a real write
 /// finishing, so it stays. Everything else under `Access` is a reader.
@@ -513,56 +438,6 @@ mod tests {
                 nanos: 500_000_000
             }
         );
-    }
-
-    #[test]
-    fn output_success_is_exit_zero_only() {
-        let ok = Output {
-            status: Some(0),
-            stdout: b"  main\n".to_vec(),
-            stderr: Vec::new(),
-        };
-        assert!(ok.success());
-        assert_eq!(ok.stdout_trimmed(), "main");
-        let bad = Output {
-            status: Some(128),
-            stdout: Vec::new(),
-            stderr: b"not a git repository\n".to_vec(),
-        };
-        assert!(!bad.success());
-        assert_eq!(bad.stderr_trimmed(), "not a git repository");
-        let signalled = Output {
-            status: None,
-            stdout: Vec::new(),
-            stderr: Vec::new(),
-        };
-        assert!(!signalled.success());
-    }
-
-    #[test]
-    fn output_text_is_lossy_not_fallible() {
-        let o = Output {
-            status: Some(0),
-            stdout: vec![0xff, b'a', 0xfe],
-            stderr: Vec::new(),
-        };
-        assert!(o.stdout_trimmed().contains('a'));
-    }
-
-    #[test]
-    fn output_bytes_cross_json_as_base64() {
-        let o = Output {
-            status: Some(1),
-            stdout: vec![0x00, 0xff, 0x80, b'h', b'i'],
-            stderr: b"boom".to_vec(),
-        };
-        let json = serde_json::to_string(&o).unwrap();
-        assert!(json.contains("\"stdout\":\"AP+AaGk=\""), "{json}");
-        assert!(
-            !json.contains('['),
-            "bytes must not render as an array: {json}"
-        );
-        assert_eq!(serde_json::from_str::<Output>(&json).unwrap(), o);
     }
 
     #[test]

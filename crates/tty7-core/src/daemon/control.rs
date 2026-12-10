@@ -19,8 +19,7 @@ use super::protocol::{MAX_FRAME, read_frame, write_frame};
 /// [`ReplyOk`] or [`ControlEvent`]. The [`feature`] strings cover only what a
 /// peer can safely ignore — a field added to a message it already decodes. A
 /// request it has never heard of is not ignorable: the frame fails to decode
-/// and the read loop that failed on it takes the whole link down, which is how
-/// a remote workspace opens with no tabs and a git detail pane never fills.
+/// and the read loop that failed on it takes the whole link down.
 ///
 /// v6 pays off the drift since v5, which was most of the dialect: the machine
 /// tree replaced `WorkspaceList`/`Get`/`Put`/`Delete` with `WorkspaceTree`,
@@ -128,14 +127,6 @@ pub mod kind {
     pub const EVENT: u8 = 63;
 }
 
-pub const GIT_STREAM_CHUNK: usize = 64 * 1024;
-
-pub const GIT_STREAM_CHUNK_MAX: usize = crate::daemon::protocol::MAX_FRAME / 2;
-
-pub const GIT_STREAM_IDLE_TIMEOUT: Duration = Duration::from_secs(120);
-
-pub const MAX_CONCURRENT_GIT_STREAMS: usize = 8;
-
 pub mod feature {
     pub const CONTROL: &str = "control";
     pub const HOST_RPC: &str = "host-rpc";
@@ -165,7 +156,7 @@ pub mod feature {
 }
 
 pub use crate::host::{
-    ContentLimits, ContentQuery, ContentResults, Entry, MTime, Meta, Output, SearchHit,
+    ContentLimits, ContentQuery, ContentResults, Entry, MTime, Meta, SearchHit,
 };
 
 pub use crate::core::shells::{DetectedShell, ShellInventory};
@@ -232,15 +223,6 @@ pub enum ControlRequest {
 
     RepoRoot {
         path: String,
-    },
-    Git {
-        cwd: String,
-        args: Vec<String>,
-    },
-    GitStream {
-        id: u64,
-        cwd: String,
-        args: Vec<String>,
     },
 
     Shells,
@@ -490,7 +472,7 @@ impl ControlRequest {
             CreateFileNew { .. } | CreateDir { .. } | Rename { .. } | Remove { .. } => {
                 Duration::from_secs(10)
             }
-            Git { .. } | GitStream { .. } | Search { .. } => Duration::from_secs(20),
+            Search { .. } => Duration::from_secs(20),
             // Past the host's own time budget (`ContentLimits::max_millis`),
             // so a search that ran long still gets to say what it found.
             SearchContent { .. } => Duration::from_secs(30),
@@ -563,7 +545,6 @@ pub enum ReplyOk {
     },
     Hits(Vec<SearchHit>),
     ContentHits(ContentResults),
-    Output(Output),
     WatchId(u64),
     Shells(ShellInventory),
     Attached {
@@ -598,7 +579,6 @@ pub enum WireErrorKind {
     IsADirectory,
     DirectoryNotEmpty,
     FileTooLarge,
-    GitUnavailable,
     TimedOut,
     ConnectionReset,
     Other,
@@ -642,7 +622,7 @@ impl WireErrorKind {
     pub fn to_io_kind(self) -> io::ErrorKind {
         use io::ErrorKind as K;
         match self {
-            WireErrorKind::NotFound | WireErrorKind::GitUnavailable => K::NotFound,
+            WireErrorKind::NotFound => K::NotFound,
             WireErrorKind::PermissionDenied => K::PermissionDenied,
             WireErrorKind::AlreadyExists => K::AlreadyExists,
             WireErrorKind::InvalidInput => K::InvalidInput,
@@ -666,17 +646,6 @@ pub enum ControlEvent {
     },
     WatchOverflow {
         id: u64,
-    },
-
-    GitChunk {
-        id: u64,
-        #[serde(with = "crate::host::b64")]
-        bytes: Vec<u8>,
-    },
-    GitEnd {
-        id: u64,
-        code: Option<i32>,
-        failed: bool,
     },
 
     PaneExited {
@@ -1687,10 +1656,6 @@ mod tests {
             ControlRequest::RepoRoot {
                 path: "/home/me/proj/src/deep".into(),
             },
-            ControlRequest::Git {
-                cwd: "/home/me/proj".into(),
-                args: vec!["status".into(), "--porcelain".into()],
-            },
             ControlRequest::WatchOpen {
                 dirs: vec!["/home/me/proj".into()],
             },
@@ -1757,11 +1722,6 @@ mod tests {
                 truncated: true,
                 files_searched: 40,
             })),
-            ControlReply::Ok(ReplyOk::Output(Output {
-                status: Some(1),
-                stdout: b"?? src/new.rs\n".to_vec(),
-                stderr: vec![0x00, 0xff, 0xfe, b'\n'],
-            })),
             ControlReply::Ok(ReplyOk::WatchId(42)),
             ControlReply::Ok(ReplyOk::Routes(vec![RouteInfo {
                 key: "me@build-box:22".into(),
@@ -1794,7 +1754,6 @@ mod tests {
                 "not empty",
             )),
             ControlReply::Err(WireError::new(WireErrorKind::FileTooLarge, "too large")),
-            ControlReply::Err(WireError::new(WireErrorKind::GitUnavailable, "no git")),
             ControlReply::Err(WireError::new(WireErrorKind::TimedOut, "timed out")),
             ControlReply::Err(WireError::new(WireErrorKind::ConnectionReset, "reset")),
             ControlReply::Err(WireError::new(WireErrorKind::Other, "something else")),
@@ -2014,47 +1973,6 @@ mod tests {
         assert_eq!(&buf[5..13], &77u64.to_le_bytes());
         assert_eq!(&buf[13..17], &0u32.to_le_bytes());
         assert_eq!(buf.len(), 17);
-    }
-
-    #[test]
-    fn a_git_chunk_crosses_the_wire_as_base64() {
-        let bytes: Vec<u8> = (0..8192u32).map(|i| b'a' + (i % 26) as u8).collect();
-        let event = ControlEvent::GitChunk {
-            id: 7,
-            bytes: bytes.clone(),
-        };
-        let json = to_json(&event).unwrap();
-        assert!(
-            json.len() < bytes.len() * 2,
-            "a {}-byte chunk encoded to {} bytes of JSON — the array-of-numbers \
-             encoding is back",
-            bytes.len(),
-            json.len()
-        );
-
-        let (k, payload) = ControlServerMsg::Event(event).to_frame().unwrap();
-        match ControlServerMsg::from_frame(k, payload).unwrap() {
-            ControlServerMsg::Event(ControlEvent::GitChunk { id, bytes: got }) => {
-                assert_eq!(id, 7);
-                assert_eq!(got, bytes, "the bytes survive the encoding exactly");
-            }
-            other => panic!("expected a GitChunk, got {other:?}"),
-        }
-    }
-
-    #[test]
-    fn the_git_chunk_ceiling_leaves_room_for_base64_and_the_envelope() {
-        let encoded = GIT_STREAM_CHUNK_MAX / 3 * 4 + 4;
-        assert!(
-            encoded + 4096 < MAX_FRAME,
-            "a full chunk encodes to {encoded} bytes against a {MAX_FRAME}-byte frame limit"
-        );
-        const {
-            assert!(
-                GIT_STREAM_CHUNK_MAX > GIT_STREAM_CHUNK,
-                "the ceiling is a backstop for an oversized line, not the batch target"
-            )
-        };
     }
 
     #[test]
@@ -2282,7 +2200,6 @@ mod tests {
             WireError::from_io(&io::Error::new(K::WouldBlock, "x")).kind,
             WireErrorKind::Other
         );
-        assert_eq!(WireErrorKind::GitUnavailable.to_io_kind(), K::NotFound);
     }
 
     #[test]
@@ -2290,53 +2207,6 @@ mod tests {
         let e = WireError::new(WireErrorKind::NotFound, "/home/me/gone: no such file").into_io();
         assert_eq!(e.kind(), io::ErrorKind::NotFound);
         assert!(e.to_string().contains("/home/me/gone"));
-    }
-
-    #[test]
-    fn a_nonzero_git_exit_is_ok_not_err() {
-        let reply = ControlReply::Ok(ReplyOk::Output(Output {
-            status: Some(128),
-            stdout: Vec::new(),
-            stderr: b"not a git repository".to_vec(),
-        }));
-        let mut buf = Vec::new();
-        ControlServerMsg::Response { req_id: 1, reply }
-            .encode(&mut buf)
-            .unwrap();
-        match ControlServerMsg::read(&mut Cursor::new(&buf)).unwrap() {
-            ControlServerMsg::Response { reply, .. } => {
-                let ok = reply
-                    .into_result()
-                    .expect("a non-zero exit is not an error");
-                match ok {
-                    ReplyOk::Output(o) => {
-                        assert_eq!(o.status, Some(128));
-                        assert!(!o.success());
-                        assert_eq!(o.stderr_trimmed(), "not a git repository");
-                    }
-                    other => panic!("expected Output, got {other:?}"),
-                }
-            }
-            other => panic!("expected Response, got {other:?}"),
-        }
-    }
-
-    #[test]
-    fn output_bytes_ride_as_base64_not_a_number_array() {
-        let out = Output {
-            status: Some(0),
-            stdout: vec![0u8; 3000],
-            stderr: Vec::new(),
-        };
-        let json = serde_json::to_string(&out).unwrap();
-        assert!(
-            json.contains("\"stdout\":\"AAAA"),
-            "stdout should be a base64 string, got: {}",
-            &json[..60.min(json.len())]
-        );
-        assert!(!json.contains("[0,0,0"), "must not be a number array");
-        assert!(json.len() < 4200, "base64 payload is {} bytes", json.len());
-        assert_eq!(serde_json::from_str::<Output>(&json).unwrap(), out);
     }
 
     #[test]
@@ -2401,13 +2271,6 @@ mod tests {
                     recursive: false,
                 },
                 s(10),
-            ),
-            (
-                R::Git {
-                    cwd: "/".into(),
-                    args: vec![],
-                },
-                s(20),
             ),
             (
                 R::Search {
@@ -2570,22 +2433,18 @@ mod tests {
     #[test]
     fn a_slow_request_does_not_block_a_fast_one_behind_it() {
         let client = Arc::new(client_with_peer(no_events(), |mut sock| {
-            let mut parked_git = None;
+            let mut parked_search = None;
             loop {
                 match ControlClientMsg::read(&mut sock).unwrap() {
                     ControlClientMsg::Request { req_id, req } => match req {
-                        ControlRequest::Git { .. } => parked_git = Some(req_id),
+                        ControlRequest::Search { .. } => parked_search = Some(req_id),
                         ControlRequest::ReadDir { .. } => {
                             reply_to(&mut sock, req_id, ReplyOk::Entries(vec![]));
                             thread::sleep(Duration::from_millis(250));
                             reply_to(
                                 &mut sock,
-                                parked_git.expect("git arrived first"),
-                                ReplyOk::Output(Output {
-                                    status: Some(0),
-                                    stdout: b"clean".to_vec(),
-                                    stderr: Vec::new(),
-                                }),
+                                parked_search.expect("the search arrived first"),
+                                ReplyOk::Hits(vec![]),
                             );
                             return;
                         }
@@ -2602,12 +2461,15 @@ mod tests {
         let slow_done = done_tx.clone();
         let slow = thread::spawn(move || {
             let out = slow_client
-                .call(ControlRequest::Git {
-                    cwd: "/repo".into(),
-                    args: vec!["status".into()],
+                .call(ControlRequest::Search {
+                    roots: vec!["/repo".into()],
+                    query: "needle".into(),
+                    limit: 1,
+                    max_dirs: 1,
+                    show_hidden: false,
                 })
                 .unwrap();
-            slow_done.send("git").unwrap();
+            slow_done.send("search").unwrap();
             out
         });
 
@@ -2626,10 +2488,10 @@ mod tests {
             "read_dir",
             "the fast request must finish first even though it was issued second"
         );
-        assert_eq!(done_rx.recv().unwrap(), "git");
+        assert_eq!(done_rx.recv().unwrap(), "search");
         assert!(matches!(
             slow.join().unwrap(),
-            ReplyOk::Output(o) if o.stdout_trimmed() == "clean"
+            ReplyOk::Hits(h) if h.is_empty()
         ));
     }
 
