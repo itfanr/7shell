@@ -896,18 +896,6 @@ pub enum ClientMsg {
         pane_id: u64,
         bytes: Vec<u8>,
     },
-    /// An agent hook's report about the pane it runs in — the JSON body of
-    /// the `tty7://cli-agent` OSC 777 sequence — handed straight to the
-    /// daemon rather than written to the pane's tty, where the agent's own
-    /// output can cut into it. `pid` is the hook's process, which has to be
-    /// running under the pane for the report to count. Answered with
-    /// `InputAck` when applied and `Error` when not, so the hook knows to
-    /// fall back to the tty.
-    AgentEvent {
-        pane_id: u64,
-        pid: u32,
-        event: String,
-    },
     Resize(WinSize),
     Detach,
     Kill {
@@ -1028,8 +1016,6 @@ pub enum DaemonMsg {
         pane_id: u64,
     },
     RemoteContext(Option<RemoteContext>),
-    Agent(Option<crate::core::cli_agent::CLIAgent>),
-    AgentStatus(Option<crate::core::cli_agent::AgentSessionState>),
     LoopbackForward(LoopbackForward),
     AuthPrompt {
         request_id: u64,
@@ -1090,7 +1076,6 @@ mod kind {
     pub const SEND_INPUT: u8 = 55;
     pub const HANDOFF: u8 = 56;
     pub const LEASE: u8 = 57;
-    pub const AGENT_EVENT: u8 = 58;
 
     pub const SPAWNED: u8 = 1;
     pub const SNAPSHOT: u8 = 2;
@@ -1112,8 +1097,6 @@ mod kind {
     pub const SFTP_TRANSFER_STARTED: u8 = 32;
     pub const SFTP_TRANSFER_PROGRESS: u8 = 33;
     pub const FORWARD_LIST: u8 = 20;
-    pub const AGENT: u8 = 21;
-    pub const AGENT_STATUS: u8 = 22;
     pub const VERSION_REPLY: u8 = 40;
     pub const PROCS: u8 = 50;
     pub const INPUT_ACK: u8 = 51;
@@ -1315,11 +1298,6 @@ impl ClientMsg {
             ClientMsg::SendInput { pane_id, bytes } => {
                 write_frame(w, kind::SEND_INPUT, &to_json(&(pane_id, bytes))?)
             }
-            ClientMsg::AgentEvent {
-                pane_id,
-                pid,
-                event,
-            } => write_frame(w, kind::AGENT_EVENT, &to_json(&(pane_id, pid, event))?),
             ClientMsg::Resize(size) => write_frame(w, kind::RESIZE, &to_json(size)?),
             ClientMsg::Detach => write_frame(w, kind::DETACH, &[]),
             ClientMsg::Kill { pane_id } => write_frame(w, kind::KILL, &to_json(pane_id)?),
@@ -1447,14 +1425,6 @@ impl ClientMsg {
                 let (pane_id, bytes) = from_json(&payload)?;
                 ClientMsg::SendInput { pane_id, bytes }
             }
-            kind::AGENT_EVENT => {
-                let (pane_id, pid, event) = from_json(&payload)?;
-                ClientMsg::AgentEvent {
-                    pane_id,
-                    pid,
-                    event,
-                }
-            }
             kind::RESIZE => ClientMsg::Resize(from_json(&payload)?),
             kind::DETACH => ClientMsg::Detach,
             kind::KILL => ClientMsg::Kill {
@@ -1563,8 +1533,6 @@ impl DaemonMsg {
             DaemonMsg::RemoteContext(remote) => {
                 write_frame(w, kind::REMOTE_CONTEXT, &to_json(remote)?)
             }
-            DaemonMsg::Agent(agent) => write_frame(w, kind::AGENT, &to_json(agent)?),
-            DaemonMsg::AgentStatus(state) => write_frame(w, kind::AGENT_STATUS, &to_json(state)?),
             DaemonMsg::LoopbackForward(forward) => {
                 write_frame(w, kind::LOOPBACK_FORWARD, &to_json(forward)?)
             }
@@ -1626,8 +1594,6 @@ impl DaemonMsg {
                 pane_id: from_json(&payload)?,
             },
             kind::REMOTE_CONTEXT => DaemonMsg::RemoteContext(from_json(&payload)?),
-            kind::AGENT => DaemonMsg::Agent(from_json(&payload)?),
-            kind::AGENT_STATUS => DaemonMsg::AgentStatus(from_json(&payload)?),
             kind::LOOPBACK_FORWARD => DaemonMsg::LoopbackForward(from_json(&payload)?),
             kind::AUTH_PROMPT => {
                 let (request_id, prompt) = from_json(&payload)?;
@@ -1815,11 +1781,6 @@ mod tests {
                 pane_id: 7,
                 bytes: Vec::new(),
             },
-            ClientMsg::AgentEvent {
-                pane_id: 7,
-                pid: 4242,
-                event: r#"{"v":1,"agent":"claude","event":"stop"}"#.into(),
-            },
             ClientMsg::Resize(SIZE),
             ClientMsg::Detach,
             ClientMsg::Kill { pane_id: 7 },
@@ -1986,34 +1947,6 @@ mod tests {
                 target: "Ubuntu-24.04".into(),
             })),
             DaemonMsg::RemoteContext(None),
-            DaemonMsg::Agent(Some(crate::core::cli_agent::CLIAgent::Claude)),
-            DaemonMsg::Agent(Some(crate::core::cli_agent::CLIAgent::Codex)),
-            DaemonMsg::Agent(None),
-            DaemonMsg::AgentStatus(Some(crate::core::cli_agent::AgentSessionState {
-                status: crate::core::cli_agent::AgentStatus::Waiting,
-                message: Some("Claude needs your permission to use Bash".into()),
-                session_id: Some("abc-123".into()),
-                launch_argv: Some(vec![
-                    "claude".into(),
-                    "--dangerously-skip-permissions".into(),
-                ]),
-                rich: true,
-                cwd: Some("/repo/.claude/worktrees/fix-x".into()),
-                activity: 12,
-                turns: 4,
-                inferred: false,
-                readout: Default::default(),
-                since_ms: Some(1_760_000_000_000),
-                prompt: Some(crate::core::cli_agent::AgentPrompt {
-                    id: "toolu_1".into(),
-                    kind: crate::core::cli_agent::AgentPromptKind::Permission {
-                        tool: "Bash".into(),
-                        summary: "cargo test".into(),
-                        detail: Some("Run the tests".into()),
-                    },
-                }),
-            })),
-            DaemonMsg::AgentStatus(None),
             DaemonMsg::LoopbackForward(LoopbackForward { local_port: 49152 }),
             DaemonMsg::KnownHostsList(vec![KnownHostEntry {
                 host: "example.com".into(),

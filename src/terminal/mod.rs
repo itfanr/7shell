@@ -3,7 +3,6 @@ mod cmd_editor;
 mod color_scheme;
 mod command_cursor;
 mod completion;
-mod composer;
 pub mod element;
 pub mod fps;
 mod fuzzy;
@@ -33,6 +32,7 @@ mod smart_select;
 mod typeahead;
 pub mod view;
 
+#[cfg(test)]
 pub(crate) use remote::notify_desktop;
 #[cfg(target_os = "windows")]
 pub(crate) use remote::toast_activated;

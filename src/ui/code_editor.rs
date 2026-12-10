@@ -532,7 +532,7 @@ fn place_cursor(
 /// Replaces a buffer's text with `new` as one ordinary edit.
 ///
 /// `InputState::set_value` would be simpler, and it clears the undo history —
-/// so a file reloaded because an agent or a `git checkout` touched it could no
+/// so a file reloaded because a `git checkout` touched it could no
 /// longer be undone past that moment. Replacing only the span that differs is
 /// an edit like any other: it goes on the undo stack, and the cursor and
 /// scroll stay where they were for everything outside it.
@@ -759,24 +759,6 @@ fn default_browser_bundle_id() -> Option<String> {
     let handler = unsafe { LSCopyDefaultHandlerForURLScheme(scheme.as_concrete_TypeRef()) };
     // A Copy function: the string is ours to release, which the wrapper does.
     (!handler.is_null()).then(|| unsafe { CFString::wrap_under_create_rule(handler) }.to_string())
-}
-
-/// The lines a selection covers, 1-based and inclusive. One that ends at the
-/// very start of a line — a whole-line selection — does not take that line.
-fn selected_lines(
-    text: &gpui_component::input::Rope,
-    range: std::ops::Range<usize>,
-) -> Option<(usize, usize)> {
-    if range.is_empty() {
-        return None;
-    }
-    let start = text.offset_to_point(range.start);
-    let end = text.offset_to_point(range.end);
-    let last = match end.column == 0 && end.row > start.row {
-        true => end.row - 1,
-        false => end.row,
-    };
-    Some((start.row + 1, last + 1))
 }
 
 /// What a watcher saw at a path: the file's modification time, or that it
@@ -2307,22 +2289,6 @@ impl Tty7App {
         }
     }
 
-    /// Types `@path` into the running agent's prompt, with the selected
-    /// lines after it when there are any.
-    fn editor_attach_to_agent(&mut self, id: BufferId, cx: &mut Context<Self>) {
-        let Some(f) = self.buffer(id).filter(|f| f.untitled.is_none()) else {
-            return;
-        };
-        let state = f.input.read(cx);
-        let suffix = match selected_lines(state.text(), state.selected_range()) {
-            Some((a, b)) if a == b => format!("#L{a}"),
-            Some((a, b)) => format!("#L{a}-{b}"),
-            None => String::new(),
-        };
-        let path = f.path.clone();
-        self.attach_path_to_agent(&path, &suffix, cx);
-    }
-
     /// Right-click in the text. Edits dispatch to the editor itself, so each
     /// row shows the chord that does the same thing.
     fn editor_body_menu(
@@ -2341,19 +2307,7 @@ impl Tty7App {
         };
         let state = f.input.read(cx);
         let selected = !state.selected_range().is_empty();
-        let mut menu = menu.min_w(px(220.)).action_context(state.focus_handle(cx));
-        if f.untitled.is_none() {
-            menu = menu
-                .item(
-                    PopupMenuItem::new(t(L10nKey::FileTreeContextAttachAgent)).on_click({
-                        let app = app.clone();
-                        move |_, _window, cx| {
-                            let _ = app.update(cx, |this, cx| this.editor_attach_to_agent(id, cx));
-                        }
-                    }),
-                )
-                .separator();
-        }
+        let menu = menu.min_w(px(220.)).action_context(state.focus_handle(cx));
         let menu = menu
             .menu(t(L10nKey::AppMenuUndo), Box::new(edit::Undo))
             .menu(t(L10nKey::AppMenuRedo), Box::new(edit::Redo))
@@ -4027,17 +3981,6 @@ mod tests {
         assert!(old.is_char_boundary(s) && new.is_char_boundary(s));
         assert_eq!(&old[s..oe], "中");
         assert_eq!(&new[s..ne], "丰");
-    }
-
-    #[test]
-    fn an_agent_is_told_the_lines_a_selection_covers() {
-        let text = gpui_component::input::Rope::from("one\ntwo\nthree\n");
-        assert_eq!(selected_lines(&text, 0..0), None);
-        assert_eq!(selected_lines(&text, 1..2), Some((1, 1)));
-        assert_eq!(selected_lines(&text, 2..9), Some((1, 3)));
-        // Whole lines picked by dragging to the start of the next one.
-        assert_eq!(selected_lines(&text, 4..14), Some((2, 3)));
-        assert_eq!(selected_lines(&text, 0..4), Some((1, 1)));
     }
 
     #[test]

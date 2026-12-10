@@ -91,9 +91,6 @@ struct PaneRecord {
     at_prompt: bool,
     last_exit: Option<i32>,
     remote: Option<crate::daemon::protocol::RemoteContext>,
-    agent: Option<crate::core::cli_agent::CLIAgent>,
-    agent_argv: Option<Vec<String>>,
-    agent_session: Option<crate::core::cli_agent::AgentSessionState>,
     #[serde(default)]
     head_modes: Option<Vec<u8>>,
     /// Length of this pane's ring in the data section, which follows the
@@ -241,9 +238,6 @@ fn stage(panes: &[Carried], next_pane_id: u64) -> std::io::Result<std::fs::File>
             at_prompt: pane.at_prompt,
             last_exit: pane.last_exit,
             remote: pane.remote.clone(),
-            agent: pane.agent,
-            agent_argv: pane.agent_argv.clone(),
-            agent_session: pane.agent_session.clone(),
             head_modes: pane.head_modes.clone(),
             ring_len: encoded.len() as u32,
         });
@@ -376,9 +370,6 @@ pub fn adopt(fd: RawFd) -> Option<Adopted> {
             at_prompt: record.at_prompt,
             last_exit: record.last_exit,
             remote: record.remote,
-            agent: record.agent,
-            agent_argv: record.agent_argv,
-            agent_session: record.agent_session,
             head_modes: record.head_modes,
         });
     }
@@ -421,9 +412,6 @@ mod tests {
             at_prompt: true,
             last_exit: Some(0),
             remote: None,
-            agent: None,
-            agent_argv: None,
-            agent_session: None,
             head_modes: None,
         }
     }

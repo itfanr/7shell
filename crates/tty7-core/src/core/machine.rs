@@ -6,7 +6,6 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use crate::core::cli_agent::CLIAgent;
 use crate::core::group_key::{AutoKey, GroupId, WorkspaceGroups};
 use crate::core::session::WorkspaceId;
 use crate::daemon::protocol::{NativeSshSpec, ShellSpec};
@@ -249,7 +248,7 @@ pub struct Tab {
     /// back, and it stays in the workspace to be woken later (#762).
     ///
     /// The panes keep their ids in `root` and their records in
-    /// [`Machine::panes`] — cwd, shell, agent session — because waking is a
+    /// [`Machine::panes`] — cwd, shell — because waking is a
     /// restore of exactly those panes, through the same path a reboot takes.
     /// That is also what keeps the sweeps off them: a pane the tree still
     /// names is one whose stored screen and history are kept.
@@ -397,9 +396,8 @@ pub struct PaneRecord {
     #[serde(default)]
     pub title: String,
     /// The title the terminal itself reports (OSC 0/2): a shell writes
-    /// `user@host:~/dir` from its integration, an agent overwrites it with what
-    /// it is working on. Distinct from `title` above, which is the foreground
-    /// process name.
+    /// `user@host:~/dir` from its integration. Distinct from `title` above,
+    /// which is the foreground process name.
     ///
     /// This is the name the window that owns the pane puts on its tab, so it is
     /// also what anyone else has to read to agree with that window — the
@@ -410,8 +408,6 @@ pub struct PaneRecord {
     pub osc_title: Option<String>,
     #[serde(default)]
     pub ssh_spec: Option<Box<NativeSshSpec>>,
-    #[serde(default)]
-    pub agent: Option<AgentFacts>,
     /// What the pane is actually running, resolved: the spawn's override if it
     /// had one, otherwise the shell the config named at the time.
     ///
@@ -433,22 +429,10 @@ impl PaneRecord {
             title: String::new(),
             osc_title: None,
             ssh_spec: None,
-            agent: None,
             shell: None,
             live: false,
         }
     }
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct AgentFacts {
-    pub agent: CLIAgent,
-    #[serde(default)]
-    pub session_id: Option<String>,
-    #[serde(default)]
-    pub launch_argv: Option<Vec<String>>,
-    #[serde(default)]
-    pub status: Option<crate::core::cli_agent::AgentStatus>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -458,8 +442,6 @@ pub struct PaneSeed {
     pub cwd: Option<String>,
     #[serde(default)]
     pub ssh_spec: Option<Box<NativeSshSpec>>,
-    #[serde(default)]
-    pub agent: Option<AgentFacts>,
     /// See [`PaneRecord::shell`]. Carried here too so a pane that reaches the
     /// tree as a seed — a split, a `tty7` CLI call — names its shell from the
     /// start rather than only once the daemon has observed it.
@@ -473,7 +455,6 @@ impl PaneSeed {
             pane,
             cwd: None,
             ssh_spec: None,
-            agent: None,
             shell: None,
         }
     }
@@ -490,7 +471,6 @@ impl PaneSeed {
             title: String::new(),
             osc_title: None,
             ssh_spec: self.ssh_spec.map(|s| Box::new(s.without_secrets())),
-            agent: self.agent,
             shell: self.shell,
             live,
         }
@@ -1557,9 +1537,6 @@ fn register_pane(m: &mut Machine, seed: PaneSeed, live: bool) -> io::Result<()> 
         if record.cwd.is_none() {
             record.cwd = kept.cwd;
         }
-        if record.agent.is_none() {
-            record.agent = kept.agent;
-        }
         if record.shell.is_none() {
             record.shell = kept.shell;
         }
@@ -2135,7 +2112,6 @@ mod tests {
             pane,
             cwd: Some(cwd.to_string()),
             ssh_spec: None,
-            agent: None,
             shell: None,
         }
     }

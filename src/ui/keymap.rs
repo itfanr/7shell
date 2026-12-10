@@ -4,7 +4,7 @@ use crate::core::actions::*;
 use crate::core::config::{Config, KeybindingOverride};
 use crate::terminal::view::{
     AlternatePaste, ClearScrollback, CopyRaw, CopyText, FindInTerminal, FindNext, FindPrevious,
-    InsertNewline, InsertNewlineFallback, PasteText, RunReverseSearchSelection, ToggleComposer,
+    InsertNewline, InsertNewlineFallback, PasteText, RunReverseSearchSelection,
 };
 use crate::ui::i18n::{L10nKey, t, t_fmt};
 use crate::ui::palette;
@@ -404,21 +404,7 @@ fn per_platform(mac: &'static str, other: &'static str) -> &'static str {
 }
 
 pub(crate) fn default_bindings() -> Vec<(&'static str, &'static str)> {
-    let mut bindings = shipped_bindings();
-    // One slot per agent, unbound: the palette's `Agent: …` rows are what these
-    // run, and each takes a key the same way any other action does. Right
-    // after the other agent actions, so the Keybindings page keeps them together.
-    let at = bindings
-        .iter()
-        .position(|(action, _)| *action == "NewAgentTab")
-        .map_or(bindings.len(), |i| i + 1);
-    bindings.splice(
-        at..at,
-        crate::ui::agent_launch::launch_action_names()
-            .iter()
-            .map(|(_, name)| (name.as_str(), "")),
-    );
-    bindings
+    shipped_bindings()
 }
 
 fn shipped_bindings() -> Vec<(&'static str, &'static str)> {
@@ -450,26 +436,7 @@ fn shipped_bindings() -> Vec<(&'static str, &'static str)> {
         ("CloseTabsToTheRight", ""),
         ("CopyWorkingDirectory", ""),
         ("CopyPaneAddress", ""),
-        ("MarkTabUnread", ""),
         ("HibernateTab", ""),
-        ("ForkAgentSession", ""),
-        ("ForkAgentSessionRight", ""),
-        ("ForkAgentSessionLeft", ""),
-        ("ForkAgentSessionDown", ""),
-        ("ForkAgentSessionUp", ""),
-        ("CopyAgentSessionId", ""),
-        // ⌘⇧A for "agent" on macOS, where nothing else in the table or the
-        // terminal holds it. Off macOS Ctrl+Shift+A is select-all in every
-        // Linux terminal and in this prompt editor's Ctrl+A family, so it ships
-        // unbound there rather than on a chord nobody would guess.
-        ("NewAgentTab", per_platform("secondary-shift-a", "")),
-        // U for "up next": the agent that has waited on you longest. Free in
-        // the table on both sides, and a letter under Ctrl+Shift off macOS,
-        // where window actions live. GNOME's IBus claims Ctrl+Shift+U for
-        // Unicode entry while it is the active input method, and wins there:
-        // that user rebinds this one, the price every Ctrl+Shift letter pays
-        // to some input method or other.
-        ("FocusNextAgentNeedingAttention", "secondary-shift-u"),
         ("StopWorkspace", ""),
         ("DeleteWorkspace", ""),
         ("RenameWorkspace", ""),
@@ -616,13 +583,6 @@ fn shipped_bindings() -> Vec<(&'static str, &'static str)> {
             per_platform("secondary-k", "secondary-shift-k"),
         ),
         ("InsertNewline", INSERT_NEWLINE_DEFAULT),
-        // ⌘I for "input". Nothing in the table holds it, and no shell or agent
-        // reads Cmd at all. Off macOS Ctrl+I is Tab, so the chord takes Shift
-        // like every other terminal command there.
-        (
-            "ToggleComposer",
-            per_platform("secondary-i", "secondary-shift-i"),
-        ),
         ("CopyText", per_platform("", "ctrl-shift-c")),
         ("CopyRaw", "cmd-alt-c"),
         ("PasteText", paste_text_default()),
@@ -706,7 +666,6 @@ fn shipped_bindings() -> Vec<(&'static str, &'static str)> {
         ("ShowRightPanelFiles", ""),
         ("ShowRightPanelSearch", ""),
         ("ShowRightPanelChanges", ""),
-        ("ShowRightPanelGitHub", ""),
         ("EditorSave", "secondary-s"),
         ("EditorSaveAs", "secondary-shift-s"),
         ("EditorGoToLine", "ctrl-g"),
@@ -796,15 +755,6 @@ fn authored_entry(action: &str) -> Option<(CommandGroup, String)> {
             t_fmt(L10nKey::KeybindGoToTab, &[("n", n)]),
         ));
     }
-    if let Some(agent) = crate::ui::agent_launch::agent_for_launch_action(action) {
-        return Some((
-            CommandGroup::Agents,
-            t_fmt(
-                L10nKey::AppCmdAgentLaunchTitle,
-                &[("name", agent.display_name())],
-            ),
-        ));
-    }
     if let Some(n) = action.strip_prefix("SelectWorkspace") {
         return Some((
             CommandGroup::Workspaces,
@@ -840,10 +790,6 @@ fn authored_entry(action: &str) -> Option<(CommandGroup, String)> {
         "CopyPaneAddress" => (
             CommandGroup::TabsPanes,
             t(L10nKey::CmdCopyPaneAddress).to_string(),
-        ),
-        "MarkTabUnread" => (
-            CommandGroup::TabsPanes,
-            t(L10nKey::CmdMarkTabAsUnread).to_string(),
         ),
         "HibernateTab" => (
             CommandGroup::TabsPanes,
@@ -1018,19 +964,11 @@ fn authored_entry(action: &str) -> Option<(CommandGroup, String)> {
             CommandGroup::View,
             t(L10nKey::CmdRightPanelSearch).to_string(),
         ),
-        "ShowRightPanelGitHub" => (
-            CommandGroup::View,
-            t(L10nKey::CmdRightPanelGitHub).to_string(),
-        ),
         "FindInTerminal" => (
             CommandGroup::Terminal,
             t(L10nKey::CmdFindInTerminal).to_string(),
         ),
         "FindNext" => (CommandGroup::Terminal, t(L10nKey::CmdFindNext).to_string()),
-        "ToggleComposer" => (
-            CommandGroup::Terminal,
-            t(L10nKey::CmdToggleComposer).to_string(),
-        ),
         "FindPrevious" => (
             CommandGroup::Terminal,
             t(L10nKey::CmdFindPrevious).to_string(),
@@ -1161,32 +1099,6 @@ fn authored_entry(action: &str) -> Option<(CommandGroup, String)> {
         "ShowSshForwards" => (
             CommandGroup::Ssh,
             t(L10nKey::CmdSshPortForwarding).to_string(),
-        ),
-        "ForkAgentSession" => (CommandGroup::Agents, t(L10nKey::CmdForkSession).to_string()),
-        "ForkAgentSessionRight" => (
-            CommandGroup::Agents,
-            t(L10nKey::KeybindForkSessionRight).to_string(),
-        ),
-        "ForkAgentSessionLeft" => (
-            CommandGroup::Agents,
-            t(L10nKey::KeybindForkSessionLeft).to_string(),
-        ),
-        "ForkAgentSessionDown" => (
-            CommandGroup::Agents,
-            t(L10nKey::KeybindForkSessionDown).to_string(),
-        ),
-        "ForkAgentSessionUp" => (
-            CommandGroup::Agents,
-            t(L10nKey::KeybindForkSessionUp).to_string(),
-        ),
-        "CopyAgentSessionId" => (
-            CommandGroup::Agents,
-            t(L10nKey::CmdCopySessionId).to_string(),
-        ),
-        "NewAgentTab" => (CommandGroup::Agents, t(L10nKey::CmdNewAgentTab).to_string()),
-        "FocusNextAgentNeedingAttention" => (
-            CommandGroup::Agents,
-            t(L10nKey::CmdNextAgentNeedingAttention).to_string(),
         ),
         "TogglePalette" => (
             CommandGroup::Application,
@@ -1736,7 +1648,7 @@ fn keystroke_is_valid(s: &str) -> bool {
 fn action_context(action: &str) -> Option<&'static str> {
     match action {
         "FindInTerminal" | "FindNext" | "FindPrevious" | "ClearScrollback" | "InsertNewline"
-        | "CopyText" | "CopyRaw" | "PasteText" | "ToggleComposer" => Some("Terminal"),
+        | "CopyText" | "CopyRaw" | "PasteText" => Some("Terminal"),
         // `alt_screen` is declared by the pane whenever a full-screen program
         // owns the grid, so this binding is simply absent there and Ctrl+V
         // carries on to the PTY as SYN (#677).
@@ -1753,9 +1665,6 @@ fn action_context(action: &str) -> Option<&'static str> {
 }
 
 fn make_binding(action: &str, keystroke: &str) -> Option<KeyBinding> {
-    if let Some(agent) = crate::ui::agent_launch::agent_for_launch_action(action) {
-        return Some(KeyBinding::new(keystroke, LaunchAgent { agent }, None));
-    }
     Some(match action {
         "NewTab" => KeyBinding::new(keystroke, NewTab, None),
         "NewWorkspace" => KeyBinding::new(keystroke, NewWorkspace, None),
@@ -1772,18 +1681,7 @@ fn make_binding(action: &str, keystroke: &str) -> Option<KeyBinding> {
         "CloseTabsToTheRight" => KeyBinding::new(keystroke, CloseTabsToTheRight, None),
         "CopyWorkingDirectory" => KeyBinding::new(keystroke, CopyWorkingDirectory, None),
         "CopyPaneAddress" => KeyBinding::new(keystroke, CopyPaneAddress, None),
-        "MarkTabUnread" => KeyBinding::new(keystroke, MarkTabUnread, None),
         "HibernateTab" => KeyBinding::new(keystroke, HibernateTab, None),
-        "ForkAgentSession" => KeyBinding::new(keystroke, ForkAgentSession, None),
-        "ForkAgentSessionRight" => KeyBinding::new(keystroke, ForkAgentSessionRight, None),
-        "ForkAgentSessionLeft" => KeyBinding::new(keystroke, ForkAgentSessionLeft, None),
-        "ForkAgentSessionDown" => KeyBinding::new(keystroke, ForkAgentSessionDown, None),
-        "ForkAgentSessionUp" => KeyBinding::new(keystroke, ForkAgentSessionUp, None),
-        "CopyAgentSessionId" => KeyBinding::new(keystroke, CopyAgentSessionId, None),
-        "NewAgentTab" => KeyBinding::new(keystroke, NewAgentTab, None),
-        "FocusNextAgentNeedingAttention" => {
-            KeyBinding::new(keystroke, FocusNextAgentNeedingAttention, None)
-        }
         "SplitRight" => KeyBinding::new(keystroke, SplitRight, None),
         "SplitDown" => KeyBinding::new(keystroke, SplitDown, None),
         "FocusNextPane" => KeyBinding::new(keystroke, FocusNextPane, None),
@@ -1837,7 +1735,6 @@ fn make_binding(action: &str, keystroke: &str) -> Option<KeyBinding> {
         "ShowRightPanelChanges" => KeyBinding::new(keystroke, ShowRightPanelChanges, None),
         "ShowRightPanelFiles" => KeyBinding::new(keystroke, ShowRightPanelFiles, None),
         "ShowRightPanelSearch" => KeyBinding::new(keystroke, ShowRightPanelSearch, None),
-        "ShowRightPanelGitHub" => KeyBinding::new(keystroke, ShowRightPanelGitHub, None),
         "ScmCommit" => KeyBinding::new(keystroke, ScmCommit, action_context(action)),
         "ScmCommitAmend" => KeyBinding::new(keystroke, ScmCommitAmend, action_context(action)),
         "ScmStageAll" => KeyBinding::new(keystroke, ScmStageAll, None),
@@ -1854,7 +1751,6 @@ fn make_binding(action: &str, keystroke: &str) -> Option<KeyBinding> {
         "ToggleDiffViewMode" => KeyBinding::new(keystroke, ToggleDiffViewMode, None),
         "FindInTerminal" => KeyBinding::new(keystroke, FindInTerminal, action_context(action)),
         "FindNext" => KeyBinding::new(keystroke, FindNext, action_context(action)),
-        "ToggleComposer" => KeyBinding::new(keystroke, ToggleComposer, action_context(action)),
         "FindPrevious" => KeyBinding::new(keystroke, FindPrevious, action_context(action)),
         "ClearScrollback" => KeyBinding::new(keystroke, ClearScrollback, action_context(action)),
         "InsertNewline" => KeyBinding::new(keystroke, InsertNewline, action_context(action)),
@@ -2015,7 +1911,6 @@ mod tests {
             "ShowRightPanelChanges",
             "ShowRightPanelFiles",
             "ShowRightPanelSearch",
-            "ShowRightPanelGitHub",
         ] {
             assert!(bindable.contains(action), "{action} has nowhere to bind to");
             assert!(
@@ -2059,7 +1954,6 @@ mod tests {
         assert_eq!(action_entry("ActivateTab3").0, CommandGroup::TabsPanes);
         assert_eq!(action_entry("SelectWorkspace7").0, CommandGroup::Workspaces);
         assert_eq!(action_entry("ToggleSftp").0, CommandGroup::Ssh);
-        assert_eq!(action_entry("ForkAgentSessionUp").0, CommandGroup::Agents);
     }
 
     #[test]
@@ -2800,50 +2694,6 @@ mod tests {
     fn spec_from_keystroke_ignores_a_lone_modifier() {
         let ks = Keystroke::parse("secondary").unwrap();
         assert_eq!(spec_from_keystroke(&ks), None);
-    }
-
-    #[test]
-    fn new_agent_tab_ships_a_chord_only_where_one_is_free() {
-        let mut effective: Vec<(String, String)> = default_bindings()
-            .into_iter()
-            .map(|(a, k)| (a.to_string(), k.to_string()))
-            .collect();
-        let default = effective
-            .iter()
-            .find(|(action, _)| action == "NewAgentTab")
-            .map(|(_, key)| key.clone())
-            .expect("NewAgentTab has to be listed or it cannot be bound");
-        if cfg!(target_os = "macos") {
-            assert_eq!(default, "secondary-shift-a");
-            assert_eq!(
-                dispatched(&effective, &default, "Terminal"),
-                vec![NewAgentTab::name_for_type()],
-                "{default} must reach NewAgentTab, and nothing else may answer it"
-            );
-        } else {
-            assert_eq!(default, "", "Ctrl+Shift+A is select-all off macOS");
-        }
-
-        // Each agent's own launch is a slot of its own, and a key bound to it
-        // dispatches that agent.
-        let name = crate::ui::agent_launch::launch_action_name(
-            tty7_core::core::cli_agent::CLIAgent::Codex,
-        );
-        effective
-            .iter_mut()
-            .find(|(action, _)| action == name)
-            .expect("every agent has a keymap slot")
-            .1 = "ctrl-alt-shift-c".to_string();
-        let mut keymap = gpui::Keymap::default();
-        keymap.add_bindings(action_bindings(&effective));
-        let typed = [Keystroke::parse("ctrl-alt-shift-c").unwrap()];
-        let context = [gpui::KeyContext::parse("Terminal").unwrap()];
-        let hits = keymap.bindings_for_input(&typed, &context).0;
-        assert_eq!(hits.len(), 1);
-        assert!(hits[0].action().partial_eq(&LaunchAgent {
-            agent: tty7_core::core::cli_agent::CLIAgent::Codex,
-        }));
-        assert_eq!(action_entry(name).0, CommandGroup::Agents);
     }
 }
 

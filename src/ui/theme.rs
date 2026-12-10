@@ -87,8 +87,6 @@ pub(crate) fn set_menus(cx: &mut App) {
                 CopyWorkingDirectory,
             ),
             MenuItem::action(t(L10nKey::AppMenuCopyPaneAddress), CopyPaneAddress),
-            MenuItem::action(t(L10nKey::AppMenuCopySessionId), CopyAgentSessionId),
-            MenuItem::action(t(L10nKey::AppMenuForkSession), ForkAgentSession),
             MenuItem::separator(),
             MenuItem::action(t(L10nKey::AppMenuClosePaneTab), CloseActiveTab),
             // Where a Mac user looks for the way to put the window away; it

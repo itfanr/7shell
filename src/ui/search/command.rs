@@ -6,7 +6,6 @@ use tty7_core::core::machine::TabId;
 use tty7_core::core::session::WorkspaceId;
 use uuid::Uuid;
 
-use crate::core::cli_agent::{AgentStatus, CLIAgent};
 use crate::core::config::{Config, RightPanelTab, TabBarPosition};
 use crate::ui::i18n::{L10nKey, alias_translations, t, t_fmt};
 
@@ -33,13 +32,7 @@ pub enum CommandKind {
     CloseTabsToTheRight,
     CopyWorkingDirectory,
     CopyPaneAddress,
-    MarkTabUnread,
     HibernateTab,
-    ForkAgentSession,
-    CopyAgentSessionId,
-    NewAgentTab,
-    FocusNextAgentNeedingAttention,
-    LaunchAgent(CLIAgent),
     ResetFontSize,
     NextPane,
     PrevPane,
@@ -65,7 +58,6 @@ pub enum CommandKind {
     ShowRightPanel(RightPanelTab),
     ClearTerminal,
     FindInTerminal,
-    ToggleComposer,
     FindNext,
     FindPrevious,
     CopyText,
@@ -113,8 +105,6 @@ pub enum CommandKind {
     ScmCreateBranch,
     OpenBranchPicker,
     ToggleDiffViewMode,
-    SendSelectionToAgent,
-    SendGitDiffToAgent,
     OpenThemePicker,
     /// Moves the search to its Hosts tab, where typing an address connects.
     SearchHosts,
@@ -150,25 +140,6 @@ pub enum CommandKind {
     GoToTab {
         workspace: WorkspaceId,
         tab: TabId,
-    },
-    /// A past agent session, reopened in a new tab where it ran.
-    ResumeSession {
-        agent: CLIAgent,
-        session_id: String,
-        cwd: Option<std::path::PathBuf>,
-    },
-    /// A past agent session, branched into a new tab where it ran.
-    ForkSession {
-        agent: CLIAgent,
-        session_id: String,
-        cwd: Option<std::path::PathBuf>,
-    },
-    CopySessionId(String),
-    /// Leave a past session out of the Sessions tab from now on. Its files
-    /// are the agent's and stay where they are.
-    HideSession {
-        agent: CLIAgent,
-        session_id: String,
     },
     ConnectSavedProfile(Uuid),
     EditSavedProfile(Uuid),
@@ -212,12 +183,7 @@ impl CommandKind {
             CloseTabsToTheRight => "close-tabs-right",
             CopyWorkingDirectory => "copy-cwd",
             CopyPaneAddress => "copy-pane-address",
-            MarkTabUnread => "mark-tab-unread",
             HibernateTab => "hibernate-tab",
-            ForkAgentSession => "fork-agent-session",
-            CopyAgentSessionId => "copy-agent-session-id",
-            NewAgentTab => "new-agent-tab",
-            FocusNextAgentNeedingAttention => "focus-next-agent-needing-attention",
             ResetFontSize => "reset-font-size",
             NextPane => "next-pane",
             PrevPane => "prev-pane",
@@ -246,10 +212,8 @@ impl CommandKind {
             ShowRightPanel(RightPanelTab::Scm) => "right-panel-changes",
             ShowRightPanel(RightPanelTab::Files) => "right-panel-files",
             ShowRightPanel(RightPanelTab::Search) => "right-panel-search",
-            ShowRightPanel(RightPanelTab::GitHub) => "right-panel-github",
             ClearTerminal => "clear-scrollback",
             FindInTerminal => "find",
-            ToggleComposer => "composer",
             FindNext => "find-next",
             FindPrevious => "find-previous",
             CopyText => "copy",
@@ -300,8 +264,6 @@ impl CommandKind {
             ScmCreateBranch => "git-create-branch",
             OpenBranchPicker => "git-checkout",
             ToggleDiffViewMode => "diff-view-mode",
-            SendSelectionToAgent => "agent-send-selection",
-            SendGitDiffToAgent => "agent-send-diff",
             OpenThemePicker => "change-theme",
             SearchHosts => "ssh-add-connection",
             QuickOpenFile => "go-to-file",
@@ -313,16 +275,11 @@ impl CommandKind {
             | OpenFile { .. }
             | GoToSymbol { .. }
             | GoToLocation { .. }
-            | ResumeSession { .. }
-            | ForkSession { .. }
-            | CopySessionId(_)
-            | HideSession { .. }
             | ConnectSavedProfile(_)
             | EditSavedProfile(_)
             | OpenShell(_)
             | QuickConnect(_)
-            | SaveQuickConnect(_)
-            | LaunchAgent(_) => return None,
+            | SaveQuickConnect(_) => return None,
         })
     }
 
@@ -337,12 +294,6 @@ impl CommandKind {
             SelectAllText => return inline("secondary-a"),
             // A fixed `CodeEditor` binding, not one of the keymap's slots.
             EditorJoinLines => return inline("ctrl-j"),
-            LaunchAgent(agent) => {
-                return crate::ui::keymap::effective_key(
-                    crate::ui::agent_launch::launch_action_name(*agent),
-                    cx,
-                );
-            }
             _ => {}
         }
         let action = match self {
@@ -362,12 +313,7 @@ impl CommandKind {
             CloseTabsToTheRight => "CloseTabsToTheRight",
             CopyWorkingDirectory => "CopyWorkingDirectory",
             CopyPaneAddress => "CopyPaneAddress",
-            MarkTabUnread => "MarkTabUnread",
             HibernateTab => "HibernateTab",
-            ForkAgentSession => "ForkAgentSession",
-            CopyAgentSessionId => "CopyAgentSessionId",
-            NewAgentTab => "NewAgentTab",
-            FocusNextAgentNeedingAttention => "FocusNextAgentNeedingAttention",
             ResetFontSize => "ResetFontSize",
             NextPane => "FocusNextPane",
             PrevPane => "FocusPrevPane",
@@ -397,11 +343,9 @@ impl CommandKind {
                 RightPanelTab::Scm => "ShowRightPanelChanges",
                 RightPanelTab::Files => "ShowRightPanelFiles",
                 RightPanelTab::Search => "ShowRightPanelSearch",
-                RightPanelTab::GitHub => "ShowRightPanelGitHub",
             },
             ClearTerminal => "ClearScrollback",
             FindInTerminal => "FindInTerminal",
-            ToggleComposer => "ToggleComposer",
             FindNext => "FindNext",
             FindPrevious => "FindPrevious",
             ReopenClosedTab => "ReopenClosedTab",
@@ -452,8 +396,6 @@ impl CommandKind {
             | CutText
             | PasteText
             | SelectAllText
-            | SendSelectionToAgent
-            | SendGitDiffToAgent
             | NewGroup
             | OpenFolderAsGroup
             | UpdateLocalServer
@@ -467,17 +409,12 @@ impl CommandKind {
             | OpenFile { .. }
             | GoToSymbol { .. }
             | GoToLocation { .. }
-            | ResumeSession { .. }
-            | ForkSession { .. }
-            | CopySessionId(_)
-            | HideSession { .. }
             | ConnectSavedProfile(_)
             | EditSavedProfile(_)
             | OpenShell(_)
             | SaveSshSessionAsHost
             | QuickConnect(_)
-            | SaveQuickConnect(_)
-            | LaunchAgent(_) => return None,
+            | SaveQuickConnect(_) => return None,
         };
         crate::ui::keymap::effective_key(action, cx)
     }
@@ -491,19 +428,17 @@ pub enum CommandGroup {
     Git,
     Terminal,
     Ssh,
-    Agents,
     Application,
 }
 
 impl CommandGroup {
-    pub(crate) const ORDER: [CommandGroup; 8] = [
+    pub(crate) const ORDER: [CommandGroup; 7] = [
         CommandGroup::TabsPanes,
         CommandGroup::Workspaces,
         CommandGroup::View,
         CommandGroup::Git,
         CommandGroup::Terminal,
         CommandGroup::Ssh,
-        CommandGroup::Agents,
         CommandGroup::Application,
     ];
 
@@ -515,7 +450,6 @@ impl CommandGroup {
             CommandGroup::Git => t(L10nKey::CmdGroupGit),
             CommandGroup::Terminal => t(L10nKey::CmdGroupTerminal),
             CommandGroup::Ssh => t(L10nKey::CmdGroupSsh),
-            CommandGroup::Agents => t(L10nKey::CmdGroupAgents),
             CommandGroup::Application => t(L10nKey::CmdGroupApplication),
         }
     }
@@ -536,13 +470,10 @@ pub struct ChromeState {
     pub remote_server: Option<String>,
 }
 
-/// A terminal row's avatar: the same disc, brand and status dot the tab
+/// A terminal row's avatar: the same disc and connection mark the tab
 /// strip draws, so a tab reads the same in both places.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Avatar {
-    pub agent: Option<CLIAgent>,
-    pub status: Option<AgentStatus>,
-    pub unread: usize,
     pub ssh: Option<u32>,
 }
 
@@ -663,11 +594,6 @@ impl Item {
             Item::localized(L10nKey::CmdCopyWorkingDirectory, CopyWorkingDirectory),
             Item::localized(L10nKey::CmdCopyPaneAddress, CopyPaneAddress)
                 .with_subtitle(t(L10nKey::CmdCopyPaneAddressSubtitle)),
-            Item::localized(L10nKey::CmdCopySessionId, CopyAgentSessionId)
-                .with_subtitle(t(L10nKey::CmdCopySessionIdSubtitle)),
-            Item::localized(L10nKey::CmdForkSession, ForkAgentSession)
-                .with_subtitle(t(L10nKey::CmdForkSessionSubtitle)),
-            Item::localized(L10nKey::CmdMarkTabAsUnread, MarkTabUnread),
             Item::localized(L10nKey::CmdHibernateTab, HibernateTab)
                 .with_subtitle(t(L10nKey::CmdHibernateTabSubtitle)),
             Item::localized(L10nKey::CmdClosePaneTab, ClosePane),
@@ -742,10 +668,6 @@ impl Item {
                 L10nKey::CmdRightPanelChanges,
                 ShowRightPanel(RightPanelTab::Scm),
             ),
-            Item::localized(
-                L10nKey::CmdRightPanelGitHub,
-                ShowRightPanel(RightPanelTab::GitHub),
-            ),
             Item::localized(L10nKey::CmdChangeTheme, OpenThemePicker),
             Item::localized(L10nKey::CmdResetFontSize, ResetFontSize),
             Item::localized(L10nKey::CmdEnterFullScreen, ToggleFullscreen),
@@ -772,7 +694,6 @@ impl Item {
         let terminal = [
             Item::localized(L10nKey::CmdClearScrollback, ClearTerminal),
             Item::localized(L10nKey::CmdFindInTerminal, FindInTerminal),
-            Item::localized(L10nKey::CmdToggleComposer, ToggleComposer),
             Item::localized(L10nKey::CmdFindNext, FindNext),
             Item::localized(L10nKey::CmdFindPrevious, FindPrevious),
             Item::localized(L10nKey::CmdCopy, CopyText),
@@ -789,20 +710,6 @@ impl Item {
             // The panel is an SFTP browser, and that is the word people search.
             Item::localized(L10nKey::CmdSshRemoteFiles, ToggleSftp).with_alias("SFTP"),
             Item::localized(L10nKey::CmdSshPortForwarding, ShowSshForwards),
-        ];
-
-        let agents = [
-            Item::localized(L10nKey::CmdNewAgentTab, NewAgentTab)
-                .with_subtitle(t(L10nKey::CmdNewAgentTabSubtitle)),
-            Item::localized(
-                L10nKey::CmdNextAgentNeedingAttention,
-                FocusNextAgentNeedingAttention,
-            )
-            .with_subtitle(t(L10nKey::CmdNextAgentNeedingAttentionSubtitle)),
-            Item::localized(L10nKey::CmdAgentSendSelection, SendSelectionToAgent)
-                .with_subtitle(t(L10nKey::CmdAgentSendSelectionSubtitle)),
-            Item::localized(L10nKey::CmdAgentSendGitDiffForReview, SendGitDiffToAgent)
-                .with_subtitle(t(L10nKey::CmdAgentSendGitDiffSubtitle)),
         ];
 
         let application = [
@@ -837,7 +744,6 @@ impl Item {
         push(git.into(), CommandGroup::Git);
         push(terminal.into(), CommandGroup::Terminal);
         push(ssh.into(), CommandGroup::Ssh);
-        push(agents.into(), CommandGroup::Agents);
         push(application.into(), CommandGroup::Application);
 
         // Only where there is a server of ours over there to update. Named for
@@ -874,55 +780,6 @@ impl Item {
             .collect()
     }
 
-    /// What can be done with the past session `kind` resumes: the list its
-    /// row opens. `None` for any other row.
-    pub fn session_actions(kind: &CommandKind, cx: &App) -> Option<Vec<Item>> {
-        let CommandKind::ResumeSession {
-            agent,
-            session_id,
-            cwd,
-        } = kind
-        else {
-            return None;
-        };
-        let launch = &cx.global::<Config>().agent_launch;
-        let mut out = vec![
-            Item::localized(L10nKey::SessionActionResume, kind.clone())
-                .with_subtitle(t(L10nKey::SessionActionResumeSubtitle)),
-        ];
-        if crate::ui::agent_launch::fork_line(*agent, session_id, launch).is_some() {
-            out.push(
-                Item::localized(
-                    L10nKey::CmdForkSession,
-                    CommandKind::ForkSession {
-                        agent: *agent,
-                        session_id: session_id.clone(),
-                        cwd: cwd.clone(),
-                    },
-                )
-                .with_subtitle(t(L10nKey::CmdForkSessionSubtitle)),
-            );
-        }
-        out.push(
-            Item::localized(
-                L10nKey::CmdCopySessionId,
-                CommandKind::CopySessionId(session_id.clone()),
-            )
-            .with_subtitle(session_id.clone()),
-        );
-        out.push(
-            Item::localized(
-                L10nKey::SessionActionHide,
-                CommandKind::HideSession {
-                    agent: *agent,
-                    session_id: session_id.clone(),
-                },
-            )
-            .with_subtitle(t(L10nKey::SessionActionHideSubtitle)),
-        );
-        Some(out)
-    }
-
     /// Row of the preset already in use, so the theme picker can open on it
     /// instead of previewing something else the moment it is opened.
     pub fn active_theme_index(cx: &App) -> Option<usize> {
@@ -950,7 +807,6 @@ mod tests {
             CommandKind::PasteText,
             CommandKind::SelectAllText,
             CommandKind::FindInTerminal,
-            CommandKind::ToggleComposer,
             CommandKind::FindNext,
             CommandKind::FindPrevious,
             CommandKind::OpenSettings,
@@ -960,7 +816,6 @@ mod tests {
             CommandKind::ShowRightPanel(RightPanelTab::Info),
             CommandKind::ShowRightPanel(RightPanelTab::Files),
             CommandKind::ShowRightPanel(RightPanelTab::Search),
-            CommandKind::ShowRightPanel(RightPanelTab::GitHub),
         ] {
             let id = kind.id().expect("static command has an id");
             assert!(seen.insert(id), "duplicate command id {id:?}");

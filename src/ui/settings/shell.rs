@@ -25,9 +25,7 @@ pub(crate) enum MenuEntry {
         trailing: Option<SharedString>,
         on_pick: PickFn,
     },
-    Heading(SharedString),
     Separator,
-    Note(SharedString),
 }
 
 impl MenuEntry {
@@ -207,18 +205,7 @@ impl Tty7App {
                         on_pick(this, window, cx);
                     })),
                 ),
-                MenuEntry::Heading(text) => panel.child(kit::menu_heading(text, &tk)),
                 MenuEntry::Separator => panel.child(kit::menu_separator(&tk)),
-                MenuEntry::Note(text) => panel.child(
-                    div()
-                        .px(px(8.))
-                        .pt(px(4.))
-                        .pb(px(6.))
-                        .text_size(fs(11.5))
-                        .line_height(px(16.))
-                        .text_color(tk.muted)
-                        .child(text),
-                ),
             };
         }
         panel
@@ -830,8 +817,6 @@ impl Tty7App {
                 SettingsSection::Terminal => self.render_settings_terminal(cx),
                 SettingsSection::KeyboardMouse => self.render_settings_input(cx),
                 SettingsSection::Ssh => self.render_settings_ssh(cx),
-                SettingsSection::Mobile => self.render_settings_mobile(cx),
-                SettingsSection::Agents => self.render_settings_agents(cx),
                 SettingsSection::Keybindings => self.render_settings_keybindings(cx),
                 SettingsSection::About => self.render_settings_about(cx),
             };
@@ -1427,12 +1412,6 @@ impl Tty7App {
                 }
                 SettingsSection::Ssh => {
                     self.render_ssh_connection_rows(cx);
-                }
-                SettingsSection::Mobile => {
-                    self.render_settings_mobile(cx);
-                }
-                SettingsSection::Agents => {
-                    self.render_command_line_rows(cx);
                 }
                 SettingsSection::About => {
                     self.render_settings_about(cx);

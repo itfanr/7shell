@@ -583,7 +583,7 @@ pub struct Tab {
     /// last explicit choice anyone made.
     ///
     /// Per tab rather than per window because what you are doing differs per
-    /// tab: reading a long file in one while an agent works in another wants
+    /// tab: reading a long file in one while a build runs in another wants
     /// the whole window here and half of it there, and a global switch made
     /// each of those flip the other.
     pub(crate) document_layout: Option<crate::core::config::DocumentLayout>,
@@ -618,12 +618,11 @@ pub struct Tab {
 /// A sleeping tab: nothing of it runs, and everything a wake needs is here.
 ///
 /// `layout` is the tab as the restore path reads a tab — pane ids, cwds,
-/// shells, agent sessions — so waking is that restore, run on one tab: each
-/// pane's id asks the daemon for the screen it stored when the pane was
-/// stopped, and an agent with a known session is resumed the way a reboot
-/// resumes it. `view` is what the tab is called in the meantime, read off
-/// the panes as they went to sleep (or off the tree's records, after a
-/// restart), since there is no terminal left to ask.
+/// shells — so waking is that restore, run on one tab: each pane's id asks
+/// the daemon for the screen it stored when the pane was stopped. `view` is
+/// what the tab is called in the meantime, read off the panes as they went to
+/// sleep (or off the tree's records, after a restart), since there is no
+/// terminal left to ask.
 pub(crate) struct Asleep {
     pub(crate) layout: SessionPane,
     pub(crate) view: tty7_core::core::tab_view::TabView,
@@ -689,12 +688,6 @@ impl Tab {
     /// The layout a sleeping tab will wake into; `None` for a tab that is awake.
     pub(crate) fn asleep_layout(&self) -> Option<&SessionPane> {
         self.asleep.as_ref().map(|a| &a.layout)
-    }
-
-    /// The agent a sleeping tab was running when it went to sleep, so its row
-    /// still says what it is while nothing in it can.
-    pub(crate) fn asleep_agent(&self) -> Option<crate::core::cli_agent::CLIAgent> {
-        self.asleep.as_ref().and_then(|a| a.view.agent)
     }
 
     fn focus_target(&self) -> Option<crate::ui::pane::PaneSlot> {
@@ -766,7 +759,7 @@ impl Tab {
     /// someone who is *not* the window showing it — the switcher listing
     /// another window's workspace, `tty7 tab ls` on the far side of a socket.
     /// Building one here from the live pane is what stops this window having a
-    /// second opinion: both sides then rank a given name, a title, an agent and
+    /// second opinion: both sides then rank a given name, a title and
     /// a directory through
     /// [`TabView::label`](tty7_core::core::tab_view::TabView::label), so the
     /// strip's answer to "which repo is this?" is the switcher's answer too.
@@ -799,8 +792,6 @@ impl Tab {
                     title: String::new(),
                     osc_title: None,
                     cwd: None,
-                    agent: None,
-                    status: None,
                     live: false,
                     panes: 0,
                 },
@@ -820,8 +811,6 @@ impl Tab {
             title: crate::terminal::view::DEFAULT_TITLE.to_string(),
             osc_title: leaf.stated_title().map(str::to_string),
             cwd: leaf.cwd().map(|p| p.display().to_string()),
-            agent: leaf.agent(),
-            status: leaf.agent_session().map(|s| s.status),
             live: !leaf.terminal.exited,
             panes: self.pane.terminals().len(),
         };
@@ -838,89 +827,6 @@ impl Tab {
             None => self.pane.first_leaf().and_then(|s| s.terminal().cloned()),
         }?;
         leaf.read(cx).git_status(cx)
-    }
-
-    pub(crate) fn agent(&self, cx: &App) -> Option<crate::core::cli_agent::CLIAgent> {
-        self.pane
-            .terminals()
-            .into_iter()
-            .find_map(|l| l.read(cx).agent())
-    }
-
-    /// The tab's most urgent agent leaf, named and reported by that one leaf.
-    ///
-    /// `agent` and `agent_status` answer independently — the *first* leaf
-    /// carrying an agent, and the highest urgency found *anywhere* in the tab
-    /// — so reading them as a pair can put one pane's name beside another
-    /// pane's state, a row no leaf ever had. Anywhere both halves are shown
-    /// at once reads them from here instead (#543).
-    pub(crate) fn agent_row(
-        &self,
-        cx: &App,
-    ) -> Option<(
-        crate::core::cli_agent::CLIAgent,
-        crate::core::cli_agent::AgentStatus,
-    )> {
-        use crate::core::cli_agent::AgentStatus;
-        let urgency = |s: AgentStatus| match s {
-            AgentStatus::Waiting => 3,
-            AgentStatus::Working => 2,
-            AgentStatus::Done => 1,
-            AgentStatus::Idle => 0,
-        };
-        self.pane
-            .terminals()
-            .into_iter()
-            .filter_map(|l| {
-                let view = l.read(cx);
-                let agent = view.agent()?;
-                // A pane whose agent is running but has never reported a
-                // session reads as idle, the same reading the badge has always
-                // given it.
-                let status = view
-                    .agent_session()
-                    .map(|s| s.status)
-                    .unwrap_or(AgentStatus::Idle);
-                Some((agent, status))
-            })
-            .max_by_key(|(_, status)| urgency(*status))
-    }
-
-    pub(crate) fn agent_status(&self, cx: &App) -> Option<crate::core::cli_agent::AgentStatus> {
-        self.agent_row(cx).map(|(_, status)| status)
-    }
-
-    pub(crate) fn agent_unread_count(&self, cx: &App) -> usize {
-        use crate::core::cli_agent::AgentStatus;
-        if self.agent_status(cx) != Some(AgentStatus::Done) {
-            return 0;
-        }
-        self.pane
-            .terminals()
-            .into_iter()
-            .filter(|l| {
-                let v = l.read(cx);
-                v.agent_session().map(|s| s.status) == Some(AgentStatus::Done)
-                    && v.agent_result_unread()
-            })
-            .count()
-    }
-
-    /// "waiting 3m", counted from when the tab's longest-waiting agent began
-    /// waiting on the user. `None` when no agent in it is waiting, or none of
-    /// those that are came from a daemon that stamps the time.
-    /// `now_ms` is the same clock [`Tty7App::agent_rows`] reads, so the switcher
-    /// and the tray agree on the age.
-    pub(crate) fn agent_waited(&self, now_ms: u64, cx: &App) -> Option<String> {
-        use crate::core::cli_agent::AgentStatus;
-        self.pane
-            .terminals()
-            .into_iter()
-            .filter_map(|l| l.read(cx).agent_session())
-            .filter(|s| s.status == AgentStatus::Waiting)
-            .filter_map(|s| s.status_age_secs(now_ms))
-            .max()
-            .map(crate::ui::home::waiting_for)
     }
 }
 
@@ -1056,17 +962,12 @@ pub struct Tty7App {
     /// home page is otherwise perfectly still: it cost more than a live
     /// terminal did, on a window with nothing open in it.
     pub(crate) home_cursor_on: bool,
-    /// The blink phase of a working agent's status dot. Driven by the same
-    /// half-second tick as the home cursor, and only while some tab has an
-    /// agent at work — two repaints a second, not an animation's sixty.
-    pub(crate) working_dot_on: bool,
     pub(crate) shells: ShellInventory,
     pub(crate) shells_host: HostId,
     pub(crate) loopback_panel: LoopbackForwardPanelState,
     pub(crate) sftp_panel: crate::ui::sftp::SftpPanelState,
     pub(crate) right_panel: crate::ui::right_panel::RightPanelState,
     pub(crate) scm: crate::ui::scm::ScmPanelState,
-    pub(crate) github: crate::ui::github::GitHubPanelState,
     pub(crate) diff_probes_inflight:
         std::collections::HashSet<(crate::ui::host_ops::HostId, std::path::PathBuf)>,
     pub(crate) diff_probes_restale:
@@ -1275,7 +1176,6 @@ fn close_prompt(ends_the_tab: bool, reason: &CloseReason) -> (String, String) {
             };
             let body = match busy {
                 PaneBusy::Command(what) => t_fmt(L10nKey::CloseBusyCommandBody, &[("what", what)]),
-                PaneBusy::Agent(name) => t_fmt(L10nKey::CloseBusyAgentBody, &[("agent", name)]),
             };
             (title.to_string(), body)
         }
@@ -1290,24 +1190,6 @@ fn close_prompt(ends_the_tab: bool, reason: &CloseReason) -> (String, String) {
             crate::ui::i18n::t_plural(L10nKey::CloseTabsTitle, *count, &[]),
             t(L10nKey::CloseTabsBody).to_string(),
         ),
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum ForkPlacement {
-    NewTab,
-    Split { axis: Axis, before: bool },
-}
-
-pub(crate) struct TabAgentSession {
-    pub(crate) fork_label: Option<&'static str>,
-    pub(crate) session_id: Option<String>,
-    pub(crate) remote: bool,
-}
-
-impl TabAgentSession {
-    pub(crate) fn forkable(&self) -> bool {
-        self.fork_label.is_some() && self.session_id.is_some() && !self.remote
     }
 }
 
@@ -1770,7 +1652,6 @@ impl Tty7App {
             record_gen: 0,
             home_focus: cx.focus_handle(),
             home_cursor_on: true,
-            working_dot_on: true,
             shells: ShellInventory::default(),
             shells_host: HostId::LOCAL,
             loopback_panel: LoopbackForwardPanelState {
@@ -1796,7 +1677,6 @@ impl Tty7App {
                 },
                 ..Default::default()
             },
-            github: Default::default(),
             diff_probes_inflight: Default::default(),
             diff_probes_restale: Default::default(),
             file_tree,
@@ -1900,16 +1780,6 @@ impl Tty7App {
                     .update(cx, |this, cx| {
                         if this.tabs.is_empty() {
                             this.home_cursor_on = !this.home_cursor_on;
-                            cx.notify();
-                        }
-                        let working = this.tabs.iter().any(|tab| {
-                            tab.agent_status(cx)
-                                == Some(crate::core::cli_agent::AgentStatus::Working)
-                        });
-                        // Keep blinking while an agent works; once none does,
-                        // settle on "on" with one last frame and go quiet.
-                        if working || !this.working_dot_on {
-                            this.working_dot_on = !this.working_dot_on || !working;
                             cx.notify();
                         }
                     })
@@ -2370,91 +2240,6 @@ impl Tty7App {
         })
     }
 
-    pub(crate) fn agent_rows(&self, cx: &App) -> Vec<crate::ui::tray::AgentRow> {
-        use crate::core::cli_agent::AgentStatus;
-        let now_ms = crate::core::config::unix_now().saturating_mul(1000);
-        let mut agents = Vec::new();
-        for tab in &self.tabs {
-            for leaf in tab.pane.terminals() {
-                let view = leaf.read(cx);
-                let Some(agent) = view.agent() else { continue };
-                let session = view.agent_session();
-                let status = session.as_ref().map_or(AgentStatus::Idle, |s| s.status);
-                let since_ms = session.as_ref().and_then(|s| s.since_ms);
-                let waited = session
-                    .as_ref()
-                    .filter(|s| s.status == AgentStatus::Waiting)
-                    .and_then(|s| s.status_age_secs(now_ms))
-                    .map(crate::ui::home::waiting_for);
-                let dir = view
-                    .cwd()
-                    .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()));
-                let branch = view.git_status(cx).map(|g| g.branch);
-                let detail = match (dir, branch) {
-                    (Some(dir), Some(branch)) => format!("{dir} @ {branch}"),
-                    (Some(dir), None) => dir,
-                    (None, _) => String::new(),
-                };
-                agents.push(crate::ui::tray::AgentRow {
-                    leaf_id: leaf.entity_id().as_u64(),
-                    agent,
-                    status,
-                    detail,
-                    since_ms,
-                    unread: view.agent_result_unread(),
-                    waited,
-                });
-            }
-        }
-        agents
-    }
-
-    /// Reveal the agent pane that has been waiting on the user longest, or
-    /// the next one after the focused pane on a repeated press
-    /// ([`crate::ui::tray::next_needing_attention`]). Every open window's
-    /// agents count, the same set the tray menu lists, and one in another
-    /// window is revealed there the way a tray pick would.
-    pub(crate) fn focus_next_agent_needing_attention(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        // In window order, so ties break the same way whichever window the
-        // press lands in. This window's own rows are read from `self`: its
-        // entity is mid-update and cannot be read through the registry.
-        let me = cx.entity_id();
-        let mut rows = Vec::new();
-        let mut seen_self = false;
-        for (_, weak) in crate::ui::windows::WindowRegistry::open_windows(cx) {
-            let Some(app) = weak.upgrade() else { continue };
-            if app.entity_id() == me {
-                seen_self = true;
-                rows.extend(self.agent_rows(cx));
-            } else {
-                rows.extend(app.read(cx).agent_rows(cx));
-            }
-        }
-        if !seen_self {
-            rows.extend(self.agent_rows(cx));
-        }
-        let current = self
-            .focused_leaf(window, cx)
-            .map(|leaf| leaf.entity_id().as_u64());
-        let Some(leaf_id) = crate::ui::tray::next_needing_attention(&rows, current) else {
-            window.push_notification(t(L10nKey::AppNoAgentNeedsAttention), cx);
-            return;
-        };
-        if self.owns_leaf(leaf_id) {
-            self.handle_tray_action(
-                crate::ui::tray::TrayAction::RevealPane { leaf_id },
-                window,
-                cx,
-            );
-        } else {
-            cx.defer(move |cx| crate::ui::tray::reveal_pane(leaf_id, cx));
-        }
-    }
-
     pub(crate) fn handle_tray_action(
         &mut self,
         action: crate::ui::tray::TrayAction,
@@ -2469,12 +2254,10 @@ impl Tty7App {
         match action {
             TrayAction::ShowWindow => surface_window(window, cx),
             TrayAction::RevealPane { leaf_id } => {
-                let tab_ix = self.tabs.iter().position(|t| {
-                    t.pane
-                        .leaves()
-                        .iter()
-                        .any(|l| l.entity_id().as_u64() == leaf_id)
-                });
+                let tab_ix = self
+                    .tabs
+                    .iter()
+                    .position(|t| t.pane.leaves().iter().any(|l| l.entity_id().as_u64() == leaf_id));
                 if let Some(ix) = tab_ix {
                     self.activate(ix, window, cx);
                     if self
@@ -3949,13 +3732,6 @@ impl Tty7App {
         crate::core::update::switch_channel(cx);
     }
 
-    /// Takes effect at next launch: `core::cli_install` runs once from `main`,
-    /// before there is a window to flip this in. Turning it off does not remove
-    /// a symlink already placed — the install is idempotent, not reversible.
-    pub(crate) fn set_install_cli_on_path(&mut self, on: bool, cx: &mut Context<Self>) {
-        self.update_config(cx, |cfg| cfg.install_cli_on_path = on);
-    }
-
     pub(crate) fn set_dim_inactive_panes(&mut self, on: bool, cx: &mut Context<Self>) {
         self.update_config(cx, |cfg| cfg.dim_inactive_panes = on);
     }
@@ -4342,17 +4118,7 @@ impl Tty7App {
         let restored = parts.restored;
         let view = build_terminal_view(parts, font_size, window, cx);
         let resume = (!restored)
-            .then(|| {
-                let spawn = &pending.read(cx).spawn;
-                agent_resume_command(
-                    &spawn.agent,
-                    spawn.agent_session_id.as_deref(),
-                    spawn.agent_launch_argv.as_deref(),
-                    view.read(cx),
-                    cx,
-                )
-                .or_else(|| spawn.run_on_land.clone())
-            })
+            .then(|| pending.read(cx).spawn.run_on_land.clone())
             .flatten();
         if let Some(cmd) = resume {
             view.read(cx).run_command_line(&cmd);
@@ -4376,6 +4142,44 @@ impl Tty7App {
         match cx.global::<Config>().new_tab_position {
             NewTabPosition::AfterCurrent => (self.active + 1).min(self.tabs.len()),
             NewTabPosition::End => self.tabs.len(),
+        }
+    }
+
+    /// How long a new shell is given to reach its first prompt before a
+    /// queued command is typed anyway.
+    const PROMPT_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
+    const PROMPT_POLL: std::time::Duration = std::time::Duration::from_millis(50);
+
+    /// Type `command` into the shell `slot` holds — now if it is up, or the
+    /// moment it lands if it is still connecting.
+    ///
+    /// A shell that is up is not yet at its prompt: typed straight in, the
+    /// line was echoed by the tty above everything the shell prints while it
+    /// starts (a banner, `fastfetch`) and read only afterwards. It waits for
+    /// the shell's first prompt instead — up to [`Self::PROMPT_WAIT`], for a
+    /// shell with no integration to say when that is.
+    fn run_when_ready(slot: &PaneSlot, command: String, cx: &mut App) {
+        match slot {
+            PaneSlot::Ready(view) => {
+                let view = view.downgrade();
+                cx.spawn(async move |cx| {
+                    let deadline = std::time::Instant::now() + Self::PROMPT_WAIT;
+                    loop {
+                        let ready = view
+                            .read_with(cx, |view, _| view.terminal.at_prompt())
+                            .unwrap_or(true);
+                        if ready || std::time::Instant::now() >= deadline {
+                            break;
+                        }
+                        cx.background_executor().timer(Self::PROMPT_POLL).await;
+                    }
+                    let _ = view.read_with(cx, |view, _| view.run_command_line(&command));
+                })
+                .detach();
+            }
+            PaneSlot::Connecting(pending) => {
+                pending.update(cx, |pending, _| pending.spawn.run_on_land = Some(command));
+            }
         }
     }
 
@@ -4421,7 +4225,7 @@ impl Tty7App {
                         place.seat(tab);
                         self.save_session(cx);
                     }
-                    crate::ui::agent_launch::run_when_ready(&slot, line, cx);
+                    Self::run_when_ready(&slot, line, cx);
                 }
             }
             _ => self.new_tab_with_shell(None, window, cx),
@@ -4444,7 +4248,7 @@ impl Tty7App {
     /// A tab that did not open takes the command with it. `new_tab_with_cwd`
     /// returns early when the spawn fails or the workspace cannot host a local
     /// shell, and writing anyway would type the command into whatever pane was
-    /// focused before — a shell the user is mid-line in, or an agent.
+    /// focused before — a shell the user is mid-line in.
     pub(crate) fn new_tab_running(
         &mut self,
         cwd: std::path::PathBuf,
@@ -5534,7 +5338,6 @@ impl Tty7App {
         };
         let (mut view, home) = tab.label_view(Some(window), cx);
         view.live = false;
-        view.status = None;
         let layout = pane_to_session(&tab.pane, cx);
         let tab = &mut self.tabs[index];
         let panes = std::mem::replace(&mut tab.pane, Pane::Empty);
@@ -5548,8 +5351,8 @@ impl Tty7App {
     }
 
     /// Bring a sleeping tab back, through the restore every pane takes after a
-    /// reboot: each pane is spawned in its old one's place, opens on the screen
-    /// that one left behind, and resumes its agent session when it had one.
+    /// reboot: each pane is spawned in its old one's place, opening on the
+    /// screen that one left behind.
     /// Returns whether the tab is awake now; a tab none of whose panes could
     /// be started stays asleep, and says so.
     pub(crate) fn wake_tab(
@@ -6060,25 +5863,6 @@ impl Tty7App {
         }
     }
 
-    pub(crate) fn mark_tab_unread(&mut self, index: usize, cx: &mut Context<Self>) {
-        use crate::core::cli_agent::AgentStatus;
-        let Some(tab) = self.tabs.get(index) else {
-            return;
-        };
-        let refocus = (index == self.active).then(|| tab.focus_target()).flatten();
-        for leaf in tab.pane.terminals() {
-            let refocus_incoming =
-                refocus.as_ref().map(|s| s.entity_id()) == Some(leaf.entity_id());
-            leaf.update(cx, |view, cx| {
-                if view.agent_session().map(|s| s.status) == Some(AgentStatus::Done) {
-                    view.mark_agent_result_unread(refocus_incoming, cx);
-                    cx.notify();
-                }
-            });
-        }
-        cx.notify();
-    }
-
     /// A tab's working directory, spelled for the clipboard.
     ///
     /// A cwd on this machine is re-spelled with this OS's separators, because
@@ -6125,181 +5909,6 @@ impl Tty7App {
         if let Some(text) = self.tab_pane_address(self.active, window, cx) {
             cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
         }
-    }
-
-    pub(crate) fn tab_agent_session(
-        &self,
-        index: usize,
-        window: &Window,
-        cx: &App,
-    ) -> Option<(Entity<TerminalView>, TabAgentSession)> {
-        let leaf = self.tabs.get(index)?.pane.focused_or_first(window, cx)?;
-        let view = leaf.read(cx);
-        let agent = view.agent()?;
-        let session = TabAgentSession {
-            fork_label: agent.fork_label(),
-            session_id: view.agent_session().and_then(|s| s.session_id),
-            remote: view.remote_context().is_some(),
-        };
-        Some((leaf, session))
-    }
-
-    pub(crate) fn copy_agent_session_id(
-        &mut self,
-        index: usize,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) {
-        if let Some(id) = self
-            .tab_agent_session(index, window, cx)
-            .and_then(|(_, s)| s.session_id)
-        {
-            cx.write_to_clipboard(gpui::ClipboardItem::new_string(id));
-        }
-    }
-
-    pub(crate) fn fork_agent_session(
-        &mut self,
-        index: usize,
-        source: Entity<TerminalView>,
-        placement: ForkPlacement,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(cmd) = self.agent_fork_command(&source, window, cx) else {
-            return;
-        };
-
-        if matches!(placement, ForkPlacement::Split { .. }) {
-            self.activate(index, window, cx);
-        }
-
-        // The directory the source runs in, on whichever host it runs on: an
-        // agent keys its history by directory, and a fork started anywhere
-        // else finds nothing to branch.
-        let (cwd, shell) = {
-            let view = source.read(cx);
-            (view.spawnable_cwd(), view.shell_spec())
-        };
-        let group = self.spawn_group(cwd.as_deref(), cx);
-        let new = match new_terminal(
-            self.window_workspace(cx),
-            Some(self.workspace),
-            self.font_size,
-            cwd,
-            None,
-            shell,
-            window,
-            cx,
-        ) {
-            Ok(view) => view,
-            Err(e) => {
-                log::error!("fork spawn failed: {e}");
-                window.push_notification(
-                    crate::ui::host_ops::failure(
-                        t_fmt(L10nKey::AppOpenTerminalFailed, &[("error", &e.to_string())]),
-                        &e,
-                    ),
-                    cx,
-                );
-                return;
-            }
-        };
-        // A remote workspace's pane is still dialling here; the fork runs
-        // the moment it lands.
-        crate::ui::agent_launch::run_when_ready(&new, cmd, cx);
-
-        match placement {
-            ForkPlacement::NewTab => {
-                self.remember_active_pane(window, cx);
-                self.maximized = None;
-                let insert_at = self.new_tab_insert_at(cx);
-                let tab = Tab::new(Pane::leaf(new));
-                group.seat(&tab);
-                self.tabs.insert(insert_at, tab);
-                self.active = insert_at;
-                self.focus_active(window, cx);
-            }
-            ForkPlacement::Split { axis, before } => {
-                let placed = self.tabs.get_mut(index).is_some_and(|tab| {
-                    tab.pane
-                        .split_leaf(source.entity_id(), axis, before, new.clone())
-                });
-                if !placed {
-                    return;
-                }
-                self.maximized = None;
-                self.focus_leaf(&new, window, cx);
-            }
-        }
-        self.save_session(cx);
-        cx.notify();
-    }
-
-    pub(crate) fn fork_active_pane_session(
-        &mut self,
-        placement: ForkPlacement,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(source) = self
-            .tabs
-            .get(self.active)
-            .and_then(|t| t.pane.focused_or_first(window, cx))
-        else {
-            return;
-        };
-        self.fork_agent_session(self.active, source, placement, window, cx);
-    }
-
-    pub(crate) fn fork_focused_pane_session(
-        &mut self,
-        axis: Axis,
-        before: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.fork_active_pane_session(ForkPlacement::Split { axis, before }, window, cx);
-    }
-
-    fn agent_fork_command(
-        &self,
-        source: &Entity<TerminalView>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Option<String> {
-        use crate::core::cli_agent::AgentStatus;
-        let view = source.read(cx);
-        let (agent, session, remote) = (view.agent(), view.agent_session(), view.remote_context());
-        let Some(agent) = agent else {
-            window.push_notification(t(L10nKey::AppPaneNoCodingAgent), cx);
-            return None;
-        };
-        let name = agent.display_name();
-        if agent.fork_label().is_none() {
-            window.push_notification(t_fmt(L10nKey::AppForkNoCommand, &[("name", &name)]), cx);
-            return None;
-        }
-        if remote.is_some() {
-            window.push_notification(t_fmt(L10nKey::AppForkLocalOnly, &[("name", &name)]), cx);
-            return None;
-        }
-        let session = session.unwrap_or_default();
-        let Some(id) = session.session_id.as_deref() else {
-            window.push_notification(t_fmt(L10nKey::AppForkNoSessionId, &[("name", &name)]), cx);
-            return None;
-        };
-        let Some(cmd) = agent.fork_command(id, session.launch_argv.as_deref()) else {
-            window.push_notification(
-                t_fmt(L10nKey::AppForkSessionIdNotToken, &[("name", &name)]),
-                cx,
-            );
-            return None;
-        };
-        if session.status == AgentStatus::Working {
-            window.push_notification(t_fmt(L10nKey::AppForkMidTurn, &[("name", &name)]), cx);
-        }
-        Some(cmd)
     }
 
     pub(crate) fn check_for_updates_now(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -6367,7 +5976,7 @@ impl Tty7App {
     }
 
     /// Open `wt` in a new tab named after its branch, typing `first` — its
-    /// setup and agent — into the shell there.
+    /// setup — into the shell there.
     pub(crate) fn open_worktree_tab(
         &mut self,
         wt: crate::core::worktree::NewWorktree,
@@ -6399,7 +6008,7 @@ impl Tty7App {
             }
         };
         if let Some(first) = first {
-            crate::ui::agent_launch::run_when_ready(&view, first, cx);
+            Self::run_when_ready(&view, first, cx);
         }
         self.remember_active_pane(window, cx);
         self.maximized = None;
@@ -6555,85 +6164,8 @@ impl Tty7App {
             self.search_terminals(cx),
             crate::ui::search::host_items(cx),
         );
-        let last = last_sessions(self.spawn_host(cx));
-        let (sessions, here) = self.search_sessions(last, window, cx);
-        catalog.sessions = sessions;
-        catalog.sessions_here = here;
         catalog.files = self.file_list_now(cx);
         catalog
-    }
-
-    /// The Sessions tab's rows from `found`: those that ran in the focused
-    /// pane's directory first, under its name, then the rest by recency. The
-    /// second value is how many lead.
-    ///
-    /// `found` are the sessions of the machine this window's workspace is
-    /// on: a remote window's new tab opens there, and so resumes there.
-    pub(crate) fn search_sessions(
-        &self,
-        found: Vec<crate::core::agent_history::PastSession>,
-        window: &Window,
-        cx: &App,
-    ) -> (Vec<Item>, usize) {
-        let here = self
-            .tabs
-            .get(self.active)
-            .and_then(|t| t.pane.focused_or_first(window, cx))
-            .and_then(|leaf| leaf.read(cx).spawnable_cwd());
-        let home = crate::ui::path_display::home_for_host(cx, self.spawn_host(cx));
-        let now = crate::core::config::unix_now();
-        let hidden = &cx.global::<Config>().hidden_agent_sessions;
-        let (mut mine, mut rest): (Vec<_>, Vec<_>) = found
-            .into_iter()
-            .filter(|s| !hidden.contains(&crate::core::agent_history::session_key(s.agent, &s.id)))
-            .partition(|s| here.is_some() && s.cwd == here);
-        let here_section: Option<gpui::SharedString> = here.as_ref().map(|dir| {
-            t_fmt(
-                L10nKey::SearchSectionSessionsHere,
-                &[("dir", &crate::ui::home::display_path(dir, home.as_deref()))],
-            )
-            .into()
-        });
-        let recent: gpui::SharedString = t(L10nKey::SearchSectionSessionsRecent).into();
-        let row = |s: crate::core::agent_history::PastSession, section: gpui::SharedString| {
-            let place = s
-                .cwd
-                .as_deref()
-                .map(|p| crate::ui::home::display_path(p, home.as_deref()));
-            let subtitle = match (&place, &s.branch) {
-                (Some(place), Some(branch)) => Some(format!("{place} · {branch}")),
-                (Some(place), None) => Some(place.clone()),
-                (None, Some(branch)) => Some(branch.clone()),
-                (None, None) => None,
-            };
-            let mut item = Item::new(
-                s.title,
-                CommandKind::ResumeSession {
-                    agent: s.agent,
-                    session_id: s.id.clone(),
-                    cwd: s.cwd,
-                },
-            )
-            .with_note(crate::ui::home::relative_time(now, s.updated))
-            .with_avatar(Avatar {
-                agent: Some(s.agent),
-                ..Avatar::default()
-            })
-            .with_alias(s.id)
-            .with_alias(s.agent.display_name())
-            .in_section(section);
-            if let Some(subtitle) = subtitle {
-                item = item.with_subtitle(subtitle);
-            }
-            item
-        };
-        let count = mine.len();
-        let mut out: Vec<Item> = match here_section {
-            Some(section) => mine.drain(..).map(|s| row(s, section.clone())).collect(),
-            None => Vec::new(),
-        };
-        out.extend(rest.drain(..).map(|s| row(s, recent.clone())));
-        (out, count)
     }
 
     /// The Actions tab: the fixed set, plus the rows only this window can
@@ -6764,23 +6296,15 @@ impl Tty7App {
                         tab: tab.id,
                     },
                 )
-                .with_avatar(Avatar {
-                    agent: tab.agent,
-                    status: tab.status,
-                    unread: tab.unread,
-                    ssh: tab.ssh,
-                })
+                .with_avatar(Avatar { ssh: tab.ssh })
                 .with_alias(name.clone())
                 .in_section(name.clone());
                 // A label derived from the path already says where; one that
-                // is a name or an agent leaves the place worth printing.
+                // is a name leaves the place worth printing.
                 if tab.named && !tab.path.is_empty() {
                     item = item.with_subtitle(tab.path.clone());
                 } else if !tab.path.is_empty() {
                     item = item.with_alias(tab.path.clone());
-                }
-                if let Some(agent) = tab.agent {
-                    item = item.with_alias(agent.display_name());
                 }
                 if !here {
                     item = item.with_note(name.clone());
@@ -6811,23 +6335,6 @@ impl Tty7App {
                 item = item.with_subtitle(t(L10nKey::ShellDefault));
             }
             out.push(item);
-        }
-        for agent in self.offered_agents(cx) {
-            out.push(
-                Item::new(
-                    t_fmt(
-                        L10nKey::AppCmdAgentLaunchTitle,
-                        &[("name", agent.display_name())],
-                    ),
-                    CommandKind::LaunchAgent(agent),
-                )
-                .with_subtitle(agent.launch_command(&cx.global::<Config>().agent_launch))
-                .with_avatar(Avatar {
-                    agent: Some(agent),
-                    ..Avatar::default()
-                })
-                .in_section(new_terminal.clone()),
-            );
         }
         out
     }
@@ -6860,62 +6367,8 @@ impl Tty7App {
         }
         self.search_sub = Some(cx.subscribe_in(&view, window, Self::on_search_event));
         self.search = Some(view.clone());
-        self.refresh_search_sessions(view, window, cx);
         self.refresh_file_index(window, cx);
         cx.notify();
-    }
-
-    /// Asks the machine this window's workspace is on — this one, or a
-    /// remote one's server — for its agents' history, and hands what changed
-    /// to the open search. The search opened on the last scan's answer, so this is
-    /// only ever news: a session run since, or the first scan of the process.
-    fn refresh_search_sessions(
-        &mut self,
-        view: Entity<SearchView>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let host_id = self.spawn_host(cx);
-        let Some(host) = self.active_host(cx) else {
-            return;
-        };
-        // Where this window's tabs are, on that machine: they place the
-        // chats Cursor files only under a hash of their directory.
-        let mut known_dirs: Vec<std::path::PathBuf> = self
-            .tabs
-            .iter()
-            .flat_map(|t| t.pane.terminals())
-            .filter_map(|leaf| leaf.read(cx).spawnable_cwd())
-            .collect();
-        known_dirs.sort();
-        known_dirs.dedup();
-        // Weak: a slow host must not keep a closed search alive.
-        let view = view.downgrade();
-        crate::ui::host_ops::HostOps::run_in(
-            host,
-            window,
-            cx,
-            move |h| h.agent_sessions(&known_dirs),
-            move |this, found, window, cx| {
-                let found = match found {
-                    Ok(found) => found,
-                    Err(e) => {
-                        log::warn!("listing agent sessions: {e}");
-                        return;
-                    }
-                };
-                remember_sessions(host_id, found.clone());
-                // Closed, or closed and opened again, since: nothing to update.
-                let Some(view) = view
-                    .upgrade()
-                    .filter(|view| this.search.as_ref() == Some(view))
-                else {
-                    return;
-                };
-                let (sessions, here) = this.search_sessions(found, window, cx);
-                view.update(cx, |view, cx| view.set_sessions(sessions, here, window, cx));
-            },
-        );
     }
 
     fn on_search_event(
@@ -6944,7 +6397,6 @@ impl Tty7App {
                 self.run_command(kind, window, cx);
             }
             // Done inside the search, which stays open on the list it was.
-            SearchEvent::RunInPlace(kind) => self.run_command(kind.clone(), window, cx),
             SearchEvent::Dismiss => self.close_search(window, cx),
             SearchEvent::PreviewTheme(i) => {
                 if let Some(id) = crate::ui::presets::all(cx).get(*i).map(|t| t.id.clone()) {
@@ -7041,11 +6493,6 @@ impl Tty7App {
                     leaf.update(cx, |view, cx| view.open_search(window, cx));
                 }
             }
-            ToggleComposer => {
-                if let Some(leaf) = self.focused_leaf(window, cx) {
-                    leaf.update(cx, |view, cx| view.toggle_composer(window, cx));
-                }
-            }
             FindNext => {
                 if let Some(leaf) = self.focused_leaf(window, cx) {
                     leaf.update(cx, |view, cx| view.find_step(true, cx));
@@ -7101,18 +6548,7 @@ impl Tty7App {
             CloseTabsToTheRight => self.close_tabs_right_of(self.active, window, cx),
             CopyWorkingDirectory => self.copy_active_cwd(window, cx),
             CopyPaneAddress => self.copy_pane_address(window, cx),
-            MarkTabUnread => self.mark_tab_unread(self.active, cx),
             HibernateTab => self.hibernate_tab(self.active, window, cx),
-            ForkAgentSession => self.fork_active_pane_session(ForkPlacement::NewTab, window, cx),
-            NewAgentTab => self.new_agent_tab(window, cx),
-            FocusNextAgentNeedingAttention => self.focus_next_agent_needing_attention(window, cx),
-            // Picked from the palette with ⌥ held, the way a New Tab menu row
-            // is: a split beside the focused pane instead of a tab.
-            LaunchAgent(agent) => {
-                let at = SpawnWhere::from_modifiers(window.modifiers());
-                self.launch_agent(agent, at, window, cx)
-            }
-            CopyAgentSessionId => self.copy_agent_session_id(self.active, window, cx),
             RenameWorkspace => self.start_workspace_rename(window, cx),
             OpenSettings => self.toggle_settings(window, cx),
             ShowKeyboardShortcuts => {
@@ -7195,8 +6631,6 @@ impl Tty7App {
             SaveQuickConnect(target) => self.open_ssh_profile_new_from_target(target, window, cx),
             SaveSshSessionAsHost => self.save_ssh_session_as_host(window, cx),
             OpenSshProfiles => self.open_settings_section(SettingsSection::Ssh, window, cx),
-            SendSelectionToAgent => self.send_selection_to_agent(window, cx),
-            SendGitDiffToAgent => self.send_git_diff_to_agent(window, cx),
             ScmCommit => self.run_scm_action(ScmIntent::Commit, window, cx),
             ScmStageAll => self.run_scm_action(ScmIntent::StageAll, window, cx),
             ScmUnstageAll => self.run_scm_action(ScmIntent::UnstageAll, window, cx),
@@ -7220,113 +6654,7 @@ impl Tty7App {
                 self.open_file_in_editor_at(&path, Some(line + 1), Some(column + 1), window, cx)
             }
             GoToTab { workspace, tab } => self.go_to_tab(workspace, tab, false, window, cx),
-            ResumeSession {
-                agent,
-                session_id,
-                cwd,
-            } => self.resume_session(agent, &session_id, cwd, false, window, cx),
-            ForkSession {
-                agent,
-                session_id,
-                cwd,
-            } => self.resume_session(agent, &session_id, cwd, true, window, cx),
-            CopySessionId(id) => cx.write_to_clipboard(gpui::ClipboardItem::new_string(id)),
-            HideSession { agent, session_id } => self.update_config(cx, |cfg| {
-                cfg.hidden_agent_sessions
-                    .insert(crate::core::agent_history::session_key(agent, &session_id));
-            }),
         }
-    }
-
-    pub(crate) fn agent_target_leaf(&self, cx: &App) -> Option<Entity<TerminalView>> {
-        let runs_agent = |leaf: &Entity<TerminalView>| leaf.read(cx).agent().is_some();
-        if let Some(tab) = self.tabs.get(self.active)
-            && let Some(leaf) = tab.pane.terminals().into_iter().find(runs_agent)
-        {
-            return Some(leaf);
-        }
-        self.tabs
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| *i != self.active)
-            .flat_map(|(_, t)| t.pane.terminals())
-            .find(runs_agent)
-    }
-
-    fn deliver_agent_prompt(&mut self, prompt: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(target) = self.agent_target_leaf(cx) else {
-            crate::terminal::notify_desktop(Some("tty7"), t(L10nKey::AppNoRunningCodingAgent));
-            return;
-        };
-        target.read(cx).send_agent_prompt(prompt);
-        if let Some(i) = self
-            .tabs
-            .iter()
-            .position(|t| t.pane.terminals().contains(&target))
-        {
-            self.activate(i, window, cx);
-        }
-    }
-
-    fn send_selection_to_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let source = self
-            .tabs
-            .get(self.active)
-            .and_then(|t| t.pane.focused_or_first(window, cx));
-        let (selection, cwd) = match &source {
-            Some(view) => (view.read(cx).selection_text(), view.read(cx).cwd()),
-            None => (None, None),
-        };
-        let Some(selection) = selection else {
-            crate::terminal::notify_desktop(Some("tty7"), t(L10nKey::AppNothingSelected));
-            return;
-        };
-        let cwd = cwd.map(|c| c.to_string_lossy().into_owned());
-        if let Some(prompt) =
-            crate::core::agent_prompt::build_selection_prompt(&selection, cwd.as_deref())
-        {
-            self.deliver_agent_prompt(&prompt, window, cx);
-        }
-    }
-
-    fn send_git_diff_to_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let pane = self
-            .tabs
-            .get(self.active)
-            .and_then(|t| t.pane.focused_or_first(window, cx));
-        let target = pane.and_then(|view| {
-            let view = view.read(cx);
-            Some((view.host(cx)?, view.host_cwd()?))
-        });
-        let Some((host, cwd)) = target else {
-            crate::terminal::notify_desktop(Some("tty7"), t(L10nKey::AppPaneNoKnownDirectory));
-            return;
-        };
-        crate::ui::host_ops::HostOps::run_in(
-            host,
-            window,
-            cx,
-            move |h| {
-                let run = |args: &[&str]| {
-                    h.git(&cwd, args)
-                        .ok()
-                        .filter(|o| o.success())
-                        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
-                        .unwrap_or_default()
-                };
-                let diff = format!("{}{}", run(&["diff"]), run(&["diff", "--cached"]));
-                (diff, cwd.to_string_lossy().into_owned())
-            },
-            move |this, (diff, cwd_s), window, cx| {
-                match crate::core::agent_prompt::build_diff_review_prompt(&diff, Some(&cwd_s)) {
-                    Some(prompt) => this.deliver_agent_prompt(&prompt, window, cx),
-                    None => crate::terminal::notify_desktop(
-                        Some("tty7"),
-                        &t_fmt(L10nKey::AppNoUncommittedChanges, &[("cwd", &cwd_s)]),
-                    ),
-                }
-            },
-        );
     }
 
     pub(crate) fn reset_settings_value(
@@ -7678,15 +7006,6 @@ impl Tty7App {
                 }
             }),
         );
-        let agent_query =
-            cx.new(|cx| InputState::new(window, cx).placeholder(t(L10nKey::SettingsSearchAgents)));
-        subs.push(
-            cx.subscribe_in(&agent_query, window, |_this, _i, ev, _w, cx| {
-                if matches!(ev, InputEvent::Change) {
-                    cx.notify();
-                }
-            }),
-        );
         let settings_search = cx.new(|cx| {
             InputState::new(window, cx).placeholder(t(crate::ui::i18n::L10nKey::SearchSettings))
         });
@@ -7765,22 +7084,9 @@ impl Tty7App {
             ssh_show_all: false,
             ssh_confirm_remove: false,
             ssh_copied: None,
-            mobile_pairing: None,
-            mobile_paired: None,
-            mobile_copied: false,
-            mobile_starting: false,
             ssh_filter,
             ssh_collapsed_groups: std::collections::HashSet::new(),
             ssh_list_scroll: gpui::ScrollHandle::new(),
-            agent_hooks_host: crate::ui::host_ops::HostId::LOCAL,
-            agent_hooks_states: crate::ui::settings::AgentHooksView::Loading,
-            agent_hooks_seq: 0,
-            agent_hooks_note: None,
-            agent_query,
-            agent_list_scroll: gpui::ScrollHandle::new(),
-            agent_show_all: false,
-            agent_touched: std::collections::HashSet::new(),
-            agent_busy: std::collections::HashSet::new(),
             _subs: subs,
         });
         let search_focus = self
@@ -7792,7 +7098,6 @@ impl Tty7App {
             None => window.focus(&focus_handle, cx),
         }
         self.rebuild_theme_editor(window, cx);
-        self.ensure_agent_hooks_loaded(cx);
         cx.notify();
     }
 
@@ -7845,9 +7150,6 @@ impl Tty7App {
             });
             s.shortcut_search.update(cx, |state, cx| {
                 state.set_placeholder(t(L10nKey::SettingsSearchShortcuts), window, cx)
-            });
-            s.agent_query.update(cx, |state, cx| {
-                state.set_placeholder(t(L10nKey::SettingsSearchAgents), window, cx)
             });
             s.shell_args_input.update(cx, |state, cx| {
                 state.set_placeholder(t(L10nKey::AppPlaceholderNone), window, cx)
@@ -8671,263 +7973,8 @@ impl Tty7App {
             if moved {
                 s.reveal_first_hit.set(true);
             }
-            if target == SettingsSection::Agents {
-                s.agent_hooks_states = crate::ui::settings::AgentHooksView::Loading;
-            }
-        }
-        self.ensure_agent_hooks_loaded(cx);
-        cx.notify();
-    }
-
-    fn ensure_agent_hooks_loaded(&mut self, cx: &mut Context<Self>) {
-        if self
-            .active_settings()
-            .is_some_and(|s| s.section == SettingsSection::Agents)
-        {
-            self.load_agent_hooks_states(cx);
-        }
-    }
-
-    pub(crate) fn agent_hooks_machines(
-        &self,
-        cx: &mut App,
-    ) -> Vec<crate::ui::settings::AgentHooksMachine> {
-        use crate::ui::settings::AgentHooksMachine;
-        let mut out = vec![AgentHooksMachine {
-            host: crate::ui::host_ops::HostId::LOCAL,
-            label: t(L10nKey::AppAgentHooksThisComputer).to_string(),
-        }];
-        let configured = crate::ui::remote_connect::available_hosts(cx);
-        for id in crate::ui::host_registry::HostRegistry::ids(cx) {
-            if id.is_local() {
-                continue;
-            }
-            let label = configured
-                .iter()
-                .find(|h| h.target.host_id() == id)
-                .map(|h| h.label.clone())
-                .unwrap_or_else(|| t(L10nKey::AppAgentHooksRemoteMachine).to_string());
-            out.push(AgentHooksMachine { host: id, label });
-        }
-        out
-    }
-
-    pub(crate) fn agent_hooks_offline_count(&self, cx: &mut App) -> usize {
-        let connected = crate::ui::host_registry::HostRegistry::ids(cx);
-        cx.global::<Config>()
-            .ssh_profiles
-            .iter()
-            .filter(|p| {
-                !connected
-                    .contains(&crate::core::session::RemoteTarget::Profile { id: p.id }.host_id())
-            })
-            .count()
-    }
-
-    pub(crate) fn select_agent_hooks_host(
-        &mut self,
-        host: crate::ui::host_ops::HostId,
-        cx: &mut Context<Self>,
-    ) {
-        if let Some(s) = self.settings.as_mut() {
-            if s.agent_hooks_host == host {
-                return;
-            }
-            s.agent_hooks_host = host;
-            s.agent_hooks_note = None;
-            s.agent_hooks_states = crate::ui::settings::AgentHooksView::Loading;
-        }
-        self.load_agent_hooks_states(cx);
-        cx.notify();
-    }
-
-    fn load_agent_hooks_states(&mut self, cx: &mut Context<Self>) {
-        use crate::core::agent_hooks::{HookAgent, HookTarget};
-        use crate::ui::settings::{AgentHookRow, AgentHooksView};
-
-        let Some(host_id) = self.settings.as_ref().map(|s| s.agent_hooks_host) else {
-            return;
-        };
-        let seq = match self.settings.as_mut() {
-            Some(s) => {
-                s.agent_hooks_seq += 1;
-                s.agent_hooks_seq
-            }
-            None => return,
-        };
-        let Some((host, home)) = self.agent_hooks_link(host_id, cx) else {
-            if let Some(s) = self.settings.as_mut() {
-                s.agent_hooks_states = AgentHooksView::Unavailable(Self::agent_hooks_offline_msg());
-            }
-            cx.notify();
-            return;
-        };
-
-        crate::ui::host_ops::HostOps::run(
-            host,
-            cx,
-            move |h| {
-                let target = match &home {
-                    Some(home) => HookTarget::remote(h, home.clone()),
-                    None => HookTarget::local(h)?,
-                };
-                Some(
-                    HookAgent::ALL
-                        .into_iter()
-                        .map(|agent| AgentHookRow {
-                            agent,
-                            state: crate::core::agent_hooks::hooks_state(&target, agent),
-                            target: agent.target_display(&target),
-                        })
-                        .collect::<Vec<_>>(),
-                )
-            },
-            move |this, rows, cx| {
-                if let Some(s) = this.settings.as_mut()
-                    && s.agent_hooks_seq == seq
-                {
-                    s.agent_hooks_states = match rows {
-                        Some(rows) => AgentHooksView::Ready(rows),
-                        None => AgentHooksView::Unavailable(
-                            t(L10nKey::AppAgentHooksNoHomeDir).to_string(),
-                        ),
-                    };
-                    cx.notify();
-                }
-            },
-        );
-    }
-
-    fn agent_hooks_offline_msg() -> String {
-        t(L10nKey::AppAgentHooksOffline).to_string()
-    }
-
-    fn agent_hooks_link(
-        &self,
-        host_id: crate::ui::host_ops::HostId,
-        cx: &mut App,
-    ) -> Option<(crate::ui::host_ops::SharedHost, Option<std::path::PathBuf>)> {
-        let host = crate::ui::host_registry::HostRegistry::get(cx, host_id)?;
-        if host_id.is_local() {
-            return Some((host, None));
-        }
-        if !host.is_connected() {
-            return None;
-        }
-        let home = crate::ui::remote_connect::HostLinks::home(cx, host_id)?;
-        Some((host, Some(home)))
-    }
-
-    pub(crate) fn settings_install_agent_hooks(
-        &mut self,
-        agent: crate::core::agent_hooks::HookAgent,
-        cx: &mut Context<Self>,
-    ) {
-        self.run_agent_hooks_action(agent, true, cx);
-    }
-
-    pub(crate) fn settings_uninstall_agent_hooks(
-        &mut self,
-        agent: crate::core::agent_hooks::HookAgent,
-        cx: &mut Context<Self>,
-    ) {
-        self.run_agent_hooks_action(agent, false, cx);
-    }
-
-    /// Words a hook install or removal for the note in Settings.
-    ///
-    /// `agent_hooks` returns what it did rather than a sentence, because it
-    /// lives in `tty7-core` and cannot reach `src/ui/i18n` — it used to hand
-    /// back English prose, which a Chinese or Japanese UI then showed as-is.
-    fn agent_hooks_outcome_msg(outcome: &crate::core::agent_hooks::HookOutcome) -> String {
-        use crate::core::agent_hooks::HookOutcome as O;
-        match outcome {
-            O::Installed => t(L10nKey::AppAgentHooksInstalled).to_string(),
-            O::MuseInstallManually(command) => t_fmt(
-                L10nKey::AppAgentHooksMuseManualInstall,
-                &[("command", command)],
-            ),
-            O::InstalledEnableCodexThere => {
-                t(L10nKey::AppAgentHooksInstalledEnableCodexThere).to_string()
-            }
-            O::InstalledCodexEnableFailed(e) => t_fmt(
-                L10nKey::AppAgentHooksInstalledCodexEnableFailed,
-                &[("error", e)],
-            ),
-            O::Removed => t(L10nKey::AppAgentHooksRemoved).to_string(),
-            O::NothingInstalled => t(L10nKey::AppAgentHooksNothingInstalled).to_string(),
-            O::NoTty7Hooks => t(L10nKey::AppAgentHooksNoTty7Hooks).to_string(),
-        }
-    }
-
-    fn run_agent_hooks_action(
-        &mut self,
-        agent: crate::core::agent_hooks::HookAgent,
-        install: bool,
-        cx: &mut Context<Self>,
-    ) {
-        use crate::core::agent_hooks::HookTarget;
-
-        let Some(host_id) = self.settings.as_ref().map(|s| s.agent_hooks_host) else {
-            return;
-        };
-        let Some((host, home)) = self.agent_hooks_link(host_id, cx) else {
-            if let Some(s) = self.settings.as_mut() {
-                s.agent_hooks_note = Some((agent, Self::agent_hooks_offline_msg()));
-                s.agent_hooks_states = crate::ui::settings::AgentHooksView::Unavailable(
-                    Self::agent_hooks_offline_msg(),
-                );
-            }
-            cx.notify();
-            return;
-        };
-
-        if let Some(s) = self.settings.as_mut() {
-            s.agent_busy.insert(agent);
-            s.agent_touched.insert(agent);
         }
         cx.notify();
-        crate::ui::host_ops::HostOps::run(
-            host,
-            cx,
-            move |h| {
-                let target = match &home {
-                    Some(home) => HookTarget::remote(h, home.clone()),
-                    None => HookTarget::local(h).ok_or_else(|| {
-                        anyhow::anyhow!("{}", t(L10nKey::AppAgentHooksHomeDirUnresolved))
-                    })?,
-                };
-                if install {
-                    crate::core::agent_hooks::install_hooks(&target, agent)
-                } else {
-                    crate::core::agent_hooks::uninstall_hooks(&target, agent)
-                }
-            },
-            move |this, result, cx| {
-                if let Some(s) = this.settings.as_mut() {
-                    s.agent_busy.remove(&agent);
-                    s.agent_hooks_note = Some((
-                        agent,
-                        match result {
-                            Ok(outcome) => Self::agent_hooks_outcome_msg(&outcome),
-                            // Every sibling error names its action; this one
-                            // said only "Failed:", leaving the note that
-                            // reports it silent about which half of the
-                            // toggle had not happened.
-                            Err(e) => t_fmt(
-                                match install {
-                                    true => L10nKey::AppAgentHooksInstallFailed,
-                                    false => L10nKey::AppAgentHooksRemoveFailed,
-                                },
-                                &[("error", &e.to_string())],
-                            ),
-                        },
-                    ));
-                }
-                this.load_agent_hooks_states(cx);
-                cx.notify();
-            },
-        );
     }
 
     pub(crate) fn autoselect_settings_search(&mut self, cx: &mut Context<Self>) {
@@ -10217,9 +9264,6 @@ impl Render for Tty7App {
                 .on_action(cx.listener(|this, _: &ShowRightPanelSearch, _window, cx| {
                     this.set_right_panel_tab(crate::core::config::RightPanelTab::Search, cx)
                 }))
-                .on_action(cx.listener(|this, _: &ShowRightPanelGitHub, _window, cx| {
-                    this.set_right_panel_tab(crate::core::config::RightPanelTab::GitHub, cx)
-                }))
                 .on_action(
                     cx.listener(|this, _: &ScmToggleGraph, _window, cx| this.scm_toggle_graph(cx)),
                 )
@@ -10421,43 +9465,8 @@ impl Render for Tty7App {
                 .on_action(cx.listener(|this, _: &CopyPaneAddress, window, cx| {
                     this.copy_pane_address(window, cx)
                 }))
-                .on_action(cx.listener(|this, _: &MarkTabUnread, _window, cx| {
-                    this.mark_tab_unread(this.active, cx)
-                }))
                 .on_action(cx.listener(|this, _: &HibernateTab, window, cx| {
                     this.hibernate_tab(this.active, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ForkAgentSession, window, cx| {
-                    this.fork_active_pane_session(ForkPlacement::NewTab, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ForkAgentSessionRight, window, cx| {
-                    this.fork_focused_pane_session(Axis::Horizontal, false, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ForkAgentSessionLeft, window, cx| {
-                    this.fork_focused_pane_session(Axis::Horizontal, true, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ForkAgentSessionDown, window, cx| {
-                    this.fork_focused_pane_session(Axis::Vertical, false, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ForkAgentSessionUp, window, cx| {
-                    this.fork_focused_pane_session(Axis::Vertical, true, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &CopyAgentSessionId, window, cx| {
-                    this.copy_agent_session_id(this.active, window, cx)
-                }))
-                .on_action(
-                    cx.listener(|this, _: &NewAgentTab, window, cx| this.new_agent_tab(window, cx)),
-                )
-                .on_action(
-                    cx.listener(|this, _: &FocusNextAgentNeedingAttention, window, cx| {
-                        this.focus_next_agent_needing_attention(window, cx)
-                    }),
-                )
-                .on_action(cx.listener(|this, action: &LaunchAgent, window, cx| {
-                    this.launch_agent(action.agent, SpawnWhere::NewTab, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &SaveAgentLaunchArgs, window, cx| {
-                    this.save_agent_launch_args(window, cx)
                 }))
                 .on_action(cx.listener(|this, _: &ShowKeyboardShortcuts, window, cx| {
                     this.open_settings_section(SettingsSection::Keybindings, window, cx)
@@ -10591,48 +9600,6 @@ fn tab_to_session(tab: &Tab, cx: &App) -> SessionTab {
     }
 }
 
-fn agent_resume_command(
-    agent: &Option<crate::core::cli_agent::CLIAgent>,
-    session_id: Option<&str>,
-    launch_argv: Option<&[String]>,
-    view: &TerminalView,
-    cx: &App,
-) -> Option<String> {
-    if !cx.global::<Config>().restore_agent_sessions {
-        return None;
-    }
-    let agent = agent.as_ref()?;
-    let Some(session_id) = session_id else {
-        log::info!(
-            "{}'s pane had no captured session id; it comes back as a plain shell",
-            agent.display_name()
-        );
-        return None;
-    };
-    agent.restore_command(
-        session_id,
-        launch_argv,
-        pane_shell_program(view, cx).as_deref(),
-    )
-}
-
-/// The shell `view` is running, for deciding what a line typed into it may
-/// use. A pane spawned without an explicit shell got the configured one or,
-/// failing that, the login shell — but only a local pane got this machine's;
-/// a workspace pane's default lives on its host, so it stays unknown.
-fn pane_shell_program(view: &TerminalView, cx: &App) -> Option<String> {
-    if let Some(spec) = view.shell_spec() {
-        return Some(spec.program);
-    }
-    if view.workspace().is_some() || view.ssh_spec().is_some() || view.remote_context().is_some() {
-        return None;
-    }
-    Some(match &cx.global::<Config>().shell {
-        Some(shell) if !shell.program.trim().is_empty() => shell.program.clone(),
-        _ => crate::core::shells::login_shell(),
-    })
-}
-
 fn pane_to_session(pane: &Pane, cx: &App) -> SessionPane {
     match pane {
         Pane::Leaf(PaneSlot::Connecting(pending)) => {
@@ -10642,9 +9609,6 @@ fn pane_to_session(pane: &Pane, cx: &App) -> SessionPane {
                 pane_id: spawn.restore_pane,
                 shell: spawn.shell.clone(),
                 ssh_spec: None,
-                agent: spawn.agent,
-                agent_session_id: spawn.agent_session_id.clone(),
-                agent_launch_argv: spawn.agent_launch_argv.clone(),
             }
         }
         Pane::Leaf(PaneSlot::Ready(view)) => {
@@ -10667,9 +9631,6 @@ fn pane_to_session(pane: &Pane, cx: &App) -> SessionPane {
                 // reads, so the gap here costs nothing it can see.
                 shell: view.shell_spec(),
                 ssh_spec: view.ssh_spec(),
-                agent: view.agent(),
-                agent_session_id: view.agent_session().and_then(|s| s.session_id),
-                agent_launch_argv: view.agent_session().and_then(|s| s.launch_argv),
             }
         }
         Pane::Split {
@@ -10688,9 +9649,6 @@ fn pane_to_session(pane: &Pane, cx: &App) -> SessionPane {
             pane_id: None,
             shell: None,
             ssh_spec: None,
-            agent: None,
-            agent_session_id: None,
-            agent_launch_argv: None,
         },
     }
 }
@@ -10870,7 +9828,7 @@ fn asleep_tab(st: &SessionTab, home: Option<std::path::PathBuf>) -> Tab {
 }
 
 /// What to call a sleeping tab when the tree had nothing better to say: the
-/// first directory in its layout, and the agent in it if there was one.
+/// first directory in its layout.
 fn view_of_layout(
     id: tty7_core::core::machine::TabId,
     layout: &SessionPane,
@@ -10890,18 +9848,12 @@ fn view_of_layout(
         SessionPane::Leaf { cwd, .. } => cwd.as_ref().map(|p| p.display().to_string()),
         SessionPane::Split { .. } => None,
     });
-    let agent = all.iter().find_map(|leaf| match leaf {
-        SessionPane::Leaf { agent, .. } => *agent,
-        SessionPane::Split { .. } => None,
-    });
     tty7_core::core::tab_view::TabView {
         id,
         name: None,
         title: String::new(),
         osc_title: None,
         cwd,
-        agent,
-        status: None,
         live: false,
         panes: all.len(),
     }
@@ -10964,9 +9916,6 @@ fn session_to_pane(
             pane_id,
             shell,
             ssh_spec,
-            agent,
-            agent_session_id,
-            agent_launch_argv,
         } => {
             let same_daemon =
                 leaf_shares_the_window_daemon(workspace.is_some(), ssh_spec.is_some());
@@ -11016,27 +9965,6 @@ fn session_to_pane(
                     return None;
                 }
             };
-            match &view {
-                PaneSlot::Ready(terminal) if !terminal.read(cx).restored() => {
-                    if let Some(cmd) = agent_resume_command(
-                        agent,
-                        agent_session_id.as_deref(),
-                        agent_launch_argv.as_deref(),
-                        terminal.read(cx),
-                        cx,
-                    ) {
-                        terminal.read(cx).run_command_line(&cmd);
-                    }
-                }
-                PaneSlot::Ready(_) => {}
-                PaneSlot::Connecting(pending) => {
-                    pending.update(cx, |pending, _| {
-                        pending.spawn.agent = *agent;
-                        pending.spawn.agent_session_id = agent_session_id.clone();
-                        pending.spawn.agent_launch_argv = agent_launch_argv.clone();
-                    });
-                }
-            }
             Some(Pane::leaf(view))
         }
         SessionPane::Split { axis, ratio, a, b } => {
@@ -11087,9 +10015,6 @@ pub(crate) fn new_terminal(
         working_directory,
         restore_pane,
         shell,
-        agent: None,
-        agent_session_id: None,
-        agent_launch_argv: None,
         run_on_land: None,
         owner,
         font_size,
@@ -11161,22 +10086,6 @@ fn build_terminal_view(
     cx.subscribe_in(&view, window, |app, view, _: &ChildExited, window, cx| {
         app.on_child_exited(view.clone(), window, cx);
     })
-    .detach();
-    cx.subscribe_in(
-        &view,
-        window,
-        |app, _view, _: &crate::terminal::view::AgentSessionChanged, _window, cx| {
-            app.save_session(cx);
-        },
-    )
-    .detach();
-    cx.subscribe_in(
-        &view,
-        window,
-        |app, _view, ev: &crate::terminal::view::AgentDetected, _window, cx| {
-            app.note_agent_detected(ev.0, cx);
-        },
-    )
     .detach();
     cx.subscribe_in(
         &view,
@@ -11841,7 +10750,7 @@ mod tests {
     use super::close_reason;
     use super::{
         CloseReason, DOCUMENT_MIN_W, Dir, OpenedFrom, Pane, Rename, TERMINAL_MIN_W,
-        TITLE_BAR_BORDER, TITLE_BAR_HEIGHT, Tab, TabAgentSession, clear_window_override_values,
+        TITLE_BAR_BORDER, TITLE_BAR_HEIGHT, Tab, clear_window_override_values,
         close_prompt, document_column_px, inherited_start_dir, join_shell_args,
         leaf_shares_the_window_daemon, mru_order, native_ssh_pane_alive, one_slot_move,
         pane_free_for, parse_ssh_connect_input, parse_ssh_option_words, rename_outcome,
@@ -12151,11 +11060,6 @@ mod tests {
         let (pane_title, _) = close_prompt(false, &build);
         assert!(pane_title.contains("pane"), "{pane_title}");
         assert_ne!(title, pane_title);
-
-        let agent = CloseReason::Busy(PaneBusy::Agent("Claude Code"));
-        let (_, body) = close_prompt(true, &agent);
-        assert!(body.contains("Claude Code"), "{body}");
-        assert!(!body.contains("{agent}"), "the placeholder leaked: {body}");
 
         // A live SSH connection keeps its own wording rather than being folded
         // into the busy copy.
@@ -12503,73 +11407,6 @@ mod tests {
             !native_ssh_pane_alive(None, 4),
             "no listing: dial, don't guess"
         );
-    }
-
-    #[test]
-    fn a_fork_needs_a_command_an_id_and_a_local_pane() {
-        let session = |fork_label, session_id: Option<&str>, remote| TabAgentSession {
-            fork_label,
-            session_id: session_id.map(str::to_string),
-            remote,
-        };
-        assert!(session(Some("Fork Session"), Some("abc"), false).forkable());
-        assert!(
-            !session(None, Some("abc"), false).forkable(),
-            "an agent with no fork command is never forkable"
-        );
-        assert!(
-            !session(Some("Fork Session"), None, false).forkable(),
-            "no session id yet — the hooks haven't reported one"
-        );
-        assert!(
-            !session(Some("Fork Session"), Some("abc"), true).forkable(),
-            "a remote pane would fork the wrong machine's session"
-        );
-    }
-
-    #[gpui::test]
-    fn a_connecting_pane_saves_the_agent_it_is_rebuilding(cx: &mut gpui::TestAppContext) {
-        use crate::core::cli_agent::CLIAgent;
-        use crate::core::session::SessionPane;
-        use crate::ui::pane::{Pane, PaneSlot};
-        use crate::ui::pending_pane::{PendingPane, PendingSpawn};
-        use gpui::AppContext as _;
-
-        cx.update(|cx| {
-            let pending = cx.new(|cx| {
-                PendingPane::new(
-                    "build-box",
-                    PendingSpawn {
-                        workspace: None,
-                        working_directory: Some(std::path::PathBuf::from("/work")),
-                        restore_pane: Some(7),
-                        shell: None,
-                        agent: Some(CLIAgent::Claude),
-                        agent_session_id: Some("sid-abc".to_string()),
-                        agent_launch_argv: Some(vec!["claude".to_string()]),
-                        run_on_land: None,
-                        owner: None,
-                        font_size: 14.0,
-                    },
-                    cx,
-                )
-            });
-            let saved = super::pane_to_session(&Pane::leaf(PaneSlot::Connecting(pending)), cx);
-            let SessionPane::Leaf {
-                pane_id,
-                agent,
-                agent_session_id,
-                agent_launch_argv,
-                ..
-            } = saved
-            else {
-                panic!("a leaf saves as a leaf");
-            };
-            assert_eq!(pane_id, Some(7), "the id it is re-attaching to");
-            assert_eq!(agent, Some(CLIAgent::Claude));
-            assert_eq!(agent_session_id.as_deref(), Some("sid-abc"));
-            assert_eq!(agent_launch_argv, Some(vec!["claude".to_string()]));
-        });
     }
 
     #[test]
@@ -14470,9 +13307,6 @@ mod tab_focus_memory_tests {
                     working_directory: None,
                     restore_pane: None,
                     shell: None,
-                    agent: None,
-                    agent_session_id: None,
-                    agent_launch_argv: None,
                     run_on_land: None,
                     owner: None,
                     font_size: 14.,
@@ -14932,34 +13766,3 @@ mod hibernate_gpui_tests {
     }
 }
 
-/// What each host's last session scan found: what the Sessions tab shows
-/// while the next scan runs, so it does not open empty.
-static LAST_SESSIONS: std::sync::LazyLock<
-    std::sync::Mutex<
-        std::collections::HashMap<
-            crate::ui::host_ops::HostId,
-            Vec<crate::core::agent_history::PastSession>,
-        >,
-    >,
-> = std::sync::LazyLock::new(Default::default);
-
-fn last_sessions(
-    host: crate::ui::host_ops::HostId,
-) -> Vec<crate::core::agent_history::PastSession> {
-    LAST_SESSIONS
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .get(&host)
-        .cloned()
-        .unwrap_or_default()
-}
-
-fn remember_sessions(
-    host: crate::ui::host_ops::HostId,
-    found: Vec<crate::core::agent_history::PastSession>,
-) {
-    LAST_SESSIONS
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(host, found);
-}

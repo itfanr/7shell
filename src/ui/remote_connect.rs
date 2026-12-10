@@ -380,25 +380,7 @@ pub fn connect_blocking(
         )
     })?;
     let home = host.home();
-    refresh_agent_hooks_once(&host, &home);
     Ok(Connected { host, home, rows })
-}
-
-static HOOKS_REFRESHED: Mutex<Vec<HostId>> = Mutex::new(Vec::new());
-
-fn refresh_agent_hooks_once(host: &Arc<RemoteHost>, home: &std::path::Path) {
-    let id = host.id();
-    match HOOKS_REFRESHED.lock() {
-        Ok(mut seen) if !seen.contains(&id) => seen.push(id),
-        _ => return,
-    }
-    let (host, home) = (Arc::clone(host), home.to_path_buf());
-    std::thread::spawn(move || {
-        let refreshed = crate::core::agent_hooks::refresh_remote_hooks(&*host, home);
-        if refreshed > 0 {
-            log::info!("refreshed {refreshed} stale agent hook integration(s) on {id:?}");
-        }
-    });
 }
 
 #[cfg(unix)]

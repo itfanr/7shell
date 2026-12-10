@@ -43,39 +43,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsDefinedIn => "定义于",
         L10nKey::SettingsConnectInNewTab => "在新标签页中连接",
         L10nKey::SettingsCopied => "已复制",
-        L10nKey::SettingsNavMobile => "手机",
-        L10nKey::SettingsMobileAccess => "允许手机访问",
-        L10nKey::SettingsMobileAccessDesc => {
-            "配对过的手机可以查看并操作这台电脑上的窗格，关掉所有窗口也可以。连接端到端加密。"
-        }
-        L10nKey::SettingsMobileStatusStarting => "正在启动…",
-        L10nKey::SettingsMobileStatusFailed => "未运行：{error}",
-        L10nKey::SettingsMobileStartFailed => "手机访问没能启动：{error}",
-        L10nKey::SettingsMobileNoAnswer => {
-            "tty7 server 没有启动它。请在 设置 → 关于 中重启 server 后再试。"
-        }
-        L10nKey::SettingsMobilePair => "配对手机",
-        L10nKey::SettingsMobileShowCode => "显示配对码",
-        L10nKey::SettingsMobilePairDesc => "生成一个一次性配对码，给手机上的 tty7 app 用。",
-        L10nKey::SettingsMobilePairNeedsAccess => "请先打开手机访问。",
-        L10nKey::SettingsMobilePairScan => {
-            "用手机相机对准它，或在 tty7 app 里扫描，或者复制配对码粘贴过去。"
-        }
-        L10nKey::SettingsMobilePairValid => "{time} 后失效，只能配对一台手机。",
-        L10nKey::SettingsMobileNewCode => "换一个配对码",
-        L10nKey::SettingsMobilePairExpired => "这个配对码已过期。生成一个新的再配对。",
-        L10nKey::SettingsMobilePairTried => {
-            "这个配对码已被尝试过，不能再用了 —— 可能是输错了，或者连接中途断了。生成一个新的再配对。"
-        }
-        L10nKey::SettingsMobilePairReplaced => "已有更新的配对码替换了它。生成一个新的再配对。",
-        L10nKey::SettingsMobileCopyCode => "复制配对码",
-        L10nKey::SettingsMobilePaired => "已与 {name} 配对。",
-        L10nKey::SettingsMobilePhones => "已配对的手机",
-        L10nKey::SettingsMobileNoPhones => "还没有配对过手机。",
-        L10nKey::SettingsMobileUnpair => "取消配对",
-        L10nKey::SettingsSearchMobileKeywords => {
-            "手机 移动 iphone android ipad 配对 二维码 远程 访问"
-        }
         L10nKey::SettingsCopySshCommand => "复制 ssh 命令",
         L10nKey::SettingsStoredInTty7 => "保存在 tty7 设置中",
         L10nKey::SettingsClickAgainToRemove => "再次点击以删除",
@@ -83,16 +50,11 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsEditHost => "编辑",
         L10nKey::SettingsLive => "已连接",
         L10nKey::SettingsPressKeysShort => "按下按键…",
-        L10nKey::SettingsSearchAgents => "搜索 Agent",
         L10nKey::SettingsConnectedMachines => "已连接",
         L10nKey::SettingsInstalledCount => "已安装 {count} 个",
         L10nKey::SettingsMachine => "机器",
         L10nKey::SettingsMachineLocalDesc => "钩子按机器安装。远程机器在连接期间会出现在这里。",
         L10nKey::SettingsMachineRemoteDesc => "通过当前与 {name} 的连接安装。",
-        L10nKey::SettingsAgentsInstalledSummary => "已安装 {count} / {total}",
-        L10nKey::SettingsNoAgentsInstalled => "这台机器上还没有安装 Agent 钩子。",
-        L10nKey::SettingsNoAgentsMatch => "没有与“{query}”匹配的 Agent",
-        L10nKey::SettingsMoreAgents => "还有 {count} 个可用 Agent",
         L10nKey::SettingsShowInstalledOnly => "只显示已安装",
         L10nKey::SettingsWorking => "处理中…",
         L10nKey::SettingsUpdateAvailable => "有可用更新",
@@ -146,7 +108,7 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SearchTabSymbols => "符号",
         L10nKey::SearchPlaceholderAll => "搜索文件、操作、终端和主机…",
         L10nKey::SearchPlaceholderActions => "搜索命令…",
-        L10nKey::SearchPlaceholderTerminals => "搜索已打开的标签页、Shell 和 Agent…",
+        L10nKey::SearchPlaceholderTerminals => "搜索已打开的标签页和 Shell…",
         L10nKey::SearchPlaceholderHosts => "搜索主机，或输入 user@host 连接…",
         L10nKey::SearchPlaceholderSymbols => "跳转到本文件中的符号…",
         L10nKey::SearchSymbolsNone => "此文件中没有符号",
@@ -163,18 +125,10 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SearchFilesCapped => "大型项目——只搜索前 {count} 个文件",
         L10nKey::CmdGoToFile => "转到文件…",
         L10nKey::SearchTabSessions => "会话",
-        L10nKey::SearchPlaceholderSessions => "搜索历史 Agent 会话…",
-        L10nKey::SearchSessionsEmptyHint => "这里列出本机上各编码 agent 的历史会话。",
         L10nKey::SearchSectionSessionsHere => "在 {dir}",
         L10nKey::SearchSectionSessionsRecent => "最近",
         L10nKey::AppSessionNotResumable => "{name} 不支持按 ID 恢复会话。",
         L10nKey::AppSessionDirectoryGone => "会话所在的目录已不存在：{path}",
-        L10nKey::SearchSessionActions => "选择要对这个会话执行的操作…",
-        L10nKey::SessionActionsHint => "操作",
-        L10nKey::SessionActionResume => "恢复",
-        L10nKey::SessionActionResumeSubtitle => "在它原来的目录里开新标签页继续",
-        L10nKey::SessionActionHide => "从列表中移除",
-        L10nKey::SessionActionHideSubtitle => "agent 自己的历史记录不受影响",
         L10nKey::SearchMoreIn => "{tab}中还有 {count} 项",
         L10nKey::SearchNoResults => "没有结果",
         L10nKey::SearchSectionNewTerminal => "新建终端",
@@ -233,7 +187,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::ClosePaneBusyTitle => "关闭这个窗格？",
         L10nKey::CloseTabBusyTitle => "关闭这个标签页？",
         L10nKey::CloseBusyCommandBody => "{what} 还在运行，关闭会终止它。",
-        L10nKey::CloseBusyAgentBody => "{agent} 还在工作，关闭会中断这一轮。",
         L10nKey::CloseIdleBody => "里面的 shell 也会随之结束。",
         L10nKey::CloseTabsTitle => "关闭 {count} 个标签页？",
         L10nKey::CloseTabsBody => "里面的 shell 也会一并结束。",
@@ -242,7 +195,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsNavTerminal => "终端",
         L10nKey::SettingsNavInput => "键盘与鼠标",
         L10nKey::SettingsNavSsh => "SSH",
-        L10nKey::SettingsNavAgents => "集成",
         L10nKey::SettingsNavKeybindings => "快捷键",
         L10nKey::SettingsNavAbout => "关于",
         L10nKey::SettingsHeader => "设置",
@@ -601,11 +553,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsKeyboard => "键盘",
         L10nKey::SettingsOptionAsMeta => "Option (⌥) 作为 Meta",
         L10nKey::SettingsOptionAsMetaDesc => "⌥+按键 作为 Meta，如 ⌥B 后退一词。",
-        L10nKey::SettingsAgentsIntro => "Agent 钩子",
-        L10nKey::SettingsAgentsIntroDesc => {
-            "安装 hook 后，agent 的状态（进行中 / 等待中 / 已完成）会显示在标签栏。"
-        }
-        L10nKey::SettingsReadingAgentConfig => "正在读取这台机器的 AI agent 配置…",
         L10nKey::SettingsStatusNotInstalled => "未安装",
         L10nKey::SettingsStatusInstalled => "已安装",
         L10nKey::SettingsStatusOutdated => "已过时",
@@ -641,7 +588,7 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsRestoreLastLayout => "恢复上次布局",
         L10nKey::SettingsRestoreLastLayoutDesc => "启动时恢复上次的标签页、分屏和目录。",
         L10nKey::SettingsShowTrayIcon => "显示托盘图标",
-        L10nKey::SettingsShowTrayIconDesc => "agent 等待输入时提醒，可跳到对应窗格。",
+        L10nKey::SettingsShowTrayIconDesc => "在系统托盘显示 tty7 图标。",
         L10nKey::SettingsTabs => "标签页",
         L10nKey::SettingsNewTabPosition => "新标签页位置",
         L10nKey::SettingsNewTabPositionDesc => "新打开的标签页插入的位置。",
@@ -696,7 +643,7 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::KeybindForkSessionDown => "向下 Fork 会话",
         L10nKey::KeybindForkSessionUp => "向上 Fork 会话",
         L10nKey::SettingsAboutDesc1 => {
-            "为长时间工作打造的终端工作台。会话不随窗口关闭而结束，远程主机用起来和本地一样，编程 agent 的状态直接显示在侧栏里。"
+            "为长时间工作打造的终端工作台。会话不随窗口关闭而结束，远程主机用起来和本地一样。"
         }
         L10nKey::SettingsDefaultTerminal => "默认终端",
         L10nKey::SettingsDefaultTerminalDesc => {
@@ -781,38 +728,13 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsCheckUpdatesOnLaunch => "启动时检查更新",
         L10nKey::SettingsCommandLine => "命令行",
         L10nKey::SettingsCommandLineDesc => "把 tty7 命令加入 PATH，下次启动生效。",
-        L10nKey::SettingsInstallCliOnPath => "将 tty7 命令安装到 PATH",
         L10nKey::SettingsServer => "tty7 server",
         L10nKey::SettingsServerDesc => "让终端会话在后台持续运行。",
         L10nKey::SettingsRestartServer => "重启 tty7 server…",
         L10nKey::SettingsAppHttpProxy => "更新代理",
         L10nKey::SettingsAppHttpProxyDesc => "仅用于 tty7 的更新检查，留空跟随系统。",
         L10nKey::SettingsAppHttpProxyInvalid => "不是有效的代理地址，该值未保存。",
-        L10nKey::SettingsAgentClaudeCode => "Claude Code",
-        L10nKey::SettingsAgentCodex => "Codex",
-        L10nKey::SettingsAgentTraeCode => "TraeCode",
-        L10nKey::SettingsAgentCopilotCli => "Copilot CLI",
-        L10nKey::SettingsAgentOpencode => "OpenCode",
-        L10nKey::SettingsAgentPi => "Pi",
-        L10nKey::SettingsAgentGrokBuild => "Grok Build",
-        L10nKey::SettingsAgentOhMyPi => "Oh My Pi",
-        L10nKey::SettingsAgentGemini => "Gemini",
-        L10nKey::SettingsAgentDroid => "Droid",
-        L10nKey::SettingsAgentQwenCode => "Qwen Code",
-        L10nKey::SettingsAgentGoose => "Goose",
-        L10nKey::SettingsAgentKimiCode => "Kimi Code",
-        L10nKey::SettingsAgentQoderCLI => "Qoder CLI",
-        L10nKey::SettingsAgentCrush => "Crush",
-        L10nKey::SettingsAgentCodeBuddy => "CodeBuddy",
-        L10nKey::SettingsAgentCursorCli => "Cursor CLI",
-        L10nKey::SettingsAgentPrimeAgent => "Prime Agent",
-        L10nKey::SettingsAgentAntigravity => "Antigravity",
-        L10nKey::SettingsAgentEmpryo => "Empryo",
-        L10nKey::SettingsAgentJcode => "jcode",
-        L10nKey::SettingsAgentMuse => "Muse Code",
         L10nKey::SettingsMuseManualInstall => "需要手动安装",
-        L10nKey::AppAgentHooksMuseManualInstall => "请在目标机器上运行: {command}",
-        L10nKey::SettingsAgentQoderCn => "Qoder CN CLI",
         L10nKey::SettingsSearchAboutKeywords => {
             "关于 版本 许可证 致谢 构建 更新 检查 github about version license credits update"
         }
@@ -835,21 +757,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
             "模糊 毛玻璃 半透明 窗口 背景 blur frosted vibrancy window background"
         }
         L10nKey::SettingsSearchBoldFontKeywords => "粗体 字体粗细 字重 bold font weight typeface",
-        L10nKey::SettingsSearchClaudeCodeKeywords => {
-            "Claude Code agent 集成 hook 安装 卸载 状态 会话 claude agent integration hooks install"
-        }
-        L10nKey::SettingsSearchCodexKeywords => {
-            "Codex agent 集成 hook 安装 OpenAI codex agent integration hooks install"
-        }
-        L10nKey::SettingsSearchTraeCodeKeywords => {
-            "TraeCode traecli traex agent 集成 hook 安装 agent integration hooks install"
-        }
-        L10nKey::SettingsSearchCommandLineToolKeywords => {
-            "命令行工具 cli tty7 路径 shell 命令 安装 符号链接 terminal command line tool"
-        }
-        L10nKey::SettingsSearchCopilotCliKeywords => {
-            "Copilot CLI agent 集成 hook 安装 GitHub copilot agent integration hooks install"
-        }
         L10nKey::SettingsSearchCopyOnSelectKeywords => {
             "选中即复制 复制 剪贴板 选择 鼠标 copy on select clipboard yank"
         }
@@ -892,9 +799,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsSearchForwardSshLoopbackLinksKeywords => {
             "SSH回环链接 端口转发 隧道 localhost 转发 自动转发 端口检测 forward ssh loopback links tunnel ports"
         }
-        L10nKey::SettingsSearchGrokBuildKeywords => {
-            "Grok Build agent 集成 hook 安装 xai grok build agent integration hooks install"
-        }
         L10nKey::SettingsSearchHideMouseWhileTypingKeywords => {
             "输入时隐藏鼠标 隐藏鼠标 指针 自动隐藏 hide mouse typing cursor pointer autohide"
         }
@@ -933,52 +837,8 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsSearchOpenFilesWithKeywords => {
             "打开文件 链接 编辑器 命令 外部应用 路径 行号 列号 open files editor command path line column"
         }
-        L10nKey::SettingsSearchOpencodeKeywords => {
-            "OpenCode agent 集成 插件 安装 opencode agent integration plugin install"
-        }
         L10nKey::SettingsSearchOptionAsMetaKeywords => {
             "Option作为Meta 修饰键 alt option meta 转义 escape macos keyboard modifier"
-        }
-        L10nKey::SettingsSearchOhMyPiKeywords => {
-            "Oh My Pi agent 集成 扩展 安装 omp oh my pi agent integration extension install"
-        }
-        L10nKey::SettingsSearchGeminiKeywords => {
-            "Gemini agent 集成 钩子 安装 gemini google agent integration hooks install"
-        }
-        L10nKey::SettingsSearchDroidKeywords => {
-            "Droid agent 集成 钩子 安装 droid factory agent integration hooks install"
-        }
-        L10nKey::SettingsSearchQwenCodeKeywords => {
-            "Qwen Code 通义千问 agent 集成 钩子 安装 qwen code agent integration hooks install"
-        }
-        L10nKey::SettingsSearchGooseKeywords => {
-            "Goose agent 集成 钩子 插件 安装 goose agent integration hooks plugin install"
-        }
-        L10nKey::SettingsSearchKimiCodeKeywords => {
-            "Kimi Code 月之暗面 agent 集成 钩子 安装 kimi code moonshot agent integration hooks install"
-        }
-        L10nKey::SettingsSearchQoderCLIKeywords => "Qoder CLI agent 集成 钩子 安装 qoder qodercli",
-        L10nKey::SettingsSearchCrushKeywords => "Crush agent 集成 钩子 安装 crush",
-        L10nKey::SettingsSearchCodeBuddyKeywords => {
-            "CodeBuddy 腾讯云代码助手 agent 集成 钩子 安装 codebuddy cbc tencent"
-        }
-        L10nKey::SettingsSearchCursorCliKeywords => {
-            "Cursor CLI agent 集成 钩子 安装 cursor cursor-agent"
-        }
-        L10nKey::SettingsSearchPrimeAgentKeywords => {
-            "Prime Agent agent 集成 扩展 安装 prime prime-agent primeintellect"
-        }
-        L10nKey::SettingsSearchEmpryoKeywords => "Empryo agent 集成 钩子 安装 empryo",
-        L10nKey::SettingsSearchJcodeKeywords => "jcode agent 集成 钩子 安装 jcode",
-        L10nKey::SettingsSearchMuseKeywords => "Muse Code agent 集成 钩子 插件 安装 muse meta",
-        L10nKey::SettingsSearchAntigravityKeywords => {
-            "Antigravity agent 集成 钩子 安装 antigravity agy google"
-        }
-        L10nKey::SettingsSearchQoderCnKeywords => {
-            "Qoder CN CLI 国内版 agent 集成 钩子 安装 qodercn qoderclicn qoder-cn qoder"
-        }
-        L10nKey::SettingsSearchPiKeywords => {
-            "Pi agent 集成 扩展 安装 pi agent integration extension install"
         }
         L10nKey::SettingsSearchPortForwardingKeywords => {
             "端口转发 SSH 隧道 本地 远程 动态 SOCKS 转发 port forwarding ssh tunnel local remote"
@@ -1139,7 +999,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::FileTreeContextCdHere => "cd 到此处",
         L10nKey::FileTreeContextPinAsGroup => "固定为分组",
         L10nKey::FileTreeContextInsertPath => "在终端中插入路径",
-        L10nKey::FileTreeContextAttachAgent => "附加到 agent",
         L10nKey::FileTreeContextNewFile => "新建文件",
         L10nKey::FileTreeContextNewFolder => "新建文件夹",
         L10nKey::FileTreeContextRename => "重命名",
@@ -1302,7 +1161,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::PanelScmTitle => "更改",
         L10nKey::PanelFilesTitle => "文件",
         L10nKey::PanelSearchTitle => "搜索",
-        L10nKey::PanelGitHubTitle => "GitHub",
         L10nKey::PanelNoSession => "没有活动会话。",
         L10nKey::PanelNoSessionHint => "打开一个标签页以在此处查看其 shell、目录和进程。",
         L10nKey::PanelNoWorkingDirectory => "没有工作目录。",
@@ -1332,9 +1190,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::PanelSsh => "ssh",
         L10nKey::PanelBranch => "分支",
         L10nKey::PanelChangesRow => "变更",
-        L10nKey::PanelAgentWorking => "进行中",
-        L10nKey::PanelAgentWaiting => "等待中",
-        L10nKey::PanelAgentDone => "已完成",
         L10nKey::PanelRevealInFinder => "在访达中显示",
         L10nKey::PanelOpenFolder => "打开文件夹",
         L10nKey::PanelOpenInBrowser => "在浏览器中打开",
@@ -1584,9 +1439,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::RemoteNoRouteToHost => "tty7 已无法到达 {machine}",
         L10nKey::RemoteMachineTreeUnexpectedReply => "获取机器树时收到意外响应：{reply}",
         L10nKey::RemoteMismatchVersionFromExe => "{version}（来自 {exe}）",
-        L10nKey::AppNoRunningCodingAgent => {
-            "未找到运行中的编码 agent——请先在某个窗格中启动一个（claude、codex 等）。"
-        }
         L10nKey::SwitcherThisComputer => "本机",
         L10nKey::SwitcherStartingServer => "正在启动 tty7 server…",
         L10nKey::SwitcherDownloadingServerWithTotal => "正在下载 tty7 server… {done} / {total}",
@@ -1652,7 +1504,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdGroupGit => "Git",
         L10nKey::CmdGroupTerminal => "终端",
         L10nKey::CmdGroupSsh => "SSH",
-        L10nKey::CmdGroupAgents => "Agents",
         L10nKey::CmdGroupApplication => "应用",
         L10nKey::CmdNewTab => "新标签页",
         L10nKey::CmdNewWindow => "新建窗口",
@@ -1687,22 +1538,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdCopyWorkingDirectory => "复制工作目录",
         L10nKey::CmdCopyPaneAddress => "复制面板地址",
         L10nKey::CmdCopyPaneAddressSubtitle => "当前面板的 %id，可直接用于 tty7 send/capture",
-        L10nKey::CmdCopySessionId => "复制会话 ID",
-        L10nKey::CmdCopySessionIdSubtitle => "编码 agent 自身的会话 ID",
-        L10nKey::CmdNewAgentTab => "新建 Agent 标签页",
-        L10nKey::CmdNewAgentTabSubtitle => "在新标签页中打开上次使用的编码 agent",
-        L10nKey::CmdNextAgentNeedingAttention => "Agent：跳到下一个需要处理的 agent",
-        L10nKey::CmdNextAgentNeedingAttentionSubtitle => {
-            "先是等待中的 agent（等得最久的在前），再是未读的已完成回合"
-        }
-        L10nKey::AppNoAgentNeedsAttention => "已打开的窗口中没有需要你处理的 agent。",
-        L10nKey::AgentWaitingFor => "已等待 {age}",
-        L10nKey::AgeUnderMinute => "不到 1 分钟",
-        L10nKey::AgeMinutes => "{count} 分钟",
-        L10nKey::AgeHours => "{count} 小时",
-        L10nKey::AgeDays => "{count} 天",
-        L10nKey::CmdForkSession => "Fork 会话",
-        L10nKey::CmdForkSessionSubtitle => "将此 agent 会话 fork 到新标签页",
         L10nKey::CmdMarkTabAsUnread => "将标签页标记为未读",
         L10nKey::CmdHibernateTab => "休眠标签页",
         L10nKey::CmdHibernateTabSubtitle => "停止其中的进程以释放内存，选中即可唤醒",
@@ -1730,7 +1565,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdRightPanelChanges => "右侧面板：变更",
         L10nKey::CmdRightPanelFiles => "右侧面板：文件",
         L10nKey::CmdRightPanelSearch => "右侧面板：搜索",
-        L10nKey::CmdRightPanelGitHub => "右侧面板：GitHub",
         L10nKey::CmdChangeTheme => "更改主题…",
         L10nKey::CmdResetFontSize => "重置字号",
         L10nKey::CmdEnterFullScreen => "进入全屏",
@@ -1764,27 +1598,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdGitFetch => "Git：获取",
         L10nKey::CmdGitToggleGraph => "Git：显示 / 隐藏提交历史",
         L10nKey::CmdFindInTerminal => "在终端中查找…",
-        L10nKey::CmdToggleComposer => "切换消息输入框",
-        L10nKey::ComposerModeDefault => "编辑前询问",
-        L10nKey::ComposerModeAcceptEdits => "自动接受编辑",
-        L10nKey::ComposerModePlan => "计划模式",
-        L10nKey::ComposerModeBypass => "跳过权限确认",
-        L10nKey::ComposerModeAuto => "自动模式",
-        L10nKey::ComposerModeTip => "权限模式  ·  Shift+Tab 切换",
-        L10nKey::ComposerModel => "模型",
-        L10nKey::ComposerModelTip => "切换模型",
-        L10nKey::ComposerModelDefault => "默认（推荐）",
-        L10nKey::ComposerEffort => "推理强度",
-        L10nKey::ComposerEffortTip => "推理强度  ·  点击切换",
-        L10nKey::ComposerPlaceholder => "给 {agent} 发消息   ·   @ 文件   / 命令",
-        L10nKey::ComposerPlaceholderFiles => "给 {agent} 发消息   ·   @ 文件",
-        L10nKey::ComposerSendTip => "发送（Enter）  ·  Shift+Enter 换行",
-        L10nKey::ComposerAttach => "附加文件或图片",
-        L10nKey::ComposerMenuCommands => "命令",
-        L10nKey::ComposerMenuFiles => "文件",
-        L10nKey::ComposerCmdProject => "项目命令",
-        L10nKey::ComposerCmdUser => "用户命令",
-        L10nKey::ComposerAgentAsking => "{agent} 正在等你回答，请先在终端里回答再发送。",
         L10nKey::CmdFindNext => "查找下一个",
         L10nKey::CmdFindPrevious => "查找上一个",
         L10nKey::CmdCopy => "复制",
@@ -1800,10 +1613,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdSshSaveConnection => "SSH：将当前连接保存为主机…",
         L10nKey::CmdSshSaveConnectionSubtitle => "把这条连接存成一个主机配置。",
         L10nKey::CmdSshConnectWithInput => "SSH：连接 {input}",
-        L10nKey::CmdAgentSendSelection => "Agent：发送选区",
-        L10nKey::CmdAgentSendSelectionSubtitle => "选区 → 运行中的编码 agent",
-        L10nKey::CmdAgentSendGitDiffForReview => "Agent：发送 git diff 以供审查",
-        L10nKey::CmdAgentSendGitDiffSubtitle => "git diff → 运行中的编码 agent",
         L10nKey::CmdSettings => "设置…",
         L10nKey::CmdKeyboardShortcuts => "快捷键",
         L10nKey::CmdAboutTty7 => "关于 tty7",
@@ -1873,9 +1682,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::PaneDragHandleTooltip => "拖动可把这个窗格挪到别处",
         L10nKey::AppWorktreeRemoved => "已删除 worktree“{branch}”",
         L10nKey::AppWorktreeRemoveFailed => "删除 worktree 失败：{error}",
-        L10nKey::WorktreePromptAgent => "启动",
-        L10nKey::WorktreePromptShell => "终端",
-        L10nKey::WorktreePromptTask => "任务",
         L10nKey::WorktreePromptSetup => "先运行 .tty7/setup",
         L10nKey::WorktreePromptSetupHint => {
             "没有 .tty7/setup。加一个，新 worktree 就会先运行 `{command}`"
@@ -1890,7 +1696,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::AppWorktreeRemovedBranchKept => {
             "已删除 worktree；分支“{branch}”有未合并的提交，已保留"
         }
-        L10nKey::AppPaneNoCodingAgent => "此窗格未运行编码 agent",
         L10nKey::AppForkNoCommand => "tty7 没有用于 {name} 的 fork 命令",
         L10nKey::AppForkLocalOnly => "无法在 SSH 或 WSL 会话里 fork {name} 会话",
         L10nKey::AppForkNoSessionId => {
@@ -1902,13 +1707,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::AppNothingSelected => "未选择任何内容——请先选择一些终端输出。",
         L10nKey::AppPaneNoKnownDirectory => "此窗格没有已知的目录。",
         L10nKey::AppNoUncommittedChanges => "{cwd} 中没有未提交的更改（或不是 git 仓库）。",
-        L10nKey::AppCmdAgentLaunchTitle => "Agent：{name}",
-        L10nKey::AppNoAgentOnPath => "在本机 PATH 中未找到编码 agent",
-        L10nKey::AppNoAgentSeenHere => {
-            "此工作区还没有运行过编码 agent——手动启动一次后，这里就会列出它"
-        }
-        L10nKey::AppAgentLaunchSaved => "{name} 以后将以此命令启动：{command}",
-        L10nKey::AppAgentLaunchArgsUnknown => "{name} 未报告其启动参数",
         L10nKey::AppCmdShellTitle => "Shell：{title}",
         L10nKey::AppPlaceholderDescription => "描述",
         L10nKey::AppPlaceholderSshQuickConnect => "user@host  或  user@host:port",
@@ -1936,27 +1734,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::AppThemeAnsiBrightMagenta => "亮洋红色",
         L10nKey::AppThemeAnsiBrightCyan => "亮青色",
         L10nKey::AppThemeAnsiBrightWhite => "亮白色",
-        L10nKey::AppAgentHooksThisComputer => "本机",
-        L10nKey::AppAgentHooksRemoteMachine => "远程机器",
-        L10nKey::AppAgentHooksNoHomeDir => {
-            "tty7 无法确定这台计算机的主目录，因此没有可安装的位置。"
-        }
-        L10nKey::AppAgentHooksOffline => {
-            "未连接到这台机器，因此无法读取或写入其 agent 配置。请在其上打开一个工作区后再回来。"
-        }
-        L10nKey::AppAgentHooksHomeDirUnresolved => "无法解析主目录",
-        L10nKey::AppAgentHooksInstalled => "已安装",
-        L10nKey::AppAgentHooksInstalledEnableCodexThere => {
-            "已安装，还需要在那台机器上运行一次 `codex features enable hooks`"
-        }
-        L10nKey::AppAgentHooksInstalledCodexEnableFailed => {
-            "已安装，但无法运行 `codex features enable hooks`（{error}）—— 请手动运行一次"
-        }
-        L10nKey::AppAgentHooksRemoved => "已移除",
-        L10nKey::AppAgentHooksNothingInstalled => "没有安装任何内容，无需移除",
-        L10nKey::AppAgentHooksNoTty7Hooks => "没有找到 tty7 钩子，无需移除",
-        L10nKey::AppAgentHooksInstallFailed => "无法安装钩子：{error}",
-        L10nKey::AppAgentHooksRemoveFailed => "无法移除钩子：{error}",
         L10nKey::AppKeybindingDisplacedNote => {
             "{action} 占用了原属于 {previous} 的快捷键，{previous} 现在没有快捷键了。"
         }
@@ -2014,8 +1791,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::PaneTitleDisconnected => "{title} — 已断开",
         L10nKey::PaneTitleProcessExited => "{title} — 进程已退出",
         L10nKey::LoopbackForwardFailed => "无法转发 :{port}——{error}",
-        L10nKey::TrayTooltipAgents => "tty7：{parts}",
-        L10nKey::TrayAgentSep => "、",
         L10nKey::CursorShapeBlock => "块状",
         L10nKey::CursorShapeBar => "竖线",
         L10nKey::CursorShapeUnderline => "下划线",
@@ -2062,9 +1837,7 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::AppMenuRenameTab => "重命名标签页…",
         L10nKey::AppMenuCopyWorkingDirectory => "复制工作目录",
         L10nKey::AppMenuCopyPaneAddress => "复制面板地址",
-        L10nKey::AppMenuCopySessionId => "复制会话 ID",
         L10nKey::AppMenuForkSession => "Fork 会话",
-        L10nKey::AppMenuSaveAgentLaunchArgs => "将当前启动参数设为默认",
         L10nKey::AppMenuClosePaneTab => "关闭",
         L10nKey::AppMenuCloseOtherTabs => "关闭其他标签页",
         L10nKey::AppMenuCloseTabsRight => "关闭右侧标签页",
@@ -2107,14 +1880,8 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::WindowUntitled => "未命名",
         L10nKey::TrayShowTty7 => "显示 tty7",
         L10nKey::TrayNotifications => "通知",
-        L10nKey::TrayAgentNeedsInput => "需要输入",
-        L10nKey::AgentStatusWorking => "运行中",
-        L10nKey::AgentStatusWaiting => "需要输入",
-        L10nKey::AgentStatusDone => "已完成",
         L10nKey::NotifyCommandFinished => "命令运行完成，用时 {secs} 秒",
         L10nKey::NotifyCommandFinishedWithCommand => "{command} 已完成，用时 {secs} 秒",
-        L10nKey::NotifyAgentFinished => "已完成，用时 {secs} 秒",
-        L10nKey::NotifyAgentWaiting => "等待你的输入",
         L10nKey::NotifyTurnFinished => "本轮已完成",
         L10nKey::TabTooltipMore => "更多",
         L10nKey::TabTooltipShowSidebar => "显示侧栏",
@@ -2127,7 +1894,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::TabMenuAddHost => "添加 SSH 主机…",
         L10nKey::TabMenuAllHosts => "所有 SSH 主机…",
         L10nKey::TabMenuOtherShells => "其他 Shell…",
-        L10nKey::TabMenuOtherAgents => "其他 Agent…",
         L10nKey::TabMenuSplitHint => "按住 {key} 可分屏打开",
         L10nKey::TabUnnamedShell => "终端 {n}",
         L10nKey::ShellDefault => "默认",
@@ -2150,83 +1916,16 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::TabContextCloseTab => "关闭标签页",
         L10nKey::TerminalContextClear => "清屏",
         L10nKey::TabContextCloseTabsBelow => "关闭下方标签页",
-        L10nKey::AppAgentHooksOpFailed => "失败：{error}",
         L10nKey::AppMenuEnterFullscreen => "进入全屏",
         L10nKey::HomeTimeOverWeekAgo => "一周多前",
         L10nKey::Search => "搜索",
         L10nKey::SettingsDaemonStaleRestart => "重启 tty7 server",
         L10nKey::SettingsNoneLower => "无",
         L10nKey::SettingsSearchCommandLineToolTitle => "命令行工具",
-        L10nKey::TabContextMarkUnread => "标记为未读",
         L10nKey::TabContextHibernate => "休眠",
         L10nKey::TabContextWake => "唤醒",
         L10nKey::TabTooltipAsleep => "已休眠，选中即可唤醒",
         L10nKey::TabWakeFailed => "无法唤醒标签页：其中的窗格都无法启动",
-        // ---- The right panel's GitHub tab ----
-        L10nKey::GitHubIssues => "议题",
-        L10nKey::GitHubPulls => "拉取请求",
-        L10nKey::GitHubOpen => "开放",
-        L10nKey::GitHubClosed => "已关闭",
-        L10nKey::GitHubMerged => "已合并",
-        L10nKey::GitHubDraft => "草稿",
-        L10nKey::GitHubNotPlanned => "不予计划",
-        L10nKey::GitHubRefresh => "刷新",
-        L10nKey::GitHubOpenOnGitHub => "在 GitHub 上打开",
-        L10nKey::GitHubShowRemote => "显示此远程的议题",
-        L10nKey::GitHubLoadMore => "加载更多",
-        L10nKey::GitHubNoRemote => "没有 GitHub 远程仓库",
-        L10nKey::GitHubNoRemoteHint => "此仓库的远程都不指向 github.com。",
-        L10nKey::GitHubNoIssues => "没有匹配的议题。",
-        L10nKey::GitHubNoPulls => "没有匹配的拉取请求。",
-        L10nKey::GitHubSignInHint => "在终端中运行 `gh auth login` 登录，然后刷新。",
-        L10nKey::GitHubNotFoundSignedOut => "GitHub 找不到此仓库。如果它是私有仓库，请先登录。",
-        L10nKey::GitHubNotFoundSignedIn => "GitHub 找不到此仓库，或 gh 登录的账户都无权查看。",
-        L10nKey::GitHubUnauthorized => "GitHub 拒绝了已保存的登录凭据。",
-        L10nKey::GitHubRateLimited => "GitHub 的请求额度已用完。",
-        L10nKey::GitHubRateLimitResetIn => "{n} 分钟后重置。",
-        L10nKey::GitHubRateLimitSignedOut => {
-            "未登录时 GitHub 每小时只允许 60 次请求。运行 `gh auth login` 登录可提高额度。"
-        }
-        L10nKey::GitHubForbidden => "GitHub 拒绝了该请求。",
-        L10nKey::GitHubNetworkError => "无法连接到 GitHub。",
-        L10nKey::GitHubHttpError => "GitHub 返回了错误（{code}）。",
-        L10nKey::GitHubDecodeError => "GitHub 返回了 tty7 无法解析的响应。",
-        L10nKey::GitHubMoreOnGitHub => "在 GitHub 上查看更多",
-        L10nKey::GitHubNoDescription => "未提供描述。",
-        L10nKey::GitHubFilterByLabel => "只显示此标签",
-        L10nKey::GitHubClearLabel => "清除标签筛选",
-        L10nKey::GitHubImage => "图片",
-        L10nKey::GitHubComments => "{count} 条评论",
-        L10nKey::GitHubCommits => "{count} 个提交",
-        L10nKey::GitHubOpenedAt => "创建 {when}",
-        L10nKey::GitHubUpdatedAt => "更新 {when}",
-        L10nKey::GitHubChecks => "检查",
-        L10nKey::GitHubChecksPassed => "{total} 项通过 {passed} 项",
-        L10nKey::GitHubChecksNoneCounted => "没有得出结果的检查",
-        L10nKey::GitHubCheckPassed => "通过",
-        L10nKey::GitHubCheckFailed => "失败",
-        L10nKey::GitHubCheckPending => "进行中",
-        L10nKey::GitHubCheckSkipped => "已跳过",
-        L10nKey::GitHubReviews => "审查",
-        L10nKey::GitHubReviewApproved => "已批准",
-        L10nKey::GitHubReviewChangesRequested => "要求修改",
-        L10nKey::GitHubReviewCommented => "已评论",
-        L10nKey::GitHubReviewRequested => "待审查",
-        L10nKey::GitHubReadyToMerge => "可以合并",
-        L10nKey::GitHubMergeConflicts => "有合并冲突",
-        L10nKey::GitHubReviewRequired => "需要审查",
-        L10nKey::GitHubBehindBase => "落后于目标分支",
-        L10nKey::GitHubMergeBlocked => "被分支保护规则阻止",
-        L10nKey::GitHubThisBranch => "当前分支",
-        L10nKey::GitHubChecksFailing => "{count} 项检查失败",
-        L10nKey::GitHubWaitingOnChecks => "等待 {count} 项检查",
-        L10nKey::GitHubShowLess => "收起",
-        L10nKey::GitHubShowAllFiles => "显示全部 {count} 个文件",
-        L10nKey::GitHubPassedCount => "{count} 项通过",
-        L10nKey::GitHubSkippedCount => "{count} 项跳过",
-        L10nKey::GitHubShowFullText => "展开全文",
-        L10nKey::GitHubShowHiddenComments => "显示另外 {count} 条评论",
-        L10nKey::GitHubShowAllReviewers => "显示全部 {count} 位审查人",
         L10nKey::CmdCopyRaw => "原样复制",
         L10nKey::SettingsSearchCopyJoinWrappedKeywords => {
             "剪贴板 复制 折行 合并 clipboard copy wrap unwrap join lines claude raw"
@@ -2255,9 +1954,6 @@ pub fn translate_variant_zh(key: L10nKey, branch: &'static str) -> Option<&'stat
         (L10nKey::SettingsMoreHosts, "zero") => "没有更多主机",
         (L10nKey::SettingsMoreHosts, "one") => "还有 1 台主机",
         (L10nKey::SettingsMoreHosts, "other") => "还有 {count} 台主机",
-        (L10nKey::SettingsMoreAgents, "zero") => "没有更多 Agent",
-        (L10nKey::SettingsMoreAgents, "one") => "还有 1 个可用 Agent",
-        (L10nKey::SettingsMoreAgents, "other") => "还有 {count} 个可用 Agent",
         (L10nKey::SettingsDeleteProfileCascade, "one") => {
             "有 1 个已保存的远程工作区条目指向 {endpoint}，将随配置一并从本机清除；\
              远端机器上的会话不受影响，新建配置连上同一台机器后即可在工作区列表找回。"
@@ -2366,34 +2062,6 @@ pub fn translate_variant_zh(key: L10nKey, branch: &'static str) -> Option<&'stat
         (L10nKey::WindowDeleteShells, "other") => {
             "{count} 个正在运行的 shell 将会被终止，布局也将被清除。"
         }
-        // ---- The right panel's GitHub tab ----
-        (L10nKey::GitHubComments, "zero") => "暂无评论",
-        (L10nKey::GitHubComments, "one") => "1 条评论",
-        (L10nKey::GitHubComments, "other") => "{count} 条评论",
-        (L10nKey::GitHubCommits, "zero") => "没有提交",
-        (L10nKey::GitHubCommits, "one") => "1 个提交",
-        (L10nKey::GitHubCommits, "other") => "{count} 个提交",
-        (L10nKey::GitHubChecksFailing, "zero") => "没有失败的检查",
-        (L10nKey::GitHubChecksFailing, "one") => "1 项检查失败",
-        (L10nKey::GitHubChecksFailing, "other") => "{count} 项检查失败",
-        (L10nKey::GitHubWaitingOnChecks, "zero") => "无需等待检查",
-        (L10nKey::GitHubWaitingOnChecks, "one") => "等待 1 项检查",
-        (L10nKey::GitHubWaitingOnChecks, "other") => "等待 {count} 项检查",
-        (L10nKey::GitHubShowAllFiles, "zero") => "没有文件",
-        (L10nKey::GitHubShowAllFiles, "one") => "显示 1 个文件",
-        (L10nKey::GitHubShowAllFiles, "other") => "显示全部 {count} 个文件",
-        (L10nKey::GitHubPassedCount, "zero") => "没有通过",
-        (L10nKey::GitHubPassedCount, "one") => "1 项通过",
-        (L10nKey::GitHubPassedCount, "other") => "{count} 项通过",
-        (L10nKey::GitHubSkippedCount, "zero") => "没有跳过",
-        (L10nKey::GitHubSkippedCount, "one") => "1 项跳过",
-        (L10nKey::GitHubSkippedCount, "other") => "{count} 项跳过",
-        (L10nKey::GitHubShowHiddenComments, "zero") => "没有更多评论",
-        (L10nKey::GitHubShowHiddenComments, "one") => "显示另外 1 条评论",
-        (L10nKey::GitHubShowHiddenComments, "other") => "显示另外 {count} 条评论",
-        (L10nKey::GitHubShowAllReviewers, "zero") => "没有审查人",
-        (L10nKey::GitHubShowAllReviewers, "one") => "显示 1 位审查人",
-        (L10nKey::GitHubShowAllReviewers, "other") => "显示全部 {count} 位审查人",
         _ => return None,
     };
     Some(res)

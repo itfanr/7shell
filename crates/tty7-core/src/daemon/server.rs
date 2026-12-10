@@ -113,61 +113,6 @@ impl crate::host::server::PaneDirectory for Registry {
     fn close_pane(&self, pane_id: u64) {
         kill_pane(self, pane_id);
     }
-
-    fn agent_states(&self) -> Vec<crate::daemon::control::PaneAgentState> {
-        let panes: Vec<Arc<DaemonPane>> = self.panes.lock().unwrap().values().cloned().collect();
-        let mut states: Vec<_> = panes.iter().filter_map(|p| p.agent_state()).collect();
-        states.sort_by_key(|s| s.pane_id);
-        states
-    }
-}
-
-/// How often panes are checked for an agent turn that has gone silent past
-/// [`crate::daemon::pane::AGENT_STALE_AFTER`]. The threshold is half an hour,
-/// so being up to a minute late to notice costs nothing.
-const AGENT_STALE_SWEEP_INTERVAL: std::time::Duration = std::time::Duration::from_secs(60);
-
-/// The pane a Codex or jcode hook's report is about, found from the report
-/// itself — where a hook runs says nothing for an agent that runs its hooks in
-/// a shared server (see [`crate::daemon::pane::codex_report_target`]). `None`
-/// for any other agent's report, which goes to the pane the hook named.
-fn codex_report_pane(
-    registry: &Registry,
-    named: u64,
-    body: &str,
-) -> Option<(Arc<DaemonPane>, crate::core::cli_agent::AgentEvent)> {
-    let event = crate::core::cli_agent::parse_agent_event_body(body.as_bytes())?;
-    use crate::core::cli_agent::CLIAgent;
-    let agent = event
-        .agent
-        .filter(|a| matches!(a, CLIAgent::Codex | CLIAgent::Jcode))?;
-    let panes = registry.all();
-    let candidates: Vec<_> = panes.iter().map(|p| p.codex_candidate(agent)).collect();
-    let target = crate::daemon::pane::codex_report_target(
-        &candidates,
-        named,
-        event.session_id.as_deref(),
-        event.cwd.as_deref(),
-        event.source.as_deref() == Some("clear"),
-    )?;
-    let pane = panes.into_iter().find(|p| p.id == target)?;
-    Some((pane, event))
-}
-
-fn spawn_agent_stale_sweep(registry: Arc<Registry>) {
-    let spawned = std::thread::Builder::new()
-        .name("tty7-agent-stale".into())
-        .spawn(move || {
-            loop {
-                std::thread::sleep(AGENT_STALE_SWEEP_INTERVAL);
-                for pane in registry.all() {
-                    pane.expire_stale_agent();
-                }
-            }
-        });
-    if let Err(e) = spawned {
-        log::warn!("could not start the agent status sweep: {e}");
-    }
 }
 
 const ORPHAN_SWEEP_INTERVAL: std::time::Duration = std::time::Duration::from_secs(600);
@@ -636,18 +581,12 @@ fn hand_over(registry: &Registry, exe: &std::path::Path) -> anyhow::Error {
         store.flush();
     }
 
-    // The new image cannot reap a child it did not start; it starts its own.
-    crate::daemon::mobile::stop_for_handoff();
-
     let failed = crate::daemon::handoff::take_over(
         exe,
         carried,
         registry.alloc_id(),
         crate::daemon::singleton::held_fd(),
     );
-    // Still this program: the exec did not happen, so this daemon goes on
-    // serving, and so does its gateway.
-    crate::daemon::mobile::handoff_failed();
     failed
 }
 
@@ -726,9 +665,6 @@ fn run_with(registry: Arc<Registry>, alone: bool) -> anyhow::Result<()> {
 
     crate::daemon::pidfile::write_current();
 
-    // Phone access, when it is switched on: see `daemon::mobile`.
-    crate::daemon::mobile::supervise();
-
     #[cfg(unix)]
     serve_sigterm(registry.clone());
 
@@ -741,7 +677,6 @@ fn run_with(registry: Arc<Registry>, alone: bool) -> anyhow::Result<()> {
     }
 
     spawn_orphan_sweep(registry.clone());
-    spawn_agent_stale_sweep(registry.clone());
     // No sweeping here, deliberately — of either kind. Startup is the one
     // moment this process knows least: it owns no panes yet, and the windows
     // that know which of a dead daemon's files are still wanted cannot say so
@@ -1256,26 +1191,6 @@ fn handle_conn(stream: Stream, registry: Arc<Registry>) -> anyhow::Result<()> {
             Ok(())
         }
 
-        ClientMsg::AgentEvent {
-            pane_id,
-            pid,
-            event,
-        } => {
-            let mut w = write_stream;
-            let applied = match codex_report_pane(&registry, pane_id, &event) {
-                Some((pane, parsed)) => pane.apply_reported_agent_event(parsed),
-                None => match registry.get(pane_id) {
-                    Some(pane) => pane.report_agent_event(pid, &event),
-                    None => Err(format!("no such pane {pane_id}")),
-                },
-            };
-            match applied {
-                Ok(()) => DaemonMsg::InputAck { pane_id }.encode(&mut w)?,
-                Err(message) => DaemonMsg::Error(message).encode(&mut w)?,
-            }
-            Ok(())
-        }
-
         ClientMsg::ListForwards { pane_id } => {
             let mut w = write_stream;
             let list = crate::daemon::ssh::SshManager::global().list_forwards(pane_id);
@@ -1579,7 +1494,6 @@ mod tests {
         use crate::host::server::PaneDirectory as _;
         let reg = Registry::new();
         assert_eq!(reg.pane_count(), 0);
-        assert!(reg.agent_states().is_empty());
     }
 
     #[test]

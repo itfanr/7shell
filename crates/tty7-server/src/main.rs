@@ -9,7 +9,6 @@ USAGE:
     tty7-server --stdio [--serve | --bridge] [--control-sock <path>]
     tty7-server --stdio --pane [--config-dir <dir>]
     tty7-server --stop [--config-dir <dir>]
-    tty7-server agent-hook <agent> <event>
 
 OPTIONS:
     --daemon              Serve panes and control connections until killed
@@ -27,13 +26,6 @@ OPTIONS:
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-
-    if args.first().map(String::as_str) == Some("agent-hook") {
-        if let (Some(agent), Some(event)) = (args.get(1), args.get(2)) {
-            tty7_core::core::agent_hooks::run_agent_hook(agent, event);
-        }
-        return ExitCode::SUCCESS;
-    }
 
     if args.iter().any(|a| a == "--version" || a == "-V") {
         println!("tty7-server {}", env!("CARGO_PKG_VERSION"));

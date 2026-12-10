@@ -87,12 +87,10 @@ mod row_metrics {
     pub(super) const LIST_PAD: f32 = 12.;
     /// `pl_2` + `pr_2` on the row.
     pub(super) const ROW_PAD: f32 = 8.;
-    /// The avatar handed to `tab_avatar_plain`.
+    /// The avatar handed to `tab_avatar`.
     pub(super) const AVATAR: f32 = 16.;
     /// `gap_2p5` between the row's children.
     pub(super) const GAP: f32 = 10.;
-    /// The trailing status mark, when the row has one.
-    pub(super) const STATUS: f32 = crate::ui::tab_strip::ROW_STATUS_SLOT;
     /// The ⌘N badge, when one is shown.
     pub(super) const BADGE: f32 = 20.;
     /// The zoom mark, when the tab has a pane zoomed over the others.
@@ -603,9 +601,6 @@ impl Tty7App {
                 let is_active = i == active;
                 let ssh_dot = self.tab_ssh_dot(tab, cx);
                 let asleep = tab.is_asleep();
-                let agent = tab.agent(cx).or_else(|| tab.asleep_agent());
-                let agent_status = tab.agent_status(cx);
-                let agent_unread = tab.agent_unread_count(cx);
                 let git_cwd = git_click(tab, window, cx);
                 let badge_extra = if show_badges && badge_pos < 9 {
                     row_metrics::BADGE + row_metrics::GAP
@@ -625,21 +620,10 @@ impl Tty7App {
                 } else {
                     zoom_extra
                 };
-                // Status rides at the row's trailing end, where the badge
-                // would be; the badge wins while the modifier is held.
-                let status_dot = match show_badges && badge_pos < 9 {
-                    true => None,
-                    false => self.row_status_dot(agent_status, agent_unread, rail_fill),
-                };
-                let status_extra = match status_dot.is_some() {
-                    true => row_metrics::STATUS + row_metrics::GAP,
-                    false => 0.,
-                };
                 // Elision is measured against this budget so the label and
                 // branch never wrap or overflow into CSS truncation.
                 let label_avail =
-                    (row_metrics::text_budget(width) - badge_extra - zoom_extra - status_extra)
-                        .max(48.);
+                    (row_metrics::text_budget(width) - badge_extra - zoom_extra).max(48.);
                 let title_size = 0.875 * rem;
                 let meta_size = META_REM * rem;
                 let title_font = if is_active { &title_font_active } else { &font };
@@ -1099,10 +1083,8 @@ impl Tty7App {
                             this.close_tab(i, window, cx);
                         }),
                     )
-                    .child(self.tab_avatar_plain(
+                    .child(self.tab_avatar(
                         ("sidebar-avatar", i),
-                        agent,
-                        agent_status,
                         ssh_dot,
                         row_metrics::AVATAR,
                         cx,
@@ -1116,7 +1098,6 @@ impl Tty7App {
                         row.child(self.sleep_mark(("sidebar-asleep", i), cx))
                     })
                     .child(label_region)
-                    .children(status_dot)
                     .when(show_badges && badge_pos < 9, |row| {
                         row.child(
                             div()

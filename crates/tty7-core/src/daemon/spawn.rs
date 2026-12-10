@@ -1571,12 +1571,17 @@ fn strip_deleted_marker(path: String) -> String {
     }
 }
 
-/// Starts a child of the daemon the way the daemon itself was started: in no
-/// console and with no window, which on Windows is the difference between a
-/// background helper and a console flashing up. The mobile gateway is one.
-pub(crate) fn detach_child(cmd: &mut Command) {
-    detach(cmd);
-}
+/// How the daemon is created: no console of its own, and no window.
+///
+/// Deliberately without `CREATE_NEW_PROCESS_GROUP`. That flag disables Ctrl+C
+/// for the whole new group, and Windows hands the resulting "ignore Ctrl+C"
+/// process state down to every descendant — which for the daemon means every
+/// ConPTY shell it spawns, and everything those shells run. It bought nothing
+/// either: `DETACHED_PROCESS` already leaves the daemon with no console, so no
+/// console control event could reach it in the first place. Keeping it cost
+/// every pane its Ctrl+C (#451, #314).
+#[cfg(windows)]
+pub const DAEMON_CREATION_FLAGS: u32 = DETACHED_PROCESS | CREATE_NO_WINDOW;
 
 #[cfg(unix)]
 fn detach(cmd: &mut Command) {
@@ -1591,22 +1596,6 @@ fn detach(cmd: &mut Command) {
         });
     }
 }
-
-/// How the daemon is created: no console of its own, and no window.
-///
-/// Deliberately without `CREATE_NEW_PROCESS_GROUP`. That flag disables Ctrl+C
-/// for the whole new group, and Windows hands the resulting "ignore Ctrl+C"
-/// process state down to every descendant — which for the daemon means every
-/// ConPTY shell it spawns, and everything those shells run. It bought nothing
-/// either: `DETACHED_PROCESS` already leaves the daemon with no console, so no
-/// console control event could reach it in the first place. Keeping it cost
-/// every pane its Ctrl+C (#451, #314).
-///
-/// Public because `tty7-cli` launches the headless `tty7-server` the same way,
-/// and that server spawns panes too: the two detach paths agreeing is the whole
-/// point of the constant.
-#[cfg(windows)]
-pub const DAEMON_CREATION_FLAGS: u32 = DETACHED_PROCESS | CREATE_NO_WINDOW;
 
 #[cfg(windows)]
 const DETACHED_PROCESS: u32 = 0x0000_0008;

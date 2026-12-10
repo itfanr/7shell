@@ -81,12 +81,6 @@ pub(crate) struct Catalog {
     /// open a new one.
     pub terminals: Vec<Item>,
     pub hosts: Vec<Item>,
-    /// Past agent sessions, most recent first — those that ran where this
-    /// window's tab is first of all. They arrive after the rest: reading them
-    /// is disk work, done off the window's thread (`Tty7App::open_search`).
-    pub sessions: Vec<Item>,
-    /// How many of `sessions` lead the list because they ran here.
-    pub sessions_here: usize,
     /// The project's files, from the window's last walk of it. A fresh walk
     /// may land after the search opens (`Tty7App::refresh_file_index`).
     pub files: FileList,
@@ -122,8 +116,6 @@ impl Catalog {
             actions,
             terminals,
             hosts,
-            sessions: Vec::new(),
-            sessions_here: 0,
             files: FileList::default(),
             symbols: Vec::new(),
             locations: Vec::new(),
@@ -137,10 +129,6 @@ impl Catalog {
             SearchTab::All => None,
             SearchTab::Actions => Some(Box::new(Actions(&self.actions))),
             SearchTab::Terminals => Some(Box::new(Terminals(&self.terminals))),
-            SearchTab::Sessions => Some(Box::new(Sessions {
-                items: &self.sessions,
-                here: self.sessions_here,
-            })),
             SearchTab::Hosts => Some(Box::new(Hosts(&self.hosts))),
             SearchTab::Files => Some(Box::new(Files(&self.files))),
             SearchTab::Symbols => Some(Box::new(Symbols(&self.symbols))),
@@ -214,7 +202,7 @@ impl Catalog {
         let mut found: Vec<(i32, Section)> = tabs
             .filter_map(|s| {
                 let hits = s.search(query, cx);
-                let best = hits.first()?.0 - section_bias(s.tab());
+                let best = hits.first()?.0;
                 let hidden = hits.len().saturating_sub(ALL_TAB_ROWS);
                 let mut rows: Vec<Row> = hits
                     .into_iter()
@@ -238,25 +226,6 @@ impl Catalog {
             .collect();
         found.sort_by_key(|(best, _)| std::cmp::Reverse(*best));
         found.into_iter().map(|(_, section)| section).collect()
-    }
-}
-
-/// How far a past session's best row stands back when the All tab orders its
-/// sections — a little more than a prefix match is worth.
-///
-/// A session is titled with the first thing someone typed to an agent, and
-/// people start those with the words the commands are named after:
-/// `Worktree cleanup` took the prefix bonus from `New Worktree Tab…`, so
-/// `worktree` then Return resumed an agent instead of opening the dialog —
-/// the heaviest thing on the page picked by a two-word guess. A session
-/// still leads when it is plainly the better answer; the Sessions tab itself
-/// ranks untouched.
-const SESSION_SECTION_BIAS: i32 = 64;
-
-fn section_bias(tab: SearchTab) -> i32 {
-    match tab {
-        SearchTab::Sessions => SESSION_SECTION_BIAS,
-        _ => 0,
     }
 }
 
@@ -429,40 +398,6 @@ impl Source for Terminals<'_> {
 
     fn search(&self, query: &str, _cx: &App) -> Vec<(i32, Item)> {
         rank(self.0, query, |_| 0)
-    }
-}
-
-/// How many of this directory's sessions stand for the Sessions tab on the
-/// All tab before anything is typed: enough to pick up where you left off.
-const SESSIONS_HERE_ON_ALL: usize = 3;
-
-struct Sessions<'a> {
-    items: &'a [Item],
-    here: usize,
-}
-
-impl Source for Sessions<'_> {
-    fn tab(&self) -> SearchTab {
-        SearchTab::Sessions
-    }
-
-    fn browse(&self, _cx: &App) -> Vec<Section> {
-        by_section(self.items)
-    }
-
-    /// The last few sessions that ran where you are, and nothing from
-    /// elsewhere: a session from another project is not what an empty query
-    /// in this one is reaching for.
-    fn highlights(&self, _cx: &App) -> Vec<Item> {
-        self.items[..self.here.min(self.items.len())]
-            .iter()
-            .take(SESSIONS_HERE_ON_ALL)
-            .cloned()
-            .collect()
-    }
-
-    fn search(&self, query: &str, _cx: &App) -> Vec<(i32, Item)> {
-        rank(self.items, query, |_| 0)
     }
 }
 
@@ -962,73 +897,4 @@ mod tests {
         });
     }
 
-    fn session(title: &str, section: &str) -> Item {
-        Item::new(
-            title,
-            CommandKind::ResumeSession {
-                agent: crate::core::cli_agent::CLIAgent::Claude,
-                session_id: title.into(),
-                cwd: None,
-            },
-        )
-        .in_section(section.to_string())
-    }
-
-    #[gpui::test]
-    fn a_session_named_like_a_command_does_not_take_return_from_it(cx: &mut TestAppContext) {
-        with_config(cx);
-        let mut catalog = Catalog::new(
-            vec![Item::new("New Worktree Tab…", CommandKind::NewWorktreeTab)],
-            Vec::new(),
-            Vec::new(),
-        );
-        catalog.sessions = vec![session("Worktree cleanup", "Recent")];
-        cx.update(|cx| {
-            let sections = catalog.sections(SearchTab::All, "worktree", cx);
-            let headers: Vec<_> = sections.iter().filter_map(|s| s.title.clone()).collect();
-            assert_eq!(headers, vec!["Commands", "Sessions"]);
-
-            // Typed out, the session is the answer, and it leads.
-            let sections = catalog.sections(SearchTab::All, "worktree cleanup", cx);
-            assert_eq!(sections[0].title.as_deref(), Some("Sessions"));
-        });
-    }
-
-    /// Before anything is typed, the All tab offers to pick up where you left
-    /// off here first; past its rows, the rest of the tab is one row away.
-    #[gpui::test]
-    fn the_empty_all_tab_leads_with_this_directorys_sessions(cx: &mut TestAppContext) {
-        with_config(cx);
-        let mut catalog = Catalog::new(Vec::new(), Vec::new(), Vec::new());
-        catalog.sessions = (0..5)
-            .map(|i| session(&format!("here {i}"), "In ~/repo"))
-            .chain([session("elsewhere", "Recent")])
-            .collect();
-        catalog.sessions_here = 5;
-        cx.update(|cx| {
-            let sections = catalog.sections(SearchTab::All, "", cx);
-            assert_eq!(sections.len(), 1);
-            assert_eq!(sections[0].title.as_deref(), Some("Sessions"));
-            let rows = &sections[0].rows;
-            assert_eq!(rows.len(), ALL_TAB_ROWS + 1);
-            assert_eq!(rows[0].item().map(|i| i.title.as_ref()), Some("here 0"));
-            assert!(matches!(
-                rows[ALL_TAB_ROWS],
-                Row::More {
-                    tab: SearchTab::Sessions,
-                    hidden: 1
-                }
-            ));
-
-            // Nothing ran here: the section still shows, from everywhere.
-            catalog.sessions_here = 0;
-            let sections = catalog.sections(SearchTab::All, "", cx);
-            assert_eq!(sections[0].title.as_deref(), Some("Sessions"));
-
-            // The tab itself lists them all, here first.
-            let own = catalog.sections(SearchTab::Sessions, "", cx);
-            let headers: Vec<_> = own.iter().filter_map(|s| s.title.clone()).collect();
-            assert_eq!(headers, vec!["In ~/repo", "Recent"]);
-        });
-    }
 }

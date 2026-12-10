@@ -49,51 +49,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsDefinedIn => "定義元",
         L10nKey::SettingsConnectInNewTab => "新しいタブで接続",
         L10nKey::SettingsCopied => "コピーしました",
-        L10nKey::SettingsNavMobile => "モバイル",
-        L10nKey::SettingsMobileAccess => "スマートフォンからのアクセスを許可",
-        L10nKey::SettingsMobileAccessDesc => {
-            "ペアリングしたスマートフォンから、このマシンのペインを表示して入力できます。ウインドウをすべて閉じていても使えます。通信はエンドツーエンドで暗号化されます。"
-        }
-        L10nKey::SettingsMobileStatusStarting => "起動しています…",
-        L10nKey::SettingsMobileStatusFailed => "実行されていません: {error}",
-        L10nKey::SettingsMobileStartFailed => {
-            "スマートフォンからのアクセスを開始できませんでした: {error}"
-        }
-        L10nKey::SettingsMobileNoAnswer => {
-            "tty7 サーバーが起動しませんでした。設定 → 情報 でサーバーを再起動してから、もう一度お試しください。"
-        }
-        L10nKey::SettingsMobilePair => "スマートフォンをペアリング",
-        L10nKey::SettingsMobileShowCode => "コードを表示",
-        L10nKey::SettingsMobilePairDesc => {
-            "スマートフォンの tty7 アプリ用に、1 回限りのコードを表示します。"
-        }
-        L10nKey::SettingsMobilePairNeedsAccess => {
-            "先にスマートフォンからのアクセスをオンにしてください。"
-        }
-        L10nKey::SettingsMobilePairScan => {
-            "スマートフォンのカメラを向けるか、tty7 アプリでスキャンするか、コードをコピーして貼り付けてください。"
-        }
-        L10nKey::SettingsMobilePairValid => {
-            "あと {time} で失効します。1 台のスマートフォンに限ります。"
-        }
-        L10nKey::SettingsMobileNewCode => "新しいコード",
-        L10nKey::SettingsMobilePairExpired => {
-            "このコードは期限切れです。新しいコードを作成してペアリングしてください。"
-        }
-        L10nKey::SettingsMobilePairTried => {
-            "このコードは一度試されたため使えなくなりました（入力ミスや接続の中断など）。新しいコードを作成してペアリングしてください。"
-        }
-        L10nKey::SettingsMobilePairReplaced => {
-            "新しいコードに置き換えられました。新しいコードを作成してペアリングしてください。"
-        }
-        L10nKey::SettingsMobileCopyCode => "コードをコピー",
-        L10nKey::SettingsMobilePaired => "{name} とペアリングしました。",
-        L10nKey::SettingsMobilePhones => "ペアリング済みのスマートフォン",
-        L10nKey::SettingsMobileNoPhones => "ペアリングしたスマートフォンはまだありません。",
-        L10nKey::SettingsMobileUnpair => "ペアリングを解除",
-        L10nKey::SettingsSearchMobileKeywords => {
-            "スマホ モバイル iphone android ipad ペアリング qr コード リモート アクセス"
-        }
         L10nKey::SettingsCopySshCommand => "ssh コマンドをコピー",
         L10nKey::SettingsStoredInTty7 => "tty7 の設定に保存",
         L10nKey::SettingsClickAgainToRemove => "もう一度クリックで削除",
@@ -101,7 +56,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsEditHost => "編集",
         L10nKey::SettingsLive => "接続中",
         L10nKey::SettingsPressKeysShort => "キーを押してください…",
-        L10nKey::SettingsSearchAgents => "エージェントを検索",
         L10nKey::SettingsConnectedMachines => "接続中",
         L10nKey::SettingsInstalledCount => "{count} 件インストール済み",
         L10nKey::SettingsMachine => "マシン",
@@ -109,10 +63,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
             "フックはマシンごとにインストールされます。リモートマシンは接続中にここに表示されます。"
         }
         L10nKey::SettingsMachineRemoteDesc => "{name} への接続を通じてインストールします。",
-        L10nKey::SettingsAgentsInstalledSummary => "{total} 件中 {count} 件インストール済み",
-        L10nKey::SettingsNoAgentsInstalled => "このマシンにはまだエージェントフックがありません。",
-        L10nKey::SettingsNoAgentsMatch => "「{query}」に一致するエージェントはありません",
-        L10nKey::SettingsMoreAgents => "ほかに {count} 件のエージェント",
         L10nKey::SettingsShowInstalledOnly => "インストール済みのみ表示",
         L10nKey::SettingsWorking => "処理中…",
         L10nKey::SettingsUpdateAvailable => "アップデートあり",
@@ -174,7 +124,7 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SearchTabSymbols => "シンボル",
         L10nKey::SearchPlaceholderAll => "ファイル、アクション、ターミナル、ホストを検索…",
         L10nKey::SearchPlaceholderActions => "コマンドを検索…",
-        L10nKey::SearchPlaceholderTerminals => "開いているタブ、シェル、エージェントを検索…",
+        L10nKey::SearchPlaceholderTerminals => "開いているタブ、シェルを検索…",
         L10nKey::SearchPlaceholderHosts => "ホストを検索、または user@host を入力して接続…",
         L10nKey::SearchPlaceholderSymbols => "このファイル内のシンボルへ移動…",
         L10nKey::SearchSymbolsNone => "このファイルにシンボルはありません",
@@ -195,20 +145,10 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         }
         L10nKey::CmdGoToFile => "ファイルに移動…",
         L10nKey::SearchTabSessions => "セッション",
-        L10nKey::SearchPlaceholderSessions => "過去のエージェントセッションを検索…",
-        L10nKey::SearchSessionsEmptyHint => {
-            "このコンピューター上のコーディングエージェントの過去のセッションがここに表示されます。"
-        }
         L10nKey::SearchSectionSessionsHere => "{dir} 内",
         L10nKey::SearchSectionSessionsRecent => "最近",
         L10nKey::AppSessionNotResumable => "{name} は ID によるセッション再開に対応していません。",
         L10nKey::AppSessionDirectoryGone => "セッションのディレクトリが存在しません: {path}",
-        L10nKey::SearchSessionActions => "このセッションの操作を選択…",
-        L10nKey::SessionActionsHint => "操作",
-        L10nKey::SessionActionResume => "再開",
-        L10nKey::SessionActionResumeSubtitle => "実行したディレクトリの新しいタブで続ける",
-        L10nKey::SessionActionHide => "リストから削除",
-        L10nKey::SessionActionHideSubtitle => "エージェント自身の履歴は残ります",
         L10nKey::SearchMoreIn => "{tab} にさらに {count} 件",
         L10nKey::SearchNoResults => "結果がありません",
         L10nKey::SearchSectionNewTerminal => "新しいターミナル",
@@ -276,15 +216,11 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::CloseTabsTitle => "{count} 個のタブを閉じますか？",
         L10nKey::CloseTabsBody => "中のシェルもすべて終了します。",
         L10nKey::CloseBusyCommandBody => "{what} はまだ実行中です。閉じると終了します。",
-        L10nKey::CloseBusyAgentBody => {
-            "{agent} はまだ作業中です。閉じるとこのターンは中断されます。"
-        }
         L10nKey::Keep => "保持",
         L10nKey::SettingsNavAppearance => "外観",
         L10nKey::SettingsNavTerminal => "ターミナル",
         L10nKey::SettingsNavInput => "キーボードとマウス",
         L10nKey::SettingsNavSsh => "SSH",
-        L10nKey::SettingsNavAgents => "連携",
         L10nKey::SettingsNavKeybindings => "キーボードショートカット",
         L10nKey::SettingsNavAbout => "情報",
         L10nKey::SettingsHeader => "設定",
@@ -699,11 +635,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsKeyboard => "キーボード",
         L10nKey::SettingsOptionAsMeta => "Option（⌥）を Meta として使用",
         L10nKey::SettingsOptionAsMetaDesc => "⌥+キーを Meta として送る（⌥B で 1 語戻る）",
-        L10nKey::SettingsAgentsIntro => "エージェントフック",
-        L10nKey::SettingsAgentsIntroDesc => {
-            "フックでエージェントの状態（作業中 / 待機中 / 完了）をタブバーに表示します"
-        }
-        L10nKey::SettingsReadingAgentConfig => "このマシンのエージェント設定を読み込んでいます…",
         L10nKey::SettingsStatusNotInstalled => "未インストール",
         L10nKey::SettingsStatusInstalled => "インストール済み",
         L10nKey::SettingsStatusOutdated => "更新あり",
@@ -743,7 +674,7 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
             "起動時に前回のタブ、分割、ディレクトリを復元します"
         }
         L10nKey::SettingsShowTrayIcon => "システムトレイアイコンを表示",
-        L10nKey::SettingsShowTrayIconDesc => "エージェントの入力待ちを通知",
+        L10nKey::SettingsShowTrayIconDesc => "システムトレイに tty7 のアイコンを表示",
         L10nKey::SettingsTabs => "タブ",
         L10nKey::SettingsNewTabPosition => "新規タブの表示位置",
         L10nKey::SettingsConfirmClose => "閉じる前に確認",
@@ -804,7 +735,7 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::KeybindForkSessionDown => "下にセッションをフォーク",
         L10nKey::KeybindForkSessionUp => "上にセッションをフォーク",
         L10nKey::SettingsAboutDesc1 => {
-            "長く続く作業のためのターミナルワークベンチ。セッションはウィンドウを閉じても続き、リモートもローカルと同じように扱え、コーディングエージェントの状態はサイドバーに表示されます。"
+            "長く続く作業のためのターミナルワークベンチ。セッションはウィンドウを閉じても続き、リモートもローカルと同じように扱えます。"
         }
         L10nKey::SettingsDefaultTerminal => "デフォルトのターミナル",
         L10nKey::SettingsDefaultTerminalDesc => {
@@ -901,7 +832,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsCheckUpdatesOnLaunch => "起動時にアップデートを確認",
         L10nKey::SettingsCommandLine => "コマンドライン",
         L10nKey::SettingsCommandLineDesc => "tty7 コマンドを PATH に追加。次回起動時に反映",
-        L10nKey::SettingsInstallCliOnPath => "`tty7` コマンドを PATH にインストール",
         L10nKey::SettingsServer => "tty7 server",
         L10nKey::SettingsServerDesc => "ターミナルセッションをバックグラウンドで実行し続けます",
         L10nKey::SettingsRestartServer => "tty7 server を再起動…",
@@ -910,31 +840,7 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsAppHttpProxyInvalid => {
             "プロキシアドレスとして正しくないため、この値は保存されませんでした"
         }
-        L10nKey::SettingsAgentClaudeCode => "Claude Code",
-        L10nKey::SettingsAgentCodex => "Codex",
-        L10nKey::SettingsAgentTraeCode => "TraeCode",
-        L10nKey::SettingsAgentCopilotCli => "Copilot CLI",
-        L10nKey::SettingsAgentOpencode => "OpenCode",
-        L10nKey::SettingsAgentPi => "Pi",
-        L10nKey::SettingsAgentGrokBuild => "Grok Build",
-        L10nKey::SettingsAgentOhMyPi => "Oh My Pi",
-        L10nKey::SettingsAgentGemini => "Gemini",
-        L10nKey::SettingsAgentDroid => "Droid",
-        L10nKey::SettingsAgentQwenCode => "Qwen Code",
-        L10nKey::SettingsAgentGoose => "Goose",
-        L10nKey::SettingsAgentKimiCode => "Kimi Code",
-        L10nKey::SettingsAgentQoderCLI => "Qoder CLI",
-        L10nKey::SettingsAgentCrush => "Crush",
-        L10nKey::SettingsAgentCodeBuddy => "CodeBuddy",
-        L10nKey::SettingsAgentCursorCli => "Cursor CLI",
-        L10nKey::SettingsAgentPrimeAgent => "Prime Agent",
-        L10nKey::SettingsAgentAntigravity => "Antigravity",
-        L10nKey::SettingsAgentEmpryo => "Empryo",
-        L10nKey::SettingsAgentJcode => "jcode",
-        L10nKey::SettingsAgentMuse => "Muse Code",
         L10nKey::SettingsMuseManualInstall => "手動インストールが必要",
-        L10nKey::AppAgentHooksMuseManualInstall => "対象のマシンで実行: {command}",
-        L10nKey::SettingsAgentQoderCn => "Qoder CN CLI",
         L10nKey::SettingsSearchAboutKeywords => {
             "バージョン ライセンス クレジット ビルド 更新 確認 github about version license credits update check"
         }
@@ -958,21 +864,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         }
         L10nKey::SettingsSearchBoldFontKeywords => {
             "タイプフェイス 太字 ウェイト bold font typeface weight"
-        }
-        L10nKey::SettingsSearchClaudeCodeKeywords => {
-            "エージェント 統合 フック インストール アンインストール 状態 セッション タブバー サイドバー バッジ claude agent integration hooks install status working waiting"
-        }
-        L10nKey::SettingsSearchCodexKeywords => {
-            "エージェント 統合 フック インストール openai codex agent integration hooks install"
-        }
-        L10nKey::SettingsSearchTraeCodeKeywords => {
-            "エージェント 統合 フック インストール trae code traecli traex agent integration hooks install"
-        }
-        L10nKey::SettingsSearchCommandLineToolKeywords => {
-            "cli tty7 パス シェル コマンド インストール シンボリックリンク ターミナル iterm エージェント スクリプト command line tool"
-        }
-        L10nKey::SettingsSearchCopilotCliKeywords => {
-            "エージェント 統合 フック インストール github copilot agent integration hooks install"
         }
         L10nKey::SettingsSearchCopyOnSelectKeywords => {
             "クリップボード 選択 コピー マウス copy on select clipboard selection yank mouse"
@@ -1016,9 +907,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsSearchForwardSshLoopbackLinksKeywords => {
             "ssh リモート ポート トンネル localhost フォワード リンク 自動転送 forward ssh loopback links tunnel ports"
         }
-        L10nKey::SettingsSearchGrokBuildKeywords => {
-            "エージェント 統合 フック インストール xai grok build agent integration hooks install"
-        }
         L10nKey::SettingsSearchHideMouseWhileTypingKeywords => {
             "カーソル ポインタ 自動非表示 hide mouse while typing cursor pointer autohide"
         }
@@ -1057,62 +945,8 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsSearchOpenFilesWithKeywords => {
             "リンク ファイル エディタ コマンド 外部アプリ パス 行 列 open files with editor external app path line column"
         }
-        L10nKey::SettingsSearchOpencodeKeywords => {
-            "エージェント 統合 プラグイン インストール opencode agent integration plugin install"
-        }
         L10nKey::SettingsSearchOptionAsMetaKeywords => {
             "alt キーボード 修飾キー エスケープ macos option meta option acts as meta keyboard modifier"
-        }
-        L10nKey::SettingsSearchOhMyPiKeywords => {
-            "エージェント 統合 拡張 インストール omp oh my pi agent integration extension install"
-        }
-        L10nKey::SettingsSearchGeminiKeywords => {
-            "エージェント 統合 フック インストール gemini google agent integration hooks install"
-        }
-        L10nKey::SettingsSearchDroidKeywords => {
-            "エージェント 統合 フック インストール droid factory agent integration hooks install"
-        }
-        L10nKey::SettingsSearchQwenCodeKeywords => {
-            "エージェント 統合 フック インストール qwen code agent integration hooks install"
-        }
-        L10nKey::SettingsSearchGooseKeywords => {
-            "エージェント 統合 フック プラグイン インストール goose agent integration hooks plugin install"
-        }
-        L10nKey::SettingsSearchKimiCodeKeywords => {
-            "エージェント 統合 フック インストール kimi code moonshot agent integration hooks install"
-        }
-        L10nKey::SettingsSearchQoderCLIKeywords => {
-            "エージェント 統合 フック インストール qoder qodercli agent integration hooks install"
-        }
-        L10nKey::SettingsSearchCrushKeywords => {
-            "エージェント 統合 フック インストール crush agent integration hooks install"
-        }
-        L10nKey::SettingsSearchCodeBuddyKeywords => {
-            "エージェント 統合 フック インストール codebuddy cbc tencent agent integration hooks install"
-        }
-        L10nKey::SettingsSearchCursorCliKeywords => {
-            "エージェント 統合 フック インストール cursor cursor-agent agent integration hooks install"
-        }
-        L10nKey::SettingsSearchPrimeAgentKeywords => {
-            "エージェント 統合 拡張 インストール prime prime-agent primeintellect agent integration extension install"
-        }
-        L10nKey::SettingsSearchEmpryoKeywords => {
-            "エージェント 統合 フック インストール empryo agent integration hooks install"
-        }
-        L10nKey::SettingsSearchJcodeKeywords => {
-            "エージェント 統合 フック インストール jcode agent integration hooks install"
-        }
-        L10nKey::SettingsSearchMuseKeywords => {
-            "エージェント 統合 フック プラグイン インストール muse meta agent integration hooks plugins install"
-        }
-        L10nKey::SettingsSearchAntigravityKeywords => {
-            "エージェント 統合 フック インストール antigravity agy google agent integration hooks install"
-        }
-        L10nKey::SettingsSearchQoderCnKeywords => {
-            "エージェント 統合 フック インストール qodercn qoderclicn qoder 中国版 agent integration hooks install"
-        }
-        L10nKey::SettingsSearchPiKeywords => {
-            "エージェント 統合 拡張 インストール pi agent integration extension install"
         }
         L10nKey::SettingsSearchPortForwardingKeywords => {
             "ssh トンネル ローカル リモート ダイナミック socks フォワード ルール port forwarding ssh tunnel local remote dynamic forward rule"
@@ -1148,7 +982,7 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
             "履歴 バッファ 行数 スクロール scrollback history buffer lines scroll"
         }
         L10nKey::SettingsSearchShowTrayIconKeywords => {
-            "トレイ メニューバー ステータス アイコン エージェント 通知 システム tray icon menu bar status system attention"
+            "トレイ メニューバー ステータス アイコン 通知 システム tray icon menu bar status system"
         }
         L10nKey::SettingsSearchSidebarGroupingKeywords => {
             "タブ グループ 自動 リポジトリ git ssh ホスト 固定 未分類 サイドバー sidebar auto grouping tabs repo repository pinned pin host ungrouped"
@@ -1281,7 +1115,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::FileTreeContextCdHere => "ここで cd",
         L10nKey::FileTreeContextPinAsGroup => "グループとして固定",
         L10nKey::FileTreeContextInsertPath => "ターミナルにパスを挿入",
-        L10nKey::FileTreeContextAttachAgent => "エージェントをアタッチ",
         L10nKey::FileTreeContextNewFile => "新しいファイル",
         L10nKey::FileTreeContextNewFolder => "新しいフォルダ",
         L10nKey::FileTreeContextRename => "名前を変更",
@@ -1454,7 +1287,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::PanelScmTitle => "変更",
         L10nKey::PanelFilesTitle => "ファイル",
         L10nKey::PanelSearchTitle => "検索",
-        L10nKey::PanelGitHubTitle => "GitHub",
         L10nKey::PanelNoSession => "アクティブなセッションがありません",
         L10nKey::PanelNoSessionHint => {
             "タブを開くと、そのシェル、ディレクトリ、プロセスがここに表示されます"
@@ -1494,9 +1326,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::PanelSsh => "ssh",
         L10nKey::PanelBranch => "ブランチ",
         L10nKey::PanelChangesRow => "変更",
-        L10nKey::PanelAgentWorking => "作業中",
-        L10nKey::PanelAgentWaiting => "待機中",
-        L10nKey::PanelAgentDone => "完了",
         L10nKey::PanelRevealInFinder => "Finder で表示",
         L10nKey::PanelOpenFolder => "フォルダを開く",
         L10nKey::PanelOpenInBrowser => "ブラウザで開く",
@@ -1766,9 +1595,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
             "サーバーがマシンツリーに {reply} で応答しました"
         }
         L10nKey::RemoteMismatchVersionFromExe => "{version}（{exe} から）",
-        L10nKey::AppNoRunningCodingAgent => {
-            "実行中のコーディングエージェントが見つかりません — 先にペインでコーディングエージェントを起動してください（claude、codex など）"
-        }
         L10nKey::SwitcherThisComputer => "このコンピュータ",
         L10nKey::SwitcherStartingServer => "tty7 のサーバーを起動中…",
         L10nKey::SwitcherDownloadingServerWithTotal => {
@@ -1844,7 +1670,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdGroupGit => "Git",
         L10nKey::CmdGroupTerminal => "ターミナル",
         L10nKey::CmdGroupSsh => "SSH",
-        L10nKey::CmdGroupAgents => "エージェント",
         L10nKey::CmdGroupApplication => "アプリケーション",
         L10nKey::CmdNewTab => "新しいタブ",
         L10nKey::CmdNewWindow => "新しいウィンドウ",
@@ -1881,24 +1706,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdCopyPaneAddressSubtitle => {
             "フォーカス中ペインの %id（tty7 send/capture にそのまま貼れる）"
         }
-        L10nKey::CmdCopySessionId => "セッション ID をコピー",
-        L10nKey::CmdCopySessionIdSubtitle => "コーディングエージェント自身のセッション ID",
-        L10nKey::CmdNewAgentTab => "新しいエージェントタブ",
-        L10nKey::CmdNewAgentTabSubtitle => "最後に使ったコーディングエージェントを新しいタブで開く",
-        L10nKey::CmdNextAgentNeedingAttention => "エージェント: 対応待ちの次のエージェントへ移動",
-        L10nKey::CmdNextAgentNeedingAttentionSubtitle => {
-            "入力待ちのエージェントを古い順に、次に未読の完了ターン"
-        }
-        L10nKey::AppNoAgentNeedsAttention => {
-            "開いているウィンドウに対応が必要なエージェントはありません。"
-        }
-        L10nKey::AgentWaitingFor => "{age}待機中",
-        L10nKey::AgeUnderMinute => "1分未満",
-        L10nKey::AgeMinutes => "{count}分",
-        L10nKey::AgeHours => "{count}時間",
-        L10nKey::AgeDays => "{count}日",
-        L10nKey::CmdForkSession => "セッションをフォーク",
-        L10nKey::CmdForkSessionSubtitle => "このエージェントのセッションを新しいタブにフォーク",
         L10nKey::CmdMarkTabAsUnread => "タブを未読としてマーク",
         L10nKey::CmdHibernateTab => "タブを休止",
         L10nKey::CmdHibernateTabSubtitle => "プロセスを停止してメモリを解放。選択すると復帰",
@@ -1926,7 +1733,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdRightPanelChanges => "右パネル: 変更",
         L10nKey::CmdRightPanelFiles => "右パネル: ファイル",
         L10nKey::CmdRightPanelSearch => "右パネル: 検索",
-        L10nKey::CmdRightPanelGitHub => "右パネル: GitHub",
         L10nKey::CmdChangeTheme => "テーマを変更…",
         L10nKey::CmdResetFontSize => "フォントサイズをリセット",
         L10nKey::CmdEnterFullScreen => "全画面表示",
@@ -1960,29 +1766,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdGitToggleGraph => "Git: コミット履歴の表示切替",
         L10nKey::CmdClearScrollback => "スクロールバックをクリア",
         L10nKey::CmdFindInTerminal => "ターミナル内を検索…",
-        L10nKey::CmdToggleComposer => "メッセージ入力欄の切り替え",
-        L10nKey::ComposerModeDefault => "編集前に確認",
-        L10nKey::ComposerModeAcceptEdits => "編集を自動承認",
-        L10nKey::ComposerModePlan => "プランモード",
-        L10nKey::ComposerModeBypass => "権限確認をスキップ",
-        L10nKey::ComposerModeAuto => "自動モード",
-        L10nKey::ComposerModeTip => "権限モード  ·  Shift+Tab で切り替え",
-        L10nKey::ComposerModel => "モデル",
-        L10nKey::ComposerModelTip => "モデルを切り替え",
-        L10nKey::ComposerModelDefault => "デフォルト（推奨）",
-        L10nKey::ComposerEffort => "推論の強さ",
-        L10nKey::ComposerEffortTip => "推論の強さ  ·  クリックして変更",
-        L10nKey::ComposerPlaceholder => "{agent} にメッセージ   ·   @ ファイル   / コマンド",
-        L10nKey::ComposerPlaceholderFiles => "{agent} にメッセージ   ·   @ ファイル",
-        L10nKey::ComposerSendTip => "送信（Enter）  ·  Shift+Enter で改行",
-        L10nKey::ComposerAttach => "ファイルや画像を添付",
-        L10nKey::ComposerMenuCommands => "コマンド",
-        L10nKey::ComposerMenuFiles => "ファイル",
-        L10nKey::ComposerCmdProject => "プロジェクトのコマンド",
-        L10nKey::ComposerCmdUser => "ユーザーのコマンド",
-        L10nKey::ComposerAgentAsking => {
-            "{agent} が質問しています。ターミナルで答えてから送信してください。"
-        }
         L10nKey::CmdFindNext => "次を検索",
         L10nKey::CmdFindPrevious => "前を検索",
         L10nKey::CmdCopy => "コピー",
@@ -1998,10 +1781,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdSshSaveConnection => "SSH: この接続をホストとして保存…",
         L10nKey::CmdSshSaveConnectionSubtitle => "この接続を保存済みホストとして残します",
         L10nKey::CmdSshConnectWithInput => "SSH: {input} に接続",
-        L10nKey::CmdAgentSendSelection => "エージェント: 選択範囲を送信",
-        L10nKey::CmdAgentSendSelectionSubtitle => "選択範囲 → 実行中のコーディングエージェント",
-        L10nKey::CmdAgentSendGitDiffForReview => "エージェント: レビュー用に Git Diff を送信",
-        L10nKey::CmdAgentSendGitDiffSubtitle => "git diff → 実行中のコーディングエージェント",
         L10nKey::CmdSettings => "設定…",
         L10nKey::CmdKeyboardShortcuts => "キーボードショートカット",
         L10nKey::CmdAboutTty7 => "tty7 について",
@@ -2075,9 +1854,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::PaneDragHandleTooltip => "ドラッグしてこのペインを移動",
         L10nKey::AppWorktreeRemoved => "ワークツリー「{branch}」を削除しました",
         L10nKey::AppWorktreeRemoveFailed => "ワークツリーの削除に失敗しました: {error}",
-        L10nKey::WorktreePromptAgent => "起動",
-        L10nKey::WorktreePromptShell => "シェル",
-        L10nKey::WorktreePromptTask => "タスク",
         L10nKey::WorktreePromptSetup => "最初に .tty7/setup を実行",
         L10nKey::WorktreePromptSetupHint => {
             ".tty7/setup がありません。追加すると新しいワークツリーで `{command}` を実行します"
@@ -2092,7 +1868,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::AppWorktreeRemovedBranchKept => {
             "ワークツリーを削除しました。ブランチ「{branch}」には未マージのコミットがあるため残しました"
         }
-        L10nKey::AppPaneNoCodingAgent => "このペインはコーディングエージェントを実行していません",
         L10nKey::AppForkNoCommand => "tty7 には {name} 用のフォークコマンドがありません",
         L10nKey::AppForkLocalOnly => {
             "SSH または WSL セッション内の {name} のセッションはフォークできません"
@@ -2114,13 +1889,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::AppNoUncommittedChanges => {
             "{cwd} に未コミットの変更はありません（または git リポジトリではありません）"
         }
-        L10nKey::AppCmdAgentLaunchTitle => "Agent: {name}",
-        L10nKey::AppNoAgentOnPath => "このマシンの PATH にコーディングエージェントが見つかりません",
-        L10nKey::AppNoAgentSeenHere => {
-            "このワークスペースではまだコーディングエージェントが実行されていません — 一度手動で起動すると、ここに表示されます"
-        }
-        L10nKey::AppAgentLaunchSaved => "{name} は今後このコマンドで起動します: {command}",
-        L10nKey::AppAgentLaunchArgsUnknown => "{name} は起動時の引数を報告していません",
         L10nKey::AppCmdShellTitle => "Shell: {title}",
         L10nKey::AppPlaceholderDescription => "説明",
         L10nKey::AppPlaceholderSshQuickConnect => "user@host  または  user@host:port",
@@ -2148,31 +1916,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::AppThemeAnsiBrightMagenta => "明るいマゼンタ",
         L10nKey::AppThemeAnsiBrightCyan => "明るいシアン",
         L10nKey::AppThemeAnsiBrightWhite => "明るい白",
-        L10nKey::AppAgentHooksThisComputer => "このコンピュータ",
-        L10nKey::AppAgentHooksRemoteMachine => "リモートマシン",
-        L10nKey::AppAgentHooksNoHomeDir => {
-            "tty7 はこのコンピュータのホームディレクトリを特定できなかったため、インストール先がありません"
-        }
-        L10nKey::AppAgentHooksOffline => {
-            "このマシンに接続されていないため、エージェントの設定を読み書きできません。そのマシンでワークスペースを開いてから戻ってください"
-        }
-        L10nKey::AppAgentHooksHomeDirUnresolved => "ホームディレクトリを解決できません",
-        L10nKey::AppAgentHooksInstalled => "インストール済み",
-        L10nKey::AppAgentHooksInstalledEnableCodexThere => {
-            "インストール済み — そのマシンで `codex features enable hooks` を一度実行してください"
-        }
-        L10nKey::AppAgentHooksInstalledCodexEnableFailed => {
-            "インストール済みですが `codex features enable hooks` を実行できませんでした ({error}) — 手動で一度実行してください"
-        }
-        L10nKey::AppAgentHooksRemoved => "削除済み",
-        L10nKey::AppAgentHooksNothingInstalled => {
-            "インストールされていないため、削除するものはありません"
-        }
-        L10nKey::AppAgentHooksNoTty7Hooks => {
-            "tty7 のフックが見つからないため、削除するものはありません"
-        }
-        L10nKey::AppAgentHooksInstallFailed => "フックをインストールできませんでした: {error}",
-        L10nKey::AppAgentHooksRemoveFailed => "フックを削除できませんでした: {error}",
         L10nKey::AppKeybindingDisplacedNote => {
             "{action} が {previous} からショートカットを奪いました。{previous} は現在未設定です"
         }
@@ -2232,8 +1975,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::PaneTitleDisconnected => "{title} — 切断されました",
         L10nKey::PaneTitleProcessExited => "{title} — プロセスが終了しました",
         L10nKey::LoopbackForwardFailed => ":{port} を転送できませんでした — {error}",
-        L10nKey::TrayTooltipAgents => "tty7: {parts}",
-        L10nKey::TrayAgentSep => "、",
         L10nKey::CursorShapeBlock => "ブロック",
         L10nKey::CursorShapeBar => "バー",
         L10nKey::CursorShapeUnderline => "下線",
@@ -2284,9 +2025,7 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::AppMenuRenameTab => "タブの名前を変更…",
         L10nKey::AppMenuCopyWorkingDirectory => "作業ディレクトリをコピー",
         L10nKey::AppMenuCopyPaneAddress => "ペインアドレスをコピー",
-        L10nKey::AppMenuCopySessionId => "セッション ID をコピー",
         L10nKey::AppMenuForkSession => "セッションをフォーク",
-        L10nKey::AppMenuSaveAgentLaunchArgs => "現在の起動引数をデフォルトに設定",
         L10nKey::AppMenuClosePaneTab => "閉じる",
         L10nKey::AppMenuCloseOtherTabs => "他のタブを閉じる",
         L10nKey::AppMenuCloseTabsRight => "右側のタブを閉じる",
@@ -2329,14 +2068,8 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::WindowUntitled => "無題",
         L10nKey::TrayShowTty7 => "tty7 を表示",
         L10nKey::TrayNotifications => "通知",
-        L10nKey::TrayAgentNeedsInput => "入力が必要",
-        L10nKey::AgentStatusWorking => "実行中",
-        L10nKey::AgentStatusWaiting => "入力が必要",
-        L10nKey::AgentStatusDone => "完了",
         L10nKey::NotifyCommandFinished => "コマンドが {secs} 秒で完了しました",
         L10nKey::NotifyCommandFinishedWithCommand => "{command} — {secs} 秒で完了しました",
-        L10nKey::NotifyAgentFinished => "{secs} 秒で完了しました",
-        L10nKey::NotifyAgentWaiting => "入力を待っています",
         L10nKey::NotifyTurnFinished => "ターンが完了しました",
         L10nKey::TabTooltipMore => "その他",
         L10nKey::TabTooltipShowSidebar => "サイドバーを表示",
@@ -2349,7 +2082,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::TabMenuAddHost => "SSH ホストを追加…",
         L10nKey::TabMenuAllHosts => "すべての SSH ホスト…",
         L10nKey::TabMenuOtherShells => "その他のシェル…",
-        L10nKey::TabMenuOtherAgents => "その他のエージェント…",
         L10nKey::TabMenuSplitHint => "{key} を押しながら選ぶと分割",
         L10nKey::TabUnnamedShell => "シェル {n}",
         L10nKey::ShellDefault => "デフォルト",
@@ -2372,91 +2104,16 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::TabContextCloseTab => "タブを閉じる",
         L10nKey::TerminalContextClear => "クリア",
         L10nKey::TabContextCloseTabsBelow => "下のタブを閉じる",
-        L10nKey::AppAgentHooksOpFailed => "失敗: {error}",
         L10nKey::AppMenuEnterFullscreen => "全画面表示",
         L10nKey::HomeTimeOverWeekAgo => "1 週間以上前",
         L10nKey::Search => "検索",
         L10nKey::SettingsDaemonStaleRestart => "tty7 server を再起動",
         L10nKey::SettingsNoneLower => "なし",
         L10nKey::SettingsSearchCommandLineToolTitle => "コマンドラインツール",
-        L10nKey::TabContextMarkUnread => "未読としてマーク",
         L10nKey::TabContextHibernate => "休止",
         L10nKey::TabContextWake => "復帰",
         L10nKey::TabTooltipAsleep => "休止中 — 選択すると復帰",
         L10nKey::TabWakeFailed => "タブを復帰できませんでした：どのペインも起動できません",
-        // ---- The right panel's GitHub tab ----
-        L10nKey::GitHubIssues => "イシュー",
-        L10nKey::GitHubPulls => "プルリクエスト",
-        L10nKey::GitHubOpen => "オープン",
-        L10nKey::GitHubClosed => "クローズ済み",
-        L10nKey::GitHubMerged => "マージ済み",
-        L10nKey::GitHubDraft => "下書き",
-        L10nKey::GitHubNotPlanned => "対応予定なし",
-        L10nKey::GitHubRefresh => "再読み込み",
-        L10nKey::GitHubOpenOnGitHub => "GitHub で開く",
-        L10nKey::GitHubShowRemote => "表示するリモート",
-        L10nKey::GitHubLoadMore => "さらに読み込む",
-        L10nKey::GitHubNoRemote => "GitHub リモートがありません",
-        L10nKey::GitHubNoRemoteHint => {
-            "このリポジトリのリモートはどれも github.com を指していません。"
-        }
-        L10nKey::GitHubNoIssues => "一致するイシューはありません。",
-        L10nKey::GitHubNoPulls => "一致するプルリクエストはありません。",
-        L10nKey::GitHubSignInHint => {
-            "ターミナルで `gh auth login` を実行してサインインし、再読み込みしてください。"
-        }
-        L10nKey::GitHubNotFoundSignedOut => {
-            "GitHub でこのリポジトリが見つかりません。非公開の場合は先にサインインしてください。"
-        }
-        L10nKey::GitHubNotFoundSignedIn => {
-            "GitHub でこのリポジトリが見つからないか、gh でサインイン中のどのアカウントでも閲覧できません。"
-        }
-        L10nKey::GitHubUnauthorized => "GitHub が保存済みのサインイン情報を拒否しました。",
-        L10nKey::GitHubRateLimited => "GitHub のレート制限に達しました。",
-        L10nKey::GitHubRateLimitResetIn => "{n} 分後にリセットされます。",
-        L10nKey::GitHubRateLimitSignedOut => {
-            "サインインしていない場合、GitHub へのリクエストは 1 時間に 60 回までです。`gh auth login` でサインインすると上限が上がります。"
-        }
-        L10nKey::GitHubForbidden => "GitHub がリクエストを拒否しました。",
-        L10nKey::GitHubNetworkError => "GitHub に接続できません。",
-        L10nKey::GitHubHttpError => "GitHub がエラーを返しました（{code}）。",
-        L10nKey::GitHubDecodeError => "GitHub から tty7 が読み取れない応答が返されました。",
-        L10nKey::GitHubMoreOnGitHub => "続きは GitHub で",
-        L10nKey::GitHubNoDescription => "説明はありません。",
-        L10nKey::GitHubFilterByLabel => "このラベルのみ表示",
-        L10nKey::GitHubClearLabel => "ラベルの絞り込みを解除",
-        L10nKey::GitHubImage => "画像",
-        L10nKey::GitHubComments => "{count} 件のコメント",
-        L10nKey::GitHubCommits => "{count} 件のコミット",
-        L10nKey::GitHubOpenedAt => "作成 {when}",
-        L10nKey::GitHubUpdatedAt => "更新 {when}",
-        L10nKey::GitHubChecks => "チェック",
-        L10nKey::GitHubChecksPassed => "{total} 件中 {passed} 件成功",
-        L10nKey::GitHubChecksNoneCounted => "結果のあるチェックはありません",
-        L10nKey::GitHubCheckPassed => "成功",
-        L10nKey::GitHubCheckFailed => "失敗",
-        L10nKey::GitHubCheckPending => "実行中",
-        L10nKey::GitHubCheckSkipped => "スキップ",
-        L10nKey::GitHubReviews => "レビュー",
-        L10nKey::GitHubReviewApproved => "承認済み",
-        L10nKey::GitHubReviewChangesRequested => "変更をリクエスト",
-        L10nKey::GitHubReviewCommented => "コメント済み",
-        L10nKey::GitHubReviewRequested => "リクエスト中",
-        L10nKey::GitHubReadyToMerge => "マージ可能",
-        L10nKey::GitHubMergeConflicts => "マージコンフリクトあり",
-        L10nKey::GitHubReviewRequired => "レビューが必要",
-        L10nKey::GitHubBehindBase => "ベースブランチより遅れています",
-        L10nKey::GitHubMergeBlocked => "ブランチ保護によりブロック",
-        L10nKey::GitHubThisBranch => "このブランチ",
-        L10nKey::GitHubChecksFailing => "{count} 件のチェックが失敗",
-        L10nKey::GitHubWaitingOnChecks => "{count} 件のチェックを待機中",
-        L10nKey::GitHubShowLess => "折りたたむ",
-        L10nKey::GitHubShowAllFiles => "{count} 件のファイルをすべて表示",
-        L10nKey::GitHubPassedCount => "{count} 件成功",
-        L10nKey::GitHubSkippedCount => "{count} 件スキップ",
-        L10nKey::GitHubShowFullText => "全文を表示",
-        L10nKey::GitHubShowHiddenComments => "ほか {count} 件のコメントを表示",
-        L10nKey::GitHubShowAllReviewers => "{count} 人のレビュアーをすべて表示",
         L10nKey::CmdCopyRaw => "そのままコピー",
         L10nKey::SettingsSearchCopyJoinWrappedKeywords => {
             "クリップボード コピー 折り返し 行 結合 clipboard copy wrap unwrap join lines claude raw"
@@ -2485,9 +2142,6 @@ pub fn translate_variant_ja(key: L10nKey, branch: &'static str) -> Option<&'stat
         (L10nKey::SettingsMoreHosts, "zero") => "ほかのホストはありません",
         (L10nKey::SettingsMoreHosts, "one") => "ほかに 1 台のホスト",
         (L10nKey::SettingsMoreHosts, "other") => "ほかに {count} 台のホスト",
-        (L10nKey::SettingsMoreAgents, "zero") => "ほかのエージェントはありません",
-        (L10nKey::SettingsMoreAgents, "one") => "ほかに 1 件のエージェント",
-        (L10nKey::SettingsMoreAgents, "other") => "ほかに {count} 件のエージェント",
         (L10nKey::SettingsDeleteProfileCascade, "one") => {
             "{endpoint} を参照しているリモートワークスペースのエントリが 1 件あり、\
              プロファイルと一緒にこのコンピュータから削除されます。リモートマシン上のセッションは\
@@ -2620,34 +2274,6 @@ pub fn translate_variant_ja(key: L10nKey, branch: &'static str) -> Option<&'stat
         (L10nKey::WindowDeleteShells, "other") => {
             "{count} 個の実行中シェルが終了し、レイアウトが消去されます"
         }
-        // ---- The right panel's GitHub tab ----
-        (L10nKey::GitHubComments, "zero") => "コメントはありません",
-        (L10nKey::GitHubComments, "one") => "1 件のコメント",
-        (L10nKey::GitHubComments, "other") => "{count} 件のコメント",
-        (L10nKey::GitHubCommits, "zero") => "コミットはありません",
-        (L10nKey::GitHubCommits, "one") => "1 件のコミット",
-        (L10nKey::GitHubCommits, "other") => "{count} 件のコミット",
-        (L10nKey::GitHubChecksFailing, "zero") => "失敗しているチェックはありません",
-        (L10nKey::GitHubChecksFailing, "one") => "1 件のチェックが失敗",
-        (L10nKey::GitHubChecksFailing, "other") => "{count} 件のチェックが失敗",
-        (L10nKey::GitHubWaitingOnChecks, "zero") => "待機中のチェックはありません",
-        (L10nKey::GitHubWaitingOnChecks, "one") => "1 件のチェックを待機中",
-        (L10nKey::GitHubWaitingOnChecks, "other") => "{count} 件のチェックを待機中",
-        (L10nKey::GitHubShowAllFiles, "zero") => "ファイルなし",
-        (L10nKey::GitHubShowAllFiles, "one") => "1 件のファイルを表示",
-        (L10nKey::GitHubShowAllFiles, "other") => "{count} 件のファイルをすべて表示",
-        (L10nKey::GitHubPassedCount, "zero") => "成功なし",
-        (L10nKey::GitHubPassedCount, "one") => "1 件成功",
-        (L10nKey::GitHubPassedCount, "other") => "{count} 件成功",
-        (L10nKey::GitHubSkippedCount, "zero") => "スキップなし",
-        (L10nKey::GitHubSkippedCount, "one") => "1 件スキップ",
-        (L10nKey::GitHubSkippedCount, "other") => "{count} 件スキップ",
-        (L10nKey::GitHubShowHiddenComments, "zero") => "ほかのコメントはありません",
-        (L10nKey::GitHubShowHiddenComments, "one") => "ほか 1 件のコメントを表示",
-        (L10nKey::GitHubShowHiddenComments, "other") => "ほか {count} 件のコメントを表示",
-        (L10nKey::GitHubShowAllReviewers, "zero") => "レビュアーなし",
-        (L10nKey::GitHubShowAllReviewers, "one") => "1 人のレビュアーを表示",
-        (L10nKey::GitHubShowAllReviewers, "other") => "{count} 人のレビュアーをすべて表示",
         _ => return None,
     };
     Some(res)

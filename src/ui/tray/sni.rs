@@ -68,15 +68,11 @@ impl ksni::Tray for SniTray {
     }
 
     fn status(&self) -> ksni::Status {
-        if self.snap.attention() {
-            ksni::Status::NeedsAttention
-        } else {
-            ksni::Status::Active
-        }
+        ksni::Status::Active
     }
 
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
-        let Some((data, size)) = icon::render_argb(self.snap.attention()) else {
+        let Some((data, size)) = icon::render_argb() else {
             return Vec::new();
         };
         vec![ksni::Icon {
@@ -111,13 +107,8 @@ fn translate(item: SpecItem) -> ksni::MenuItem<SniTray> {
             id,
             label,
             checked: None,
-            avatar,
         } => ksni::menu::StandardItem {
             label,
-            icon_data: avatar
-                .and_then(|(agent, status)| icon::agent_avatar(agent, status))
-                .and_then(|pm| pm.encode_png().ok())
-                .unwrap_or_default(),
             activate: Box::new(move |tray: &mut SniTray| tray.send(&id)),
             ..Default::default()
         }

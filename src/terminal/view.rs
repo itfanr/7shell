@@ -6,10 +6,10 @@ use alacritty_terminal::term::TermMode;
 use gpui::{
     App, ClipboardEntry, ClipboardItem, Context, EntityId, ExternalPaths, FocusHandle, Focusable,
     Font, KeyDownEvent, Modifiers, MouseButton, MouseDownEvent, Pixels, ScrollDelta,
-    ScrollWheelEvent, Task, WeakEntity, Window, actions, div, prelude::*, px,
+    ScrollWheelEvent, WeakEntity, Window, actions, div, prelude::*, px,
 };
 use gpui_component::kbd::Kbd;
-use gpui_component::menu::{ContextMenuExt, PopupMenuItem};
+use gpui_component::menu::ContextMenuExt;
 use gpui_component::scroll::Scrollbar;
 use gpui_component::{ActiveTheme as _, Icon, IconName, WindowExt as _, h_flex};
 
@@ -25,10 +25,9 @@ use super::scrollbar::{GridScroll, TerminalScrollHandle};
 use super::search::{LinkTarget, SearchState};
 use super::typeahead::{RawInput, Typeahead};
 use crate::core::actions::{
-    CloseActiveTab, CopyLinkPathUnderPointer, DecreaseFontSize, ForkAgentSessionDown,
-    ForkAgentSessionLeft, ForkAgentSessionRight, ForkAgentSessionUp, IncreaseFontSize, NewTab,
-    OpenLinkUnderPointer, OpenLinkWithDefaultApp, RevealLinkUnderPointer, SaveAgentLaunchArgs,
-    SendBackTab, SendTab, SplitDown, SplitRight, ToggleMaximizePane,
+    CloseActiveTab, CopyLinkPathUnderPointer, DecreaseFontSize, IncreaseFontSize, NewTab,
+    OpenLinkUnderPointer, OpenLinkWithDefaultApp, RevealLinkUnderPointer, SendBackTab, SendTab,
+    SplitDown, SplitRight, ToggleMaximizePane,
 };
 use crate::core::config::{BellMode, Config, LinkFileOpen, MouseZoomModifier};
 use crate::core::shell_quote::quote_for_shell;
@@ -167,7 +166,6 @@ actions!(
         ClearScrollback,
         InsertNewline,
         InsertNewlineFallback,
-        ToggleComposer,
         RunReverseSearchSelection
     ]
 );
@@ -179,16 +177,6 @@ impl gpui::EventEmitter<ChildExited> for TerminalView {}
 pub struct AuthPromptReady;
 
 impl gpui::EventEmitter<AuthPromptReady> for TerminalView {}
-
-pub struct AgentSessionChanged;
-
-impl gpui::EventEmitter<AgentSessionChanged> for TerminalView {}
-
-/// A coding agent started running in this pane: its foreground went from no
-/// agent to this one. What quick launch counts as the agent being used.
-pub struct AgentDetected(pub crate::core::cli_agent::CLIAgent);
-
-impl gpui::EventEmitter<AgentDetected> for TerminalView {}
 
 /// A file link the user clicked, on its way to whoever can show it. The
 /// terminal resolves the path — it is the only thing that knows the pane's
@@ -239,31 +227,6 @@ pub struct ShellParts {
     pub(crate) workspace: Option<crate::terminal::PaneWorkspace>,
     pub(crate) restored: bool,
     pub(crate) owner: Option<crate::core::session::WorkspaceId>,
-}
-
-/// What the reader was last shown of each pane's finished agent turn, kept for
-/// the life of the app rather than of a view.
-///
-/// A view is thrown away and built again over the same daemon pane whenever a
-/// workspace is switched out and back or a window is reopened from the tray,
-/// and a fresh view sees a `Done` agent arrive from nothing — exactly what a
-/// turn finishing live looks like. This is how the new view tells the two apart
-/// (#870).
-#[derive(Default)]
-struct AgentReadMarks(std::collections::HashMap<(crate::ui::host_ops::HostId, u64), AgentReadMark>);
-
-impl gpui::Global for AgentReadMarks {}
-
-#[derive(Clone)]
-struct AgentReadMark {
-    session: (Option<String>, Option<Vec<String>>),
-    /// The status the pane's last view saw. Kept for every status, not only
-    /// `Done`, so that a pane with no mark at all is one this app never watched
-    /// an agent in — the only case where a reattach's replayed status may be
-    /// taken as a baseline (see `poll_agent_status`).
-    status: Option<crate::core::cli_agent::AgentStatus>,
-    turns: u64,
-    unread: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -468,10 +431,6 @@ pub struct TerminalView {
     pub search: Option<SearchState>,
     pub cursor_visible: bool,
     pub(super) search_focused: bool,
-    /// The message box docked under an agent, once it has been asked for —
-    /// see [`super::composer`].
-    pub(super) composer: Option<super::composer::Composer>,
-    pub(super) composer_focused: bool,
     pub(super) search_case_sensitive: bool,
     pub(super) search_regex: bool,
     pub(super) search_regex_error: bool,
@@ -491,31 +450,7 @@ pub struct TerminalView {
     last_typeahead_blocked: bool,
     running_since: Option<std::time::Instant>,
     running_title: String,
-    running_agent: Option<crate::core::cli_agent::CLIAgent>,
-    /// The foreground agent as of the last poll, so a new one is reported
-    /// once ([`AgentDetected`]) rather than on every frame it keeps running.
-    seen_agent: Option<crate::core::cli_agent::CLIAgent>,
-    /// Whether an agent appearing here is news. A pane this view spawned is
-    /// armed from the start; one it reattached to — an app restart, a
-    /// workspace switched back to — may already be running an agent that was
-    /// counted when it started, so it arms only once its shell is seen back
-    /// at the prompt with no agent in front.
-    agent_detection_armed: bool,
-    last_agent_status: Option<crate::core::cli_agent::AgentStatus>,
-    last_agent_session: (Option<String>, Option<Vec<String>>),
-    agent_turn_started: Option<std::time::Instant>,
-    /// The "finished" notification for a turn that just reached `Done`,
-    /// waiting out [`AGENT_DONE_SETTLE`]. Dropped — and so never sent — when
-    /// the status moves on first.
-    pending_finish_notice: Option<Task<()>>,
-    agent_was_rich: bool,
-    agent_result_unread: bool,
-    keep_unread_on_focus: bool,
-    /// Whether this view has seen its pane's agent status move at all. The
-    /// first move is where a rebuilt view consults [`AgentReadMarks`].
-    agent_status_seen: bool,
     git_status_cwd: Option<std::path::PathBuf>,
-    last_agent_activity: u64,
     cmd: CmdEditor,
     /// Mirrors `Config::prompt_editor`. Cached rather than read from the global
     /// because the ownership question ("does this keystroke belong to the local
@@ -745,11 +680,6 @@ const GIT_RETRY_GAP: std::time::Duration = std::time::Duration::from_secs(10);
 /// wait for it is still what the reader is doing.
 const TITLE_SETTLE: std::time::Duration = std::time::Duration::from_millis(400);
 
-/// How long a turn has to stay finished before it is announced. Long enough
-/// for a queued message or a `Stop` hook to start the next turn, short enough
-/// that the notification still reads as the moment the agent stopped.
-const AGENT_DONE_SETTLE: std::time::Duration = std::time::Duration::from_millis(1500);
-
 /// What a pane does with a title the program just set — see
 /// `TerminalView::set_title_when_settled`.
 #[derive(Debug, PartialEq, Eq)]
@@ -769,7 +699,7 @@ enum TitleSettle {
 }
 
 fn settle_title(showing: &str, waiting: bool, incoming: &str) -> TitleSettle {
-    if tty7_core::core::tab_view::same_title_ignoring_status_mark(incoming, showing) {
+    if incoming == showing {
         return TitleSettle::Revert;
     }
     match waiting {
@@ -972,17 +902,6 @@ impl TerminalView {
         self.notify_pane(None, &body, cx);
     }
 
-    fn notify_agent_finished(
-        &self,
-        agent: crate::core::cli_agent::CLIAgent,
-        elapsed: std::time::Duration,
-        cx: &mut Context<Self>,
-    ) {
-        let secs = elapsed.as_secs().to_string();
-        let body = t_fmt(L10nKey::NotifyAgentFinished, &[("secs", &secs)]);
-        self.notify_pane(Some(agent.display_name()), &body, cx);
-    }
-
     /// Notify about this pane, with a title describing where it lives and a
     /// click that reveals it. The id has to be the pane's *gpui entity id*:
     /// that is what `TrayAction::RevealPane` matches leaves on, and it is a
@@ -994,24 +913,17 @@ impl TerminalView {
 
     /// Desktop notifications the program wrote (OSC 9, 99, 777), such as
     /// Claude Code's with its Notifications setting on `ghostty`, `kitty` or
-    /// `iterm2`. The agent's Waiting mark on the tab is the daemon's doing.
+    /// `iterm2`.
     ///
     /// `Unfocused` holds a note back only while the reader is looking at this
-    /// very pane. A pane whose agent reports through tty7's hooks already gets
-    /// its Waiting and Done notices from `poll_agent_status` whenever
-    /// `hooks_notify`, so the program's own copy would be a duplicate there.
+    /// very pane.
     ///
     /// At most a few per pane every few seconds reach the desktop (pane output
     /// is untrusted), with one note saying the rest were not shown.
-    fn show_program_notes(&self, hooks_notify: bool, window: &Window, cx: &mut Context<Self>) {
+    fn show_program_notes(&self, window: &Window, cx: &mut Context<Self>) {
         let notes = self.terminal.take_osc_notes();
         let watched = window.is_window_active() && self.focus_handle.is_focused(window);
-        let hooked = self.terminal.agent_session().is_some_and(|s| s.rich);
-        let show = cx
-            .global::<Config>()
-            .notify_on_command_finish
-            .allows(watched)
-            && !(hooked && hooks_notify);
+        let show = cx.global::<Config>().notify_on_command_finish.allows(watched);
         if !notes.is_empty() {
             log::debug!(
                 "{} program notification(s) {}",
@@ -1029,9 +941,8 @@ impl TerminalView {
         if !show {
             return;
         }
-        let agent = self.terminal.foreground_agent().map(|a| a.display_name());
         if dropped {
-            self.notify_pane(agent, t(L10nKey::ProgramNotesDropped), cx);
+            self.notify_pane(None, t(L10nKey::ProgramNotesDropped), cx);
         }
         for (title, body) in notes {
             match title {
@@ -1040,7 +951,7 @@ impl TerminalView {
                     &body,
                     Some(cx.entity_id()),
                 ),
-                None => self.notify_pane(agent, &body, cx),
+                None => self.notify_pane(None, &body, cx),
             }
         }
     }
@@ -1191,11 +1102,6 @@ fn clipboard_paths(item: &ClipboardItem) -> Vec<std::path::PathBuf> {
 pub(super) fn pasted_paths_text(paths: &[String], shell: Option<&str>) -> String {
     let words: Vec<String> = paths.iter().map(|p| quote_for_shell(p, shell)).collect();
     format!("{} ", words.join(" "))
-}
-
-/// Whether the clipboard carries files rather than (only) text.
-pub(super) fn clipboard_has_paths(item: &ClipboardItem) -> bool {
-    !clipboard_paths(item).is_empty()
 }
 
 fn write_clipboard_image(img: &gpui::Image) -> Option<std::path::PathBuf> {
@@ -1791,10 +1697,6 @@ impl TerminalView {
         view
     }
 
-    pub(crate) fn restored(&self) -> bool {
-        self.restored
-    }
-
     pub fn owner_workspace(&self) -> Option<crate::core::session::WorkspaceId> {
         self.owner_workspace
     }
@@ -1855,7 +1757,6 @@ impl TerminalView {
             .map(crate::core::config::gpui_font_features);
         let report_mouse = config.mouse_reporting;
         let prompt_editor = config.prompt_editor;
-        let agent_detection_armed = !terminal.reattached();
         let mut font = gpui::font(font_family);
         font.fallbacks = Some(gpui::FontFallbacks::from_fonts(fallbacks.clone()));
         if let Some(features) = &font_features {
@@ -1909,12 +1810,6 @@ impl TerminalView {
         let focus_subs = vec![
             cx.on_focus_in(&focus_handle, window, |view, _window, cx| {
                 view.cursor_visible = true;
-                if view.keep_unread_on_focus {
-                    view.keep_unread_on_focus = false;
-                } else {
-                    view.agent_result_unread = false;
-                    view.note_agent_result_unread(cx);
-                }
                 view.report_focus_change(true);
                 cx.notify();
             }),
@@ -2058,8 +1953,6 @@ impl TerminalView {
             cursor_visible: true,
             dim: 1.,
             search_focused: false,
-            composer: None,
-            composer_focused: false,
             search_case_sensitive: false,
             search_regex: false,
             search_regex_error: false,
@@ -2072,19 +1965,7 @@ impl TerminalView {
             last_typeahead_blocked: false,
             running_since: None,
             running_title: String::new(),
-            running_agent: None,
-            seen_agent: None,
-            agent_detection_armed,
-            last_agent_status: None,
-            last_agent_session: (None, None),
-            agent_turn_started: None,
-            pending_finish_notice: None,
-            agent_was_rich: false,
-            agent_result_unread: false,
-            keep_unread_on_focus: false,
-            agent_status_seen: false,
             git_status_cwd: None,
-            last_agent_activity: 0,
             cmd: CmdEditor::new(),
             prompt_editor,
             typeahead: Typeahead::new(),
@@ -2326,30 +2207,10 @@ impl TerminalView {
         cwd_is_on_host(!self.paths_are_local(), self.host_id.is_local())
     }
 
-    pub fn agent(&self) -> Option<crate::core::cli_agent::CLIAgent> {
-        self.terminal.foreground_agent()
-    }
-
-    pub fn agent_session(&self) -> Option<crate::core::cli_agent::AgentSessionState> {
-        self.terminal.agent_session()
-    }
-
     /// What this pane is in the middle of, when it can say so. `None` means
     /// either nothing is running or the shell never told us — and a terminal
     /// that guessed would raise this question on every single close.
     pub fn busy(&self) -> Option<PaneBusy> {
-        use crate::core::cli_agent::AgentStatus;
-        // `Done` is the opposite of busy: the turn is over, and the badge
-        // saying so is exactly what sends a reader to close the tab. Only a
-        // turn still in flight — running, or stopped on a question — is work
-        // that closing would cut short.
-        if let Some(agent) = self.agent()
-            && self
-                .agent_session()
-                .is_some_and(|s| matches!(s.status, AgentStatus::Working | AgentStatus::Waiting))
-        {
-            return Some(PaneBusy::Agent(agent.display_name()));
-        }
         // Without shell integration `at_prompt` is permanently false, so
         // `running_since` is permanently Some. Only trust it when the shell is
         // actually reporting.
@@ -2373,44 +2234,6 @@ impl TerminalView {
                 false => self.running_title.clone(),
             },
         }))
-    }
-
-    pub fn agent_result_unread(&self) -> bool {
-        self.agent_result_unread
-    }
-
-    pub fn mark_agent_result_unread(&mut self, refocus_incoming: bool, cx: &mut App) {
-        self.agent_result_unread = true;
-        self.keep_unread_on_focus = refocus_incoming;
-        self.note_agent_result_unread(cx);
-    }
-
-    /// Leave what the reader has seen of this pane's agent where the pane's
-    /// next view will look for it — see [`AgentReadMarks`]. A mark left at any
-    /// status other than `Done` never vouches for a finished turn, but it still
-    /// records that this app was watching: a turn that was running when the
-    /// view went and finished before the next one came must badge.
-    fn record_agent_read_mark(&self, turns: u64, cx: &mut App) {
-        cx.default_global::<AgentReadMarks>().0.insert(
-            (self.host_id, self.pane_id),
-            AgentReadMark {
-                session: self.last_agent_session.clone(),
-                status: self.last_agent_status,
-                turns,
-                unread: self.agent_result_unread,
-            },
-        );
-    }
-
-    /// Carry a change to the badge alone into the mark the last status left.
-    fn note_agent_result_unread(&self, cx: &mut App) {
-        if !cx.has_global::<AgentReadMarks>() {
-            return;
-        }
-        let key = (self.host_id, self.pane_id);
-        if let Some(mark) = cx.global_mut::<AgentReadMarks>().0.get_mut(&key) {
-            mark.unread = self.agent_result_unread;
-        }
     }
 
     pub fn git_status(&self, cx: &App) -> Option<crate::terminal::git_status::GitStatus> {
@@ -2451,14 +2274,9 @@ impl TerminalView {
     /// The directory this pane's *work* is happening in — what every panel
     /// that answers "where am I?" should show.
     ///
-    /// [`Self::cwd`] is the kernel's idea: the cwd of the foreground process.
-    /// That is right for a shell, and wrong for a coding agent, because an
-    /// agent moving into a git worktree does not `chdir` — the `claude`
-    /// process stays where it was launched while the session works somewhere
-    /// else entirely. The hook stream carries the agent's own cwd for exactly
-    /// this reason (`AgentSessionState::cwd`), and the git-status poll already
-    /// folds the two together into `git_status_cwd`; this reads that result
-    /// back out under a name that doesn't imply it's only about git.
+    /// The git-status poll keeps the freshest directory answer in
+    /// `git_status_cwd`; this reads it back out under a name that doesn't
+    /// imply it's only about git.
     ///
     /// `git_status_cwd` is only ever set for a pane whose paths belong to its
     /// host, so the fallback here is what decides that: this one takes any
@@ -2474,21 +2292,13 @@ impl TerminalView {
     }
 
     /// The directory the Files panel roots its tree at — see [`files_cwd`].
-    ///
-    /// Follows a coding agent the way [`Self::effective_cwd`] does. A WSL
-    /// pane gets no `git_status_cwd` (its paths are not its host's), so the
-    /// agent's own cwd is read here directly before the shell's.
     pub fn files_cwd(&self) -> Option<std::path::PathBuf> {
         let distro = wsl_share_distro(
             self.terminal.remote_context().as_ref(),
             self.workspace.as_ref(),
             self.host_id.is_local(),
         );
-        let cwd = self
-            .terminal
-            .agent_session()
-            .and_then(|s| s.cwd)
-            .or_else(|| self.cwd());
+        let cwd = self.cwd();
         files_cwd(self.effective_host_cwd(), distro.as_deref(), cwd)
     }
 
@@ -2497,19 +2307,6 @@ impl TerminalView {
         if cwd.is_some() {
             self.refresh_git_status(cwd, GitRefresh::Opportunistic, cx);
         }
-    }
-
-    pub fn selection_text(&self) -> Option<String> {
-        self.terminal
-            .term
-            .lock()
-            .selection_to_string()
-            .filter(|t| !t.trim().is_empty())
-    }
-
-    pub fn send_agent_prompt(&self, prompt: &str) {
-        self.terminal
-            .write(crate::core::agent_prompt::submit_bytes(prompt));
     }
 
     pub fn run_command_line(&self, cmd: &str) {
@@ -2776,17 +2573,6 @@ impl TerminalView {
         };
         let ks = reshaped.as_ref().unwrap_or(&ev.keystroke);
         let m = &ks.modifiers;
-
-        if self.composer_focused {
-            if ks.key == "escape" {
-                self.composer_escape(window, cx);
-                cx.stop_propagation();
-            } else if ks.key == "c" && m.control && !m.platform && !m.alt && !m.shift {
-                self.composer_interrupt(window, cx);
-                cx.stop_propagation();
-            }
-            return;
-        }
 
         if self.search.is_some() && self.search_focused {
             if ks.key == "escape" {
@@ -3541,11 +3327,6 @@ impl TerminalView {
         if !self.accepts_input(cx) {
             return;
         }
-        // The agent's input is under the box, so a paste meant for it goes
-        // into the box — out of sight under it, it would be sent unseen.
-        if self.composer_takes_typing(&text, cx) {
-            return;
-        }
         // Same reason as `commit_text`: what is pasted lands on the prompt, so
         // the prompt is what has to be on screen. Neither branch below moved
         // the viewport, and a paste is a bigger change than a keystroke to
@@ -3755,15 +3536,12 @@ impl TerminalView {
         }
     }
 
-    /// `raw` copies the rows as the grid holds them. Otherwise, in a Claude
-    /// pane with `copy_join_wrapped` on, the rows Claude wrapped are joined;
-    /// other programs' output is never joined, since `ls` columns, separators
-    /// and an editor's own wraps all look like Claude's.
+    /// `raw` copies the rows as the grid holds them. Otherwise, with
+    /// `copy_join_wrapped` on, the rows the terminal wrapped itself are
+    /// joined; an explicit newline always breaks.
     pub fn copy_selection(&mut self, raw: bool, cx: &mut Context<Self>) {
         let cfg = cx.global::<Config>();
-        let join = !raw
-            && cfg.copy_join_wrapped
-            && self.terminal.foreground_agent() == Some(crate::core::cli_agent::CLIAgent::Claude);
+        let join = !raw && cfg.copy_join_wrapped;
         let text = {
             let term = self.terminal.term.lock();
             if join {
@@ -3884,15 +3662,11 @@ impl TerminalView {
         self.paste_paths(vec![drag.path.to_string_lossy().into_owned()], cx);
     }
 
-    /// Paste paths already spelled the way the pane's host reads them: into
-    /// the composer as attachments when it has the keyboard, and as shell
-    /// words onto the line otherwise. Every route that turns files into
+    /// Paste paths already spelled the way the pane's host reads them, as
+    /// shell words onto the line. Every route that turns files into
     /// something to paste — a drop, a copied file, a screenshot, an upload to
     /// a remote pane — ends here.
     fn paste_paths(&mut self, spelled: Vec<String>, cx: &mut Context<Self>) {
-        let Some(spelled) = self.composer_takes_paths(spelled, cx) else {
-            return;
-        };
         let text = pasted_paths_text(&spelled, self.shell_program().as_deref());
         self.paste(text, cx);
     }
@@ -3929,15 +3703,6 @@ impl TerminalView {
     }
 
     fn paste_clipboard_image(&mut self, img: &gpui::Image, cx: &mut Context<Self>) {
-        // A screenshot pasted into the composer is one of its attachments,
-        // shown as a chip like a copied file. Forwarded as SYN it would land
-        // in the agent's own input, hidden under the box.
-        if self.composer_takes_files()
-            && let Some(path) = write_clipboard_image(img)
-        {
-            self.paste_local_paths(vec![path], cx);
-            return;
-        }
         if self.paste_clipboard_image_as_path(img, cx) {
             return;
         }
@@ -4300,7 +4065,7 @@ impl TerminalView {
             .allows(window.is_window_active());
         // Ahead of the exit check: what a program said just before its shell
         // exited is still shown.
-        self.show_program_notes(notify_allowed, window, cx);
+        self.show_program_notes(window, cx);
         if self.terminal.exited {
             return;
         }
@@ -4332,67 +4097,34 @@ impl TerminalView {
         }
 
         let running = !at_prompt;
-        if running && self.running_agent.is_none() {
-            self.running_agent = self.terminal.foreground_agent();
-        }
         let cmd_finished = self.running_since.is_some() && !running;
         match (self.running_since, running) {
             (None, true) => {
                 self.running_since = Some(std::time::Instant::now());
                 self.running_title = self.title.clone();
-                self.running_agent = self.terminal.foreground_agent();
             }
             (Some(start), false) => {
                 let elapsed = start.elapsed();
                 let title = std::mem::take(&mut self.running_title);
-                let agent = self.running_agent.take();
                 self.running_since = None;
                 if notify_allowed {
-                    match agent {
-                        Some(_) if self.agent_was_rich => {}
-                        Some(agent) => self.notify_agent_finished(agent, elapsed, cx),
-                        None => {
-                            let threshold = std::time::Duration::from_secs(
-                                cx.global::<Config>().notify_threshold_secs,
-                            );
-                            if elapsed >= threshold {
-                                self.notify_command_finished(&title, elapsed, cx);
-                            }
-                        }
+                    let threshold = std::time::Duration::from_secs(
+                        cx.global::<Config>().notify_threshold_secs,
+                    );
+                    if elapsed >= threshold {
+                        self.notify_command_finished(&title, elapsed, cx);
                     }
                 }
             }
             _ => {}
         }
 
-        self.poll_agent_detection(at_prompt, cx);
-
-        let turn_finished = self.poll_agent_status(notify_allowed, window, cx);
-
-        let session = self.terminal.agent_session();
-        let tool_activity = match session.as_ref().map(|s| s.activity) {
-            Some(n) => std::mem::replace(&mut self.last_agent_activity, n) != n,
-            None => {
-                self.last_agent_activity = 0;
-                false
-            }
-        };
-        let cwd_now = self
-            .cwd_is_on_host()
-            .then(|| {
-                session
-                    .as_ref()
-                    .and_then(|s| s.cwd.clone())
-                    .or_else(|| self.cwd())
-            })
-            .flatten();
-        if cwd_now.as_ref() != self.git_status_cwd.as_ref() || cmd_finished || turn_finished {
-            if cmd_finished || turn_finished {
+        let cwd_now = self.cwd_is_on_host().then(|| self.cwd()).flatten();
+        if cwd_now.as_ref() != self.git_status_cwd.as_ref() || cmd_finished {
+            if cmd_finished {
                 self.mark_repo_changed(cwd_now.as_deref(), cx);
             }
             self.refresh_git_status(cwd_now, GitRefresh::Edge, cx);
-        } else if tool_activity {
-            self.refresh_git_status(cwd_now, GitRefresh::Opportunistic, cx);
         } else if self.git_retry_due(cx) {
             self.refresh_git_status(cwd_now, GitRefresh::Retry, cx);
         }
@@ -4702,191 +4434,6 @@ impl TerminalView {
         );
     }
 
-    /// Report an agent that has just started in this pane ([`AgentDetected`]),
-    /// once per start, and never one that was already running when this view
-    /// reattached to the pane.
-    fn poll_agent_detection(&mut self, at_prompt: bool, cx: &mut Context<Self>) {
-        let agent = self.terminal.foreground_agent();
-        if agent != self.seen_agent {
-            self.seen_agent = agent;
-            if let Some(agent) = agent
-                && self.agent_detection_armed
-            {
-                cx.emit(AgentDetected(agent));
-            }
-        }
-        if agent.is_none() && at_prompt {
-            self.agent_detection_armed = true;
-        }
-    }
-
-    fn poll_agent_status(
-        &mut self,
-        notify_allowed: bool,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        use crate::core::cli_agent::AgentStatus;
-
-        // Attaching to a pane the daemon kept alive — the app restarting onto
-        // last session's tabs above all — has the daemon replay the pane's
-        // stored agent status as an ordinary report. When this app has never
-        // watched the pane, that is a baseline, not an edge: the turn it
-        // describes ended before this view existed, often before this process
-        // did, and reading it as "a result just landed" is what used to bring
-        // every restored agent tab up wearing an unread badge for output its
-        // reader had long since read.
-        //
-        // When an earlier view of this app did watch the pane (a workspace
-        // switched out and back, a window reopened from the tray), its read
-        // mark knows more than the replay does, so the replay stays an edge and
-        // the mark decides below: the same finished turn takes its badge back
-        // as the reader left it, anything else is news (#870).
-        let adopted_baseline = match self.terminal.take_replayed_agent_status() {
-            Some(restored)
-                if !cx
-                    .try_global::<AgentReadMarks>()
-                    .is_some_and(|marks| marks.0.contains_key(&(self.host_id, self.pane_id))) =>
-            {
-                self.last_agent_status = restored;
-                self.agent_status_seen = true;
-                true
-            }
-            _ => false,
-        };
-
-        let session = self.terminal.agent_session();
-        if session.as_ref().is_some_and(|s| s.rich) {
-            self.agent_was_rich = true;
-        }
-        if self.terminal.foreground_agent().is_none() && session.is_none() {
-            self.agent_was_rich = false;
-        }
-
-        let identity = (
-            session.as_ref().and_then(|s| s.session_id.clone()),
-            session.as_ref().and_then(|s| s.launch_argv.clone()),
-        );
-        if identity != self.last_agent_session {
-            self.last_agent_session = identity;
-            cx.emit(AgentSessionChanged);
-        }
-
-        let status = session.as_ref().map(|s| s.status);
-        let turns = session.as_ref().map_or(0, |s| s.turns);
-        if adopted_baseline {
-            // From here on this app is watching the pane, so a later rebuild
-            // must find a mark rather than adopt its own replay.
-            self.record_agent_read_mark(turns, cx);
-        }
-        if status == self.last_agent_status {
-            return false;
-        }
-        let prev = std::mem::replace(&mut self.last_agent_status, status);
-        let first_sight = !std::mem::replace(&mut self.agent_status_seen, true);
-        self.pending_finish_notice = None;
-        // tty7's own conclusion, not the agent's: the user interrupted the
-        // turn, or it went silent. Neither is a result to announce.
-        let inferred = session.as_ref().is_some_and(|s| s.inferred);
-
-        // A view built over a pane that already holds a finished turn sees
-        // `Done` arrive from nothing, the same as a turn finishing now. If the
-        // pane's previous view left a mark for this session at this turn count,
-        // it is the turn the reader was already shown: take their badge back as
-        // they left it instead of raising a new one (#870). A turn that
-        // finished after the old view went has no such mark, or a lower count.
-        if first_sight
-            && status == Some(AgentStatus::Done)
-            && let Some(mark) = cx
-                .try_global::<AgentReadMarks>()
-                .and_then(|marks| marks.0.get(&(self.host_id, self.pane_id)))
-                .filter(|mark| {
-                    mark.status == Some(AgentStatus::Done)
-                        && mark.session == self.last_agent_session
-                        && mark.turns == turns
-                })
-                .cloned()
-        {
-            self.agent_result_unread = mark.unread && !self.focus_handle.is_focused(window);
-            self.keep_unread_on_focus = false;
-            self.record_agent_read_mark(turns, cx);
-            cx.notify();
-            return false;
-        }
-
-        let turn_finished = status == Some(AgentStatus::Done) && prev != Some(AgentStatus::Done);
-
-        match status {
-            Some(AgentStatus::Done) if prev != Some(AgentStatus::Done) => {
-                // Whether the reader saw the result is a question about the
-                // window's live focus, not about the last focus callback this
-                // pane happened to receive. A pane focused while it was being
-                // built, before its leaf was attached, never gets the blur that
-                // would clear `self.focused` — trusting the cached flag there
-                // drops the badge on the one pane the reader is not looking at.
-                self.agent_result_unread = !inferred && !self.focus_handle.is_focused(window);
-                self.keep_unread_on_focus = false;
-            }
-            Some(AgentStatus::Done) => {}
-            _ => {
-                self.agent_result_unread = false;
-                self.keep_unread_on_focus = false;
-            }
-        }
-        self.record_agent_read_mark(turns, cx);
-
-        let rich = session.as_ref().is_some_and(|s| s.rich);
-        let agent_name = self
-            .terminal
-            .foreground_agent()
-            .map(|a| a.display_name())
-            .unwrap_or("Agent");
-        match status {
-            Some(AgentStatus::Working) => {
-                self.agent_turn_started = Some(std::time::Instant::now());
-            }
-            Some(AgentStatus::Waiting) if rich && notify_allowed => {
-                let body = session
-                    .as_ref()
-                    .and_then(|s| s.message.clone())
-                    .unwrap_or_else(|| t(L10nKey::NotifyAgentWaiting).to_string());
-                self.notify_pane(Some(agent_name), &body, cx);
-            }
-            Some(AgentStatus::Done)
-                if rich
-                    && notify_allowed
-                    && !inferred
-                    && matches!(
-                        prev,
-                        Some(AgentStatus::Working) | Some(AgentStatus::Waiting)
-                    ) =>
-            {
-                let body = match self.agent_turn_started.take() {
-                    Some(start) => {
-                        let secs = start.elapsed().as_secs().to_string();
-                        t_fmt(L10nKey::NotifyAgentFinished, &[("secs", &secs)])
-                    }
-                    None => t(L10nKey::NotifyTurnFinished).to_string(),
-                };
-                // Held back briefly: a turn that ends only for the next one to
-                // start at once — a message queued while the agent worked, a
-                // `Stop` hook sending it back to work — is not finished, and
-                // announcing it would be a notification about nothing.
-                let agent_name = agent_name.to_string();
-                self.pending_finish_notice = Some(cx.spawn(async move |this, cx| {
-                    cx.background_executor().timer(AGENT_DONE_SETTLE).await;
-                    this.update(cx, |view, cx| {
-                        view.pending_finish_notice = None;
-                        view.notify_pane(Some(&agent_name), &body, cx);
-                    })
-                    .ok();
-                }));
-            }
-            _ => {}
-        }
-        cx.notify();
-        turn_finished
-    }
 
     fn at_shell_prompt(&self) -> bool {
         self.terminal.at_prompt()
@@ -5143,8 +4690,6 @@ impl TerminalView {
 
     fn typeahead_blocked(&self) -> bool {
         self.on_alt_screen()
-            || self.terminal.foreground_agent().is_some()
-            || self.terminal.agent_session().is_some()
     }
 
     fn sync_typeahead_owner(&mut self) {
@@ -6143,9 +5688,6 @@ impl TerminalView {
 
     pub fn commit_text(&mut self, text: &str, cx: &mut Context<Self>) {
         if self.terminal.exited || text.is_empty() || !self.accepts_input(cx) {
-            return;
-        }
-        if self.composer_takes_typing(text, cx) {
             return;
         }
         // Typing goes to the prompt, so the view has to be looking at it.
@@ -7962,7 +7504,6 @@ fn observe_typeahead_for_owner(
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PaneBusy {
     Command(String),
-    Agent(&'static str),
 }
 
 impl Focusable for TerminalView {
@@ -7982,7 +7523,6 @@ impl Render for TerminalView {
         self.sync_frame_facts();
         self.sync_typeahead_owner();
         self.sync_scrollbar();
-        self.sync_composer(window, cx);
         if self.shell_owns_prompt() {
             if let Some((_net, bytes)) = self.hold.release() {
                 self.terminal.write(bytes);
@@ -8012,11 +7552,6 @@ impl Render for TerminalView {
             .input_active()
             .then(|| self.render_reverse_search_menu(cx))
             .flatten();
-        let (composer_docked, composer_over) = match self.render_composer(window, cx) {
-            Some((el, true)) => (Some(el), None),
-            Some((el, false)) => (None, Some(el)),
-            None => (None, None),
-        };
         let integration_notice = self.render_integration_notice(cx);
         let remote_completion_notice = self.render_remote_completion_notice(cx);
 
@@ -8035,8 +7570,8 @@ impl Render for TerminalView {
             .key_context(self.key_context())
             .size_full()
             .relative()
-            // A column so the composer docks under the grid and takes its rows
-            // from it: the grid's laid-out height is what sizes the pty.
+            // A column so the overlay bars stack under the grid: the grid's
+            // laid-out height is what sizes the pty.
             .flex()
             .flex_col()
             .overflow_hidden()
@@ -8141,9 +7676,6 @@ impl Render for TerminalView {
             .on_action(cx.listener(|this, _: &InsertNewlineFallback, _w, cx| {
                 this.insert_newline_fallback_action(cx);
             }))
-            .on_action(cx.listener(|this, _: &ToggleComposer, window, cx| {
-                this.toggle_composer(window, cx);
-            }))
             .on_action(cx.listener(|this, _: &RunReverseSearchSelection, _w, cx| {
                 this.run_reverse_search_selection(cx);
             }))
@@ -8154,7 +7686,6 @@ impl Render for TerminalView {
                 this.tab_pressed(false, cx);
             }))
             .child(TerminalElement::new(entity))
-            .children(composer_docked)
             .child(self.render_scrollbar())
             .children(search_bar)
             .children(input_bar)
@@ -8162,8 +7693,7 @@ impl Render for TerminalView {
             .children(reverse_search_menu)
             .children(integration_notice)
             .children(remote_completion_notice)
-            .children(composer_over)
-            .context_menu(move |menu, window, cx| {
+            .context_menu(move |menu, _window, cx| {
                 // Suppressing the popup means handing back an item-less menu:
                 // gpui-component's `ContextMenu` element skips rendering the
                 // anchored overlay entirely when the built menu `is_empty()`,
@@ -8238,66 +7768,6 @@ impl Render for TerminalView {
                     // Inside the terminal, what gets cleared goes without
                     // saying; the menu bar keeps the full "Clear Scrollback".
                     .menu(t(L10nKey::TerminalContextClear), Box::new(ClearScrollback));
-
-                // `fork_label` is tty7-core's capability probe, and core has no
-                // locale table — take the answer, not its English wording.
-                let can_fork = view.agent().and_then(|a| a.fork_label()).is_some();
-                let fork_ready = can_fork
-                    && view.remote_context().is_none()
-                    && view.agent_session().is_some_and(|s| s.session_id.is_some());
-                // `None` over a pane with no agent; otherwise whether it knows
-                // the command line it was started with.
-                let launch_argv_known = view.agent().map(|_| {
-                    view.agent_session()
-                        .is_some_and(|s| s.launch_argv.is_some())
-                });
-
-                let menu = match (can_fork, fork_ready) {
-                    (true, true) => {
-                        let focus = menu_focus.clone();
-                        menu.separator().submenu(
-                            t(L10nKey::AppMenuForkSession),
-                            window,
-                            cx,
-                            move |submenu, _window, _cx| {
-                                submenu
-                                    .action_context(focus.clone())
-                                    .menu(
-                                        t(L10nKey::AppMenuSplitRight),
-                                        Box::new(ForkAgentSessionRight),
-                                    )
-                                    .menu(
-                                        t(L10nKey::AppMenuSplitLeft),
-                                        Box::new(ForkAgentSessionLeft),
-                                    )
-                                    .menu(
-                                        t(L10nKey::AppMenuSplitDown),
-                                        Box::new(ForkAgentSessionDown),
-                                    )
-                                    .menu(t(L10nKey::AppMenuSplitUp), Box::new(ForkAgentSessionUp))
-                            },
-                        )
-                    }
-                    (true, false) => menu
-                        .separator()
-                        .item(PopupMenuItem::new(t(L10nKey::AppMenuForkSession)).disabled(true)),
-                    (false, _) => menu,
-                };
-
-                // Only over a running agent, and only live when the pane knows
-                // the command line it was started with — there is nothing to
-                // save otherwise. Beside Fork when both are there.
-                let menu = match launch_argv_known {
-                    Some(known) => {
-                        let menu = if can_fork { menu } else { menu.separator() };
-                        menu.menu_with_disabled(
-                            t(L10nKey::AppMenuSaveAgentLaunchArgs),
-                            Box::new(SaveAgentLaunchArgs),
-                            !known,
-                        )
-                    }
-                    None => menu,
-                };
 
                 let zoomed = is_zoomed(cx, menu_view.entity_id());
                 menu.separator()
@@ -9282,39 +8752,6 @@ mod tests {
         assert_eq!(
             settle_title("~/dev", false, "wget 1%"),
             TitleSettle::QueueAndWait
-        );
-    }
-
-    #[test]
-    fn a_spinner_frame_that_only_changes_the_status_mark_asks_for_no_repaint() {
-        // An agent rewrites its title every few hundred milliseconds while it
-        // works, and the tab never draws the mark, so none of these may wait
-        // and repaint the whole window for the same label.
-        assert_eq!(
-            settle_title(
-                "\u{25D0} fixing the switcher",
-                false,
-                "\u{25D1} fixing the switcher"
-            ),
-            TitleSettle::Revert
-        );
-        assert_eq!(
-            settle_title(
-                "\u{25D0} fixing the switcher",
-                true,
-                "\u{2733} fixing the switcher"
-            ),
-            TitleSettle::Revert,
-            "and a frame that lands while another title waits drops it, as a revert does"
-        );
-        assert_eq!(
-            settle_title(
-                "\u{25D0} fixing the switcher",
-                false,
-                "\u{25D1} fixing the parser"
-            ),
-            TitleSettle::QueueAndWait,
-            "a different title still lands"
         );
     }
 
@@ -11274,22 +10711,6 @@ pub(crate) fn quiet_test_pane(
     (view, daemon_side)
 }
 
-/// The same pane, but reattached rather than spawned — what restoring last
-/// session's tabs builds, and the only shape in which the daemon replays state
-/// the pane already had.
-#[cfg(test)]
-pub(crate) fn quiet_reattached_test_pane(
-    pane_id: u64,
-    window: &mut Window,
-    cx: &mut gpui::App,
-) -> (gpui::Entity<TerminalView>, crate::daemon::transport::Stream) {
-    let (client_side, daemon_side) = test_stream_pair();
-    let terminal = RemoteTerminal::from_stream_reattached(client_side, TermSize::new(80, 24))
-        .expect("quiet reattached test terminal");
-    let view = cx.new(|cx| TerminalView::with_terminal(terminal, pane_id, window, cx));
-    (view, daemon_side)
-}
-
 /// A quiet pane that was dialled by hand, with no saved host behind it.
 ///
 /// Ungated on purpose: the transport this hands back is already
@@ -11464,676 +10885,6 @@ mod gpui_tests {
         panic!("the alternate-screen switch never reached the grid");
     }
 
-    #[gpui::test]
-    fn an_agent_that_has_finished_its_turn_is_not_busy(cx: &mut TestAppContext) {
-        use crate::core::cli_agent::{AgentSessionState, AgentStatus, CLIAgent};
-
-        crate::core::config::pin_test_config_dir();
-        let (window, mut daemon) = harness(cx);
-        DaemonMsg::Agent(Some(CLIAgent::Claude))
-            .encode(&mut daemon)
-            .unwrap();
-
-        let report = |status: AgentStatus, daemon: &mut Stream| {
-            DaemonMsg::AgentStatus(Some(AgentSessionState {
-                status,
-                message: None,
-                session_id: Some("sid-abc".into()),
-                launch_argv: Some(vec!["claude".into()]),
-                rich: true,
-                cwd: None,
-                activity: 0,
-                turns: 0,
-                inferred: false,
-                readout: Default::default(),
-                since_ms: None,
-                prompt: None,
-            }))
-            .encode(daemon)
-            .unwrap();
-        };
-        let settled = |want: Option<PaneBusy>, cx: &mut TestAppContext| {
-            for _ in 0..200 {
-                if window.update(cx, |view, _, _| view.busy()).unwrap() == want {
-                    return true;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(5));
-            }
-            false
-        };
-
-        report(AgentStatus::Working, &mut daemon);
-        assert!(
-            settled(Some(PaneBusy::Agent("Claude Code")), cx),
-            "a turn in flight is work closing would cut short"
-        );
-
-        // The green Done badge is what sends a reader to close the tab. Asking
-        // "Claude Code is still working" there is both false and in the way.
-        report(AgentStatus::Done, &mut daemon);
-        assert!(
-            settled(None, cx),
-            "a finished turn must not hold the tab open"
-        );
-    }
-
-    #[gpui::test]
-    fn a_reported_session_id_asks_the_window_to_save(cx: &mut TestAppContext) {
-        use crate::core::cli_agent::{AgentSessionState, AgentStatus};
-
-        crate::core::config::pin_test_config_dir();
-        let (window, mut daemon) = harness(cx);
-        let saves = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
-        let view = window.update(cx, |_, _, cx| cx.entity()).unwrap();
-        {
-            let saves = saves.clone();
-            cx.update(|cx| {
-                cx.subscribe(&view, move |_, _: &AgentSessionChanged, _| {
-                    saves.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                })
-                .detach();
-            });
-        }
-
-        DaemonMsg::AgentStatus(Some(AgentSessionState {
-            status: AgentStatus::Idle,
-            message: None,
-            session_id: Some("sid-abc".into()),
-            launch_argv: Some(vec!["claude".into()]),
-            rich: true,
-            cwd: None,
-            activity: 0,
-            turns: 0,
-            inferred: false,
-            readout: Default::default(),
-            since_ms: None,
-            prompt: None,
-        }))
-        .encode(&mut daemon)
-        .unwrap();
-        for _ in 0..200 {
-            if window
-                .update(cx, |view, _, _| view.terminal.agent_session().is_some())
-                .unwrap()
-            {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
-
-        window
-            .update(cx, |view, window, cx| {
-                view.poll_agent_status(false, window, cx)
-            })
-            .unwrap();
-        cx.run_until_parked();
-        assert_eq!(
-            saves.load(std::sync::atomic::Ordering::SeqCst),
-            1,
-            "the id has to reach the layout on file"
-        );
-
-        window
-            .update(cx, |view, window, cx| {
-                view.poll_agent_status(false, window, cx)
-            })
-            .unwrap();
-        cx.run_until_parked();
-        assert_eq!(
-            saves.load(std::sync::atomic::Ordering::SeqCst),
-            1,
-            "an unchanged session must not re-save on every poll"
-        );
-    }
-
-    /// Report a session in `status` on `daemon` and wait for `pane` to see it.
-    fn report_agent_status(
-        status: crate::core::cli_agent::AgentStatus,
-        pane: &gpui::Entity<TerminalView>,
-        cx: &mut TestAppContext,
-        daemon: &mut Stream,
-    ) {
-        report_agent_turn(status, 0, pane, cx, daemon);
-    }
-
-    /// The same, for a session that has finished `turns` turns so far.
-    fn report_agent_turn(
-        status: crate::core::cli_agent::AgentStatus,
-        turns: u64,
-        pane: &gpui::Entity<TerminalView>,
-        cx: &mut TestAppContext,
-        daemon: &mut Stream,
-    ) {
-        use crate::core::cli_agent::AgentSessionState;
-
-        let state = AgentSessionState {
-            status,
-            message: None,
-            session_id: Some("sid-abc".into()),
-            launch_argv: Some(vec!["claude".into()]),
-            rich: true,
-            cwd: None,
-            activity: 0,
-            turns,
-            inferred: false,
-            readout: Default::default(),
-            since_ms: None,
-            prompt: None,
-        };
-        DaemonMsg::AgentStatus(Some(state.clone()))
-            .encode(daemon)
-            .unwrap();
-        for _ in 0..200 {
-            if cx.update(|cx| pane.read(cx).terminal.agent_session()) == Some(state.clone()) {
-                return;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
-        panic!("the agent status never reached the pane");
-    }
-
-    /// Poll `pane`'s agent status inside `window` and read its badge back.
-    fn poll_unread(
-        window: gpui::WindowHandle<TerminalView>,
-        pane: &gpui::Entity<TerminalView>,
-        cx: &mut TestAppContext,
-    ) -> bool {
-        // Through the untyped handle: the typed one leases the root view, and
-        // `pane` may be that view.
-        cx.update_window(window.into(), |_, window, cx| {
-            pane.update(cx, |pane, cx| {
-                pane.poll_agent_status(false, window, cx);
-                pane.agent_result_unread()
-            })
-        })
-        .unwrap()
-    }
-
-    /// Switching workspaces, or reopening a window from the tray, throws the
-    /// pane's view away and builds a new one on the same daemon pane (#870).
-    /// The new view's first look at a `Done` agent is not a turn finishing —
-    /// the reader watched that one finish before the old view went.
-    #[gpui::test]
-    fn a_rebuilt_pane_does_not_re_badge_a_turn_the_reader_already_saw(cx: &mut TestAppContext) {
-        use crate::core::cli_agent::AgentStatus;
-
-        let (window, mut before_daemon) = harness(cx);
-        let before = window.update(cx, |_, _, cx| cx.entity()).unwrap();
-        window
-            .update(cx, |view, window, cx| {
-                view.focus_handle.clone().focus(window, cx)
-            })
-            .unwrap();
-        cx.run_until_parked();
-        report_agent_turn(AgentStatus::Done, 1, &before, cx, &mut before_daemon);
-        assert!(
-            !poll_unread(window, &before, cx),
-            "the reader watched it finish"
-        );
-
-        // The same daemon pane, rebuilt the way `tabs_from_session` rebuilds it,
-        // with the reader's focus somewhere else.
-        let (after, mut daemon) = window
-            .update(cx, |_, window, cx| super::quiet_test_pane(1, window, cx))
-            .unwrap();
-        window
-            .update(cx, |view, window, cx| {
-                view.focus_handle.clone().focus(window, cx)
-            })
-            .unwrap();
-        cx.run_until_parked();
-        report_agent_turn(AgentStatus::Done, 1, &after, cx, &mut daemon);
-        assert!(
-            !poll_unread(window, &after, cx),
-            "rebuilding the pane is not a turn finishing"
-        );
-    }
-
-    /// What the rebuild must not swallow: a turn that was still running when
-    /// the view went away and finished before the new one arrived.
-    #[gpui::test]
-    fn a_turn_that_finished_while_the_pane_was_away_still_badges(cx: &mut TestAppContext) {
-        use crate::core::cli_agent::AgentStatus;
-
-        let (window, mut before_daemon) = harness(cx);
-        let before = window.update(cx, |_, _, cx| cx.entity()).unwrap();
-        window
-            .update(cx, |view, window, cx| {
-                view.focus_handle.clone().focus(window, cx)
-            })
-            .unwrap();
-        cx.run_until_parked();
-        report_agent_turn(AgentStatus::Working, 0, &before, cx, &mut before_daemon);
-        assert!(!poll_unread(window, &before, cx));
-
-        let (after, mut daemon) = window
-            .update(cx, |_, window, cx| super::quiet_test_pane(1, window, cx))
-            .unwrap();
-        window
-            .update(cx, |view, window, cx| {
-                view.focus_handle.clone().focus(window, cx)
-            })
-            .unwrap();
-        cx.run_until_parked();
-        report_agent_turn(AgentStatus::Done, 1, &after, cx, &mut daemon);
-        assert!(
-            poll_unread(window, &after, cx),
-            "nobody saw this turn finish"
-        );
-    }
-
-    /// Nor a whole later turn: the reader saw turn one, the agent was sent
-    /// another and finished it while the pane was away. The status reads
-    /// `Done` both times; only the turn count tells them apart.
-    #[gpui::test]
-    fn a_later_turn_that_finished_while_the_pane_was_away_still_badges(cx: &mut TestAppContext) {
-        use crate::core::cli_agent::AgentStatus;
-
-        let (window, mut before_daemon) = harness(cx);
-        let before = window.update(cx, |_, _, cx| cx.entity()).unwrap();
-        window
-            .update(cx, |view, window, cx| {
-                view.focus_handle.clone().focus(window, cx)
-            })
-            .unwrap();
-        cx.run_until_parked();
-        report_agent_turn(AgentStatus::Done, 1, &before, cx, &mut before_daemon);
-        assert!(!poll_unread(window, &before, cx));
-
-        let (after, mut daemon) = window
-            .update(cx, |_, window, cx| super::quiet_test_pane(1, window, cx))
-            .unwrap();
-        window
-            .update(cx, |view, window, cx| {
-                view.focus_handle.clone().focus(window, cx)
-            })
-            .unwrap();
-        cx.run_until_parked();
-        report_agent_turn(AgentStatus::Done, 2, &after, cx, &mut daemon);
-        assert!(
-            poll_unread(window, &after, cx),
-            "the second turn finished unseen"
-        );
-    }
-
-    /// And a badge the reader had not cleared yet comes back with the pane.
-    #[gpui::test]
-    fn an_unread_turn_is_still_unread_after_the_pane_is_rebuilt(cx: &mut TestAppContext) {
-        use crate::core::cli_agent::AgentStatus;
-
-        let (window, mut before_daemon) = harness(cx);
-        let before = window.update(cx, |_, _, cx| cx.entity()).unwrap();
-        // Building another pane takes the window's focus off `before`.
-        let (_elsewhere, _elsewhere_daemon) = window
-            .update(cx, |_, window, cx| super::quiet_test_pane(5, window, cx))
-            .unwrap();
-        cx.run_until_parked();
-        report_agent_turn(AgentStatus::Done, 1, &before, cx, &mut before_daemon);
-        assert!(poll_unread(window, &before, cx), "nobody was looking");
-
-        let (after, mut daemon) = window
-            .update(cx, |_, window, cx| super::quiet_test_pane(1, window, cx))
-            .unwrap();
-        window
-            .update(cx, |view, window, cx| {
-                view.focus_handle.clone().focus(window, cx)
-            })
-            .unwrap();
-        cx.run_until_parked();
-        report_agent_turn(AgentStatus::Done, 1, &after, cx, &mut daemon);
-        assert!(
-            poll_unread(window, &after, cx),
-            "rebuilding the pane is not reading it"
-        );
-    }
-
-    /// The badge answers "did the reader see this?", so it has to read the
-    /// window's live focus rather than anything a focus callback left behind.
-    ///
-    /// A second pane built into the same window is the case that goes wrong:
-    /// it holds no focus and was never told it lost any, so a flag a callback
-    /// maintains says whatever it was born saying — and the badge lands on
-    /// exactly the pane nobody is looking at.
-    #[gpui::test]
-    fn a_finished_turn_on_an_unfocused_pane_is_unread(cx: &mut TestAppContext) {
-        use crate::core::cli_agent::AgentStatus;
-
-        crate::core::config::pin_test_config_dir();
-        let (window, _root_daemon) = harness(cx);
-        let (pane, mut daemon) = window
-            .update(cx, |_, window, cx| super::quiet_test_pane(2, window, cx))
-            .unwrap();
-        // Building a pane takes the window's focus (`with_terminal`), and the
-        // reader's next click hands it back. The new pane is not in the element
-        // tree, so nothing delivers it the blur that goes with losing it.
-        window
-            .update(cx, |view, window, cx| {
-                view.focus_handle.clone().focus(window, cx);
-            })
-            .unwrap();
-        cx.run_until_parked();
-        window
-            .update(cx, |_, window, cx| {
-                assert!(
-                    !pane.read(cx).focus_handle.is_focused(window),
-                    "the focus went back to the pane the reader is on"
-                );
-            })
-            .unwrap();
-
-        report_agent_status(AgentStatus::Done, &pane, cx, &mut daemon);
-        window
-            .update(cx, |_, window, cx| {
-                pane.update(cx, |pane, cx| {
-                    pane.poll_agent_status(false, window, cx);
-                    assert!(pane.agent_result_unread(), "nobody was looking at the pane");
-                });
-            })
-            .unwrap();
-    }
-
-    /// Reinstalling or restarting the app leaves the daemon — and every agent
-    /// in it — running, so each restored tab reattaches to a pane whose agent
-    /// finished its turn long ago. The daemon replays that status, and reading
-    /// it as a turn that just landed put an unread badge on every agent tab in
-    /// the window the moment it opened.
-    #[gpui::test]
-    fn a_restored_pane_does_not_badge_the_turn_it_reattached_to(cx: &mut TestAppContext) {
-        use crate::core::cli_agent::AgentStatus;
-
-        crate::core::config::pin_test_config_dir();
-        let (window, _root_daemon) = harness(cx);
-        let (pane, mut daemon) = window
-            .update(cx, |_, window, cx| {
-                super::quiet_reattached_test_pane(2, window, cx)
-            })
-            .unwrap();
-        window
-            .update(cx, |view, window, cx| {
-                view.focus_handle.clone().focus(window, cx);
-            })
-            .unwrap();
-        cx.run_until_parked();
-
-        report_agent_status(AgentStatus::Done, &pane, cx, &mut daemon);
-        window
-            .update(cx, |_, window, cx| {
-                pane.update(cx, |pane, cx| {
-                    pane.poll_agent_status(false, window, cx);
-                    assert!(
-                        !pane.agent_result_unread(),
-                        "the replayed status is where this pane starts, not a result that \
-                         just arrived"
-                    );
-                });
-            })
-            .unwrap();
-
-        // And the pane is still armed: the next turn it actually watches finish
-        // badges exactly as it would have without the reattach.
-        report_agent_status(AgentStatus::Working, &pane, cx, &mut daemon);
-        window
-            .update(cx, |_, window, cx| {
-                pane.update(cx, |pane, cx| {
-                    pane.poll_agent_status(false, window, cx);
-                });
-            })
-            .unwrap();
-        report_agent_status(AgentStatus::Done, &pane, cx, &mut daemon);
-        window
-            .update(cx, |_, window, cx| {
-                pane.update(cx, |pane, cx| {
-                    pane.poll_agent_status(false, window, cx);
-                    assert!(
-                        pane.agent_result_unread(),
-                        "a turn that finished while the reader was elsewhere is unread"
-                    );
-                });
-            })
-            .unwrap();
-    }
-
-    /// Build `pane_id`'s first view (unfocused), let it watch `status` at
-    /// `turns`, then rebuild the pane the way restoring a workspace does — a
-    /// reattach, whose head is the daemon replaying `replayed` — and read the
-    /// rebuilt view's badge.
-    fn rebuild_by_reattach(
-        watched: (crate::core::cli_agent::AgentStatus, u64),
-        replayed: (crate::core::cli_agent::AgentStatus, u64),
-        cx: &mut TestAppContext,
-    ) -> bool {
-        let (window, _root_daemon) = harness(cx);
-        let focus_root = |cx: &mut TestAppContext| {
-            window
-                .update(cx, |view, window, cx| {
-                    view.focus_handle.clone().focus(window, cx)
-                })
-                .unwrap();
-            cx.run_until_parked();
-        };
-        let (before, mut before_daemon) = window
-            .update(cx, |_, window, cx| super::quiet_test_pane(2, window, cx))
-            .unwrap();
-        focus_root(cx);
-        report_agent_turn(watched.0, watched.1, &before, cx, &mut before_daemon);
-        poll_unread(window, &before, cx);
-        drop(before);
-
-        let (after, mut daemon) = window
-            .update(cx, |_, window, cx| {
-                super::quiet_reattached_test_pane(2, window, cx)
-            })
-            .unwrap();
-        focus_root(cx);
-        report_agent_turn(replayed.0, replayed.1, &after, cx, &mut daemon);
-        poll_unread(window, &after, cx)
-    }
-
-    /// A reattach whose pane this app already watched is a rebuild, not a
-    /// restart: the read mark, not the replay, says whether the turn is news.
-    #[gpui::test]
-    fn a_reattached_pane_takes_back_the_badge_its_reader_left(cx: &mut TestAppContext) {
-        use crate::core::cli_agent::AgentStatus;
-        assert!(
-            rebuild_by_reattach((AgentStatus::Done, 1), (AgentStatus::Done, 1), cx),
-            "the reader never cleared that badge; rebuilding the pane is not reading it"
-        );
-    }
-
-    #[gpui::test]
-    fn a_reattached_pane_badges_a_turn_that_was_running_when_its_view_went(
-        cx: &mut TestAppContext,
-    ) {
-        use crate::core::cli_agent::AgentStatus;
-        assert!(
-            rebuild_by_reattach((AgentStatus::Working, 0), (AgentStatus::Done, 1), cx),
-            "nobody saw this turn finish"
-        );
-    }
-
-    #[gpui::test]
-    fn a_reattached_pane_badges_a_later_turn_that_finished_while_away(cx: &mut TestAppContext) {
-        use crate::core::cli_agent::AgentStatus;
-        // Turn one left a mark; turn two finishing before the reattach is a
-        // different count, so the mark does not vouch for it.
-        assert!(
-            rebuild_by_reattach((AgentStatus::Done, 1), (AgentStatus::Done, 2), cx),
-            "the second turn finished unseen"
-        );
-    }
-
-    /// A relink keeps the view and what it last saw. A turn that was running
-    /// when the link dropped and finished before it came back reaches the view
-    /// only as the daemon's replay, and that replay has to badge: nobody saw
-    /// the turn finish.
-    #[gpui::test]
-    fn a_turn_that_finished_while_the_link_was_down_still_badges(cx: &mut TestAppContext) {
-        use crate::core::cli_agent::AgentStatus;
-
-        crate::core::config::pin_test_config_dir();
-        let (window, _root_daemon) = harness(cx);
-        let (pane, mut daemon) = window
-            .update(cx, |_, window, cx| {
-                super::quiet_reattached_test_pane(2, window, cx)
-            })
-            .unwrap();
-        window
-            .update(cx, |view, window, cx| {
-                view.focus_handle.clone().focus(window, cx);
-            })
-            .unwrap();
-        cx.run_until_parked();
-
-        report_agent_status(AgentStatus::Working, &pane, cx, &mut daemon);
-        window
-            .update(cx, |_, window, cx| {
-                pane.update(cx, |pane, cx| {
-                    pane.poll_agent_status(false, window, cx);
-                    assert!(!pane.agent_result_unread(), "the turn is still running");
-                });
-            })
-            .unwrap();
-
-        let (new_client, mut new_daemon) = super::test_stream_pair();
-        pane.update(cx, |pane, cx| {
-            pane.adopt_relink(
-                new_client,
-                Vec::new(),
-                &crate::terminal::PaneRoute::Local,
-                TermSize::new(80, 24),
-                8,
-                17,
-                cx,
-            )
-            .expect("the swap itself cannot fail");
-        });
-        drop(daemon);
-
-        report_agent_status(AgentStatus::Done, &pane, cx, &mut new_daemon);
-        window
-            .update(cx, |_, window, cx| {
-                pane.update(cx, |pane, cx| {
-                    pane.poll_agent_status(false, window, cx);
-                    assert!(
-                        pane.agent_result_unread(),
-                        "the turn finished while the link was down, so nobody read it"
-                    );
-                });
-            })
-            .unwrap();
-    }
-
-    #[gpui::test]
-    fn a_finished_turn_on_the_focused_pane_is_already_read(cx: &mut TestAppContext) {
-        use crate::core::cli_agent::AgentStatus;
-
-        crate::core::config::pin_test_config_dir();
-        let (window, mut daemon) = harness(cx);
-        let pane = window.update(cx, |_, _, cx| cx.entity()).unwrap();
-        window
-            .update(cx, |view, window, cx| {
-                view.focus_handle.clone().focus(window, cx);
-            })
-            .unwrap();
-        cx.run_until_parked();
-
-        report_agent_status(AgentStatus::Done, &pane, cx, &mut daemon);
-        window
-            .update(cx, |view, window, cx| {
-                assert!(view.focus_handle.is_focused(window));
-                view.poll_agent_status(false, window, cx);
-                assert!(
-                    !view.agent_result_unread(),
-                    "the reader watched the turn finish"
-                );
-            })
-            .unwrap();
-    }
-
-    /// An agent that moves into a git worktree does not `chdir` — the process
-    /// stays put and only its hook stream says where the work went. Every
-    /// panel that answers "where am I?" reads `effective_cwd`, so this is the
-    /// one place that has to prefer the agent's answer over the kernel's.
-    #[gpui::test]
-    fn a_pane_follows_its_agent_into_a_worktree(cx: &mut TestAppContext) {
-        use crate::core::cli_agent::{AgentSessionState, AgentStatus};
-        use std::io::Write as _;
-        use std::path::PathBuf;
-
-        let launched_in = PathBuf::from("/repo");
-        let working_in = PathBuf::from("/repo/.claude/worktrees/wt");
-
-        let (window, mut daemon) = harness(cx);
-        DaemonMsg::Cwd(launched_in.clone())
-            .encode(&mut daemon)
-            .unwrap();
-        DaemonMsg::AgentStatus(Some(AgentSessionState {
-            status: AgentStatus::Working,
-            message: None,
-            session_id: Some("sid-wt".into()),
-            launch_argv: Some(vec!["claude".into()]),
-            rich: true,
-            cwd: Some(working_in.clone()),
-            activity: 0,
-            turns: 0,
-            inferred: false,
-            readout: Default::default(),
-            since_ms: None,
-            prompt: None,
-        }))
-        .encode(&mut daemon)
-        .unwrap();
-        daemon.flush().unwrap();
-        for _ in 0..200 {
-            let seen = window
-                .update(cx, |view, _, _| {
-                    view.cwd().is_some() && view.agent_session().is_some()
-                })
-                .unwrap();
-            if seen {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
-
-        window
-            .update(cx, |view, window, cx| {
-                assert_eq!(
-                    view.cwd(),
-                    Some(launched_in.clone()),
-                    "the process really is still in the launch directory"
-                );
-                view.poll_foreground(window, cx);
-                assert_eq!(
-                    view.effective_cwd(),
-                    Some(working_in.clone()),
-                    "the file tree, the cwd row and the SCM panel all root here"
-                );
-                assert_eq!(view.effective_host_cwd(), Some(working_in.clone()));
-            })
-            .unwrap();
-
-        // Turn over: the agent is gone, and with it any claim about where the
-        // work is. Falling back to a stale worktree would be worse than the
-        // bug this fixes.
-        DaemonMsg::AgentStatus(None).encode(&mut daemon).unwrap();
-        daemon.flush().unwrap();
-        for _ in 0..200 {
-            let gone = window
-                .update(cx, |view, _, _| view.agent_session().is_none())
-                .unwrap();
-            if gone {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
-        window
-            .update(cx, |view, window, cx| {
-                view.poll_foreground(window, cx);
-                assert_eq!(view.effective_cwd(), Some(launched_in.clone()));
-            })
-            .unwrap();
-    }
 
     /// A 1x1 red placement anchored at an absolute scrollback row, built the way
     /// the decode worker hands one to the store.
@@ -16268,269 +15019,6 @@ mod gpui_tests {
             .unwrap();
     }
 
-    /// The composer end to end on a live pane: laid over the agent's input
-    /// once the input is on screen, a message leaves as one paste and then its
-    /// own Enter, the box steps aside — keyboard and all — while the agent
-    /// shows something else where its input goes, comes back when the input
-    /// does, and is gone when the agent quits.
-    #[gpui::test]
-    fn the_composer_stands_in_for_the_agents_input_and_steps_aside_for_its_prompts(
-        cx: &mut TestAppContext,
-    ) {
-        use crate::core::cli_agent::{AgentSessionState, AgentStatus, CLIAgent};
-
-        let (window, view, mut daemon) = rooted_harness(cx);
-        let draw = |cx: &mut TestAppContext| {
-            window.update(cx, |_, window, _| window.refresh()).unwrap();
-            cx.executor()
-                .advance_clock(std::time::Duration::from_millis(400));
-            cx.run_until_parked();
-        };
-        let wait_for = |cx: &mut TestAppContext, want: &dyn Fn(&TerminalView) -> bool| {
-            for _ in 0..200 {
-                if cx.update(|cx| want(view.read(cx))) {
-                    return;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(5));
-            }
-            panic!("the pane never got there");
-        };
-        let screen_has = |v: &TerminalView, needle: char| {
-            let term = v.terminal.term.lock();
-            let grid = term.grid();
-            (0..grid.screen_lines() as i32)
-                .any(|l| (0..grid.columns()).any(|c| grid[Line(l)][Column(c)].c == needle))
-        };
-        // Let the window lay the grid out first: the agent draws for the size
-        // it is given, as Claude Code does after every resize.
-        draw(cx);
-        let (cols, lines) = cx.update(|cx| {
-            let term = view.read(cx).terminal.term.lock();
-            (term.columns(), term.screen_lines())
-        });
-        let rule = "─".repeat(cols);
-        // Claude Code's input, as it draws it: the prompt between two rules
-        // at the bottom of the screen, its status row under them.
-        let input = format!(
-            "\x1b[2J\x1b[H⏺ Ready.\x1b[{};1H{rule}\x1b[{};1H❯ \x1b[{};1H{rule}\x1b[{};1H  ? for shortcuts",
-            lines - 3,
-            lines - 2,
-            lines - 1,
-            lines,
-        );
-
-        window
-            .update(cx, |_, window, cx| {
-                view.update(cx, |v, cx| v.toggle_composer(window, cx));
-            })
-            .unwrap();
-        assert!(
-            cx.update(|cx| view.read(cx).composer.is_none()),
-            "a shell has nobody to compose for"
-        );
-
-        DaemonMsg::Agent(Some(CLIAgent::Claude))
-            .encode(&mut daemon)
-            .unwrap();
-        DaemonMsg::Output(format!("\x1b[?2004h{input}").into_bytes())
-            .encode(&mut daemon)
-            .unwrap();
-        wait_for(cx, &|v| {
-            v.agent() == Some(CLIAgent::Claude)
-                && screen_has(v, '❯')
-                && v.terminal
-                    .term
-                    .lock()
-                    .mode()
-                    .contains(TermMode::BRACKETED_PASTE)
-        });
-        let rows = cx.update(|cx| view.read(cx).terminal.size().rows);
-
-        window
-            .update(cx, |_, window, cx| {
-                view.update(cx, |v, cx| v.toggle_composer(window, cx));
-            })
-            .unwrap();
-        draw(cx);
-        window
-            .update(cx, |_, window, cx| {
-                view.update(cx, |v, cx| {
-                    assert!(
-                        v.composer_shown(),
-                        "the input is on screen, so the box is over it"
-                    );
-                    let input = v.composer.as_ref().unwrap().input.clone();
-                    assert!(
-                        input.read(cx).focus_handle(cx).is_focused(window),
-                        "opening the box puts the caret in it"
-                    );
-                    input.update(cx, |s, cx| s.set_value("one\ntwo", window, cx));
-                });
-            })
-            .unwrap();
-        assert_eq!(
-            cx.update(|cx| view.read(cx).terminal.size().rows),
-            rows,
-            "laid over the input, the box leaves the grid its rows"
-        );
-
-        window
-            .update(cx, |_, window, cx| {
-                view.update(cx, |v, cx| v.submit_composer(window, cx));
-            })
-            .unwrap();
-        draw(cx);
-        assert_eq!(next_input(&mut daemon), b"\x1b[200~one\ntwo\x1b[201~");
-        assert_eq!(
-            next_input(&mut daemon),
-            b"\r",
-            "Enter goes as its own write"
-        );
-        assert_eq!(
-            cx.update(|cx| view
-                .read(cx)
-                .composer
-                .as_ref()
-                .unwrap()
-                .input
-                .read(cx)
-                .value()),
-            "",
-            "a sent message leaves the box"
-        );
-
-        // A click on the grid takes the keyboard out of the box, and it
-        // stays out: the box does not pull it back on the next frame.
-        window
-            .update(cx, |_, window, cx| {
-                view.update(cx, |v, cx| window.focus(&v.focus_handle, cx));
-            })
-            .unwrap();
-        draw(cx);
-        draw(cx);
-        window
-            .update(cx, |_, window, cx| {
-                view.update(cx, |v, _| {
-                    assert!(
-                        v.focus_handle.is_focused(window),
-                        "the keyboard stays where the click put it"
-                    );
-                    assert!(!v.composer_focused);
-                });
-            })
-            .unwrap();
-
-        // A paste at the grid is for the input under the box: it goes into
-        // the box, and the keyboard with it — never unseen into the agent.
-        view.update(cx, |v, cx| v.paste("pasted\nhere".into(), cx));
-        draw(cx);
-        window
-            .update(cx, |_, window, cx| {
-                view.update(cx, |v, cx| {
-                    let input = v.composer.as_ref().unwrap().input.clone();
-                    assert_eq!(input.read(cx).value(), "pasted\nhere");
-                    assert!(input.read(cx).focus_handle(cx).is_focused(window));
-                    input.update(cx, |s, cx| s.set_value("", window, cx));
-                });
-            })
-            .unwrap();
-
-        // A picker takes the input's place. Past the grace period the box
-        // steps aside and the keyboard goes to the TUI.
-        DaemonMsg::Output(
-            b"\x1b[2J\x1b[H Select model\r\n \xe2\x9d\xaf 1. Opus\r\n   2. Sonnet".to_vec(),
-        )
-        .encode(&mut daemon)
-        .unwrap();
-        wait_for(cx, &|v| !screen_has(v, '─'));
-        draw(cx);
-        std::thread::sleep(super::super::composer::STEP_ASIDE_AFTER);
-        draw(cx);
-        window
-            .update(cx, |_, window, cx| {
-                view.update(cx, |v, _| {
-                    assert!(!v.composer_shown(), "the picker is not covered");
-                    assert!(
-                        v.focus_handle.is_focused(window),
-                        "the picker has the keyboard"
-                    );
-                });
-            })
-            .unwrap();
-
-        // The input comes back, and so do the box and its caret.
-        DaemonMsg::Output(input.clone().into_bytes())
-            .encode(&mut daemon)
-            .unwrap();
-        wait_for(cx, &|v| screen_has(v, '─'));
-        draw(cx);
-        window
-            .update(cx, |_, window, cx| {
-                view.update(cx, |v, cx| {
-                    assert!(v.composer_shown());
-                    let input = v.composer.as_ref().unwrap().input.clone();
-                    assert!(input.read(cx).focus_handle(cx).is_focused(window));
-                });
-            })
-            .unwrap();
-
-        // A question the hooks report steps it aside at once, and nothing in
-        // the box is sent as the answer.
-        DaemonMsg::AgentStatus(Some(AgentSessionState {
-            status: AgentStatus::Waiting,
-            rich: true,
-            ..Default::default()
-        }))
-        .encode(&mut daemon)
-        .unwrap();
-        wait_for(cx, &|v| {
-            v.agent_session()
-                .is_some_and(|s| s.status == AgentStatus::Waiting)
-        });
-        window
-            .update(cx, |_, window, cx| {
-                view.update(cx, |v, cx| {
-                    let input = v.composer.as_ref().unwrap().input.clone();
-                    input.update(cx, |s, cx| s.set_value("yes", window, cx));
-                    v.submit_composer(window, cx);
-                });
-            })
-            .unwrap();
-        draw(cx);
-        assert_eq!(
-            next_input_until_timeout(&mut daemon),
-            None,
-            "a question in the TUI is not answered from the box"
-        );
-        assert!(cx.update(|cx| !view.read(cx).composer_shown()));
-        assert_eq!(
-            cx.update(|cx| view
-                .read(cx)
-                .composer
-                .as_ref()
-                .unwrap()
-                .input
-                .read(cx)
-                .value()),
-            "yes",
-            "the held message stays in the box"
-        );
-
-        DaemonMsg::Agent(None).encode(&mut daemon).unwrap();
-        wait_for(cx, &|v| v.agent().is_none());
-        draw(cx);
-        window
-            .update(cx, |_, window, cx| {
-                view.update(cx, |v, _| {
-                    assert!(!v.composer_shown(), "no agent, no box");
-                    assert!(
-                        v.focus_handle.is_focused(window),
-                        "the keyboard goes back to the terminal"
-                    );
-                });
-            })
-            .unwrap();
-    }
 
     /// The selection that seeds the search query is the thing being searched
     /// for — opening the bar must not erase it, and closing the bar must not
@@ -17887,95 +16375,6 @@ mod gpui_tests {
             .unwrap();
     }
 
-    /// Quick launch counts an agent each time one starts. Reattaching to a pane
-    /// whose agent was already running — every agent tab after an app restart
-    /// — is not a start, and counting it bumped every agent once per launch of
-    /// the app. Once that pane's agent exits, the next one is a start again.
-    #[gpui::test]
-    fn only_an_agent_that_starts_under_this_view_counts_as_detected(cx: &mut TestAppContext) {
-        use crate::core::cli_agent::CLIAgent;
-
-        crate::core::config::pin_test_config_dir();
-        let (window, _root_daemon) = harness(cx);
-        let detected = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
-        let pane = |reattached: bool, cx: &mut TestAppContext| {
-            let (pane, daemon) = window
-                .update(cx, |_, window, cx| {
-                    if reattached {
-                        super::quiet_reattached_test_pane(2, window, cx)
-                    } else {
-                        super::quiet_test_pane(3, window, cx)
-                    }
-                })
-                .unwrap();
-            let seen = detected.clone();
-            cx.update(|cx| {
-                cx.subscribe(&pane, move |_, ev: &AgentDetected, _| {
-                    seen.borrow_mut().push(ev.0)
-                })
-                .detach()
-            });
-            (pane, daemon)
-        };
-        let report = |agent: Option<CLIAgent>,
-                      at_prompt: bool,
-                      pane: &Entity<TerminalView>,
-                      daemon: &mut Stream,
-                      cx: &mut TestAppContext| {
-            DaemonMsg::Agent(agent).encode(daemon).unwrap();
-            for _ in 0..200 {
-                if pane.read_with(cx, |p, _| p.terminal.foreground_agent()) == agent {
-                    break;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(5));
-            }
-            pane.update(cx, |p, cx| p.poll_agent_detection(at_prompt, cx));
-            cx.run_until_parked();
-        };
-
-        let (restored, mut restored_daemon) = pane(true, cx);
-        report(
-            Some(CLIAgent::Claude),
-            false,
-            &restored,
-            &mut restored_daemon,
-            cx,
-        );
-        report(
-            Some(CLIAgent::Claude),
-            false,
-            &restored,
-            &mut restored_daemon,
-            cx,
-        );
-        assert_eq!(
-            *detected.borrow(),
-            vec![],
-            "already running when reattached"
-        );
-        report(None, true, &restored, &mut restored_daemon, cx);
-        report(
-            Some(CLIAgent::Codex),
-            false,
-            &restored,
-            &mut restored_daemon,
-            cx,
-        );
-        assert_eq!(
-            *detected.borrow(),
-            vec![CLIAgent::Codex],
-            "started after the reattach"
-        );
-
-        let (fresh, mut fresh_daemon) = pane(false, cx);
-        report(Some(CLIAgent::Claude), false, &fresh, &mut fresh_daemon, cx);
-        report(Some(CLIAgent::Claude), false, &fresh, &mut fresh_daemon, cx);
-        assert_eq!(
-            *detected.borrow(),
-            vec![CLIAgent::Codex, CLIAgent::Claude],
-            "a spawned pane counts its first agent, once"
-        );
-    }
 
     /// #958: `prompt_cursor_style` shapes the shell's own caret at a prompt,
     /// leaves the running program's cursor alone, and steps aside for a vi-mode

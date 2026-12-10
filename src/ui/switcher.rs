@@ -59,7 +59,6 @@ const WS_DOT: f32 = 8.0;
 /// A tab in the preview column, with the same brand disc the sidebar uses.
 const TAB_ROW_H: f32 = 44.0;
 const TAB_AVATAR: f32 = 18.0;
-const RUN_DOT: f32 = 5.0;
 
 /// The list rows' corner.
 const LIST_RADIUS: f32 = 8.0;
@@ -186,12 +185,6 @@ pub(crate) struct TabRow {
     /// label is already derived from the working directory and showing `path`
     /// next to it just prints the same place twice.
     pub(crate) named: bool,
-    pub(crate) agent: Option<crate::core::cli_agent::CLIAgent>,
-    pub(crate) status: Option<crate::core::cli_agent::AgentStatus>,
-    pub(crate) unread: usize,
-    /// "waiting 3m" while an agent in the tab is blocked on the user, counted
-    /// from the longest wait. Only this window's own tabs know it.
-    pub(crate) waited: Option<String>,
     pub(crate) ssh: Option<u32>,
     pub(crate) active: bool,
     /// Branch and diff counts, the same line the tab sidebar shows. Only this
@@ -1005,7 +998,7 @@ impl Tty7App {
     }
 
     /// The tab column's rows for one workspace. This window's own workspace has
-    /// live in-memory tabs (agent status, unread counts, MRU order); every other
+    /// live in-memory tabs (MRU order); every other
     /// workspace comes out of the machine mirror, which is the only view this
     /// process has of windows it does not own.
     ///
@@ -1013,7 +1006,6 @@ impl Tty7App {
     /// in strip order; other workspaces' tabs come in the order they have.
     pub(crate) fn tab_rows_for(&self, id: WorkspaceId, mru: bool, cx: &App) -> Vec<TabRow> {
         if id == self.workspace {
-            let now_ms = crate::core::config::unix_now().saturating_mul(1000);
             let order = match mru {
                 true => self.tabs_by_mru(),
                 false => (0..self.tabs.len()).collect(),
@@ -1026,8 +1018,7 @@ impl Tty7App {
                         id: tab.tree_id.get(),
                         index: i,
                         label: self.tab_label(tab, i, None, cx),
-                        named: tab.name.as_deref().is_some_and(|n| !n.trim().is_empty())
-                            || tab.agent(cx).is_some(),
+                        named: tab.name.as_deref().is_some_and(|n| !n.trim().is_empty()),
                         path: tab
                             .pane
                             .terminals()
@@ -1038,10 +1029,6 @@ impl Tty7App {
                             })
                             .map(|(p, home)| crate::ui::home::display_path(&p, home.as_deref()))
                             .unwrap_or_default(),
-                        agent: tab.agent(cx),
-                        status: tab.agent_status(cx),
-                        unread: tab.agent_unread_count(cx),
-                        waited: tab.agent_waited(now_ms, cx),
                         ssh: self.tab_ssh_dot(tab, cx),
                         active: i == self.active,
                         git: tab.git_status(None, cx),
@@ -1074,9 +1061,8 @@ impl Tty7App {
             .map(|(i, v)| TabRow {
                 label: tab_view_label(&v, i, home.as_deref()),
                 // The label only stands in for the path when it came *from* the
-                // path; a name or an agent leaves the location still worth
-                // printing.
-                named: v.name.as_deref().is_some_and(|n| !n.trim().is_empty()) || v.agent.is_some(),
+                // path; a name leaves the location still worth printing.
+                named: v.name.as_deref().is_some_and(|n| !n.trim().is_empty()),
                 path: v
                     .cwd
                     .as_deref()
@@ -1084,10 +1070,6 @@ impl Tty7App {
                         crate::ui::home::display_path(std::path::Path::new(p), home.as_deref())
                     })
                     .unwrap_or_default(),
-                agent: v.agent,
-                status: v.status,
-                unread: 0,
-                waited: None,
                 ssh: None,
                 active: Some(v.id) == active,
                 git: git(v.cwd.as_deref()),
@@ -3057,7 +3039,6 @@ impl Tty7App {
         let holding = self.switcher.as_ref().is_some_and(|sw| sw.hold.is_some());
         let ws = row.id;
 
-        let live: gpui::Hsla = gpui::rgb(crate::ui::tab_strip::LIVE_DOT).into();
         let mut list = v_flex().gap(px(1.)).child(
             h_flex()
                 .items_center()
@@ -3103,8 +3084,6 @@ impl Tty7App {
                 None if tab.named && !tab.path.is_empty() => Some(tab.path.clone()),
                 None => None,
             };
-            let running = tab.status == Some(crate::core::cli_agent::AgentStatus::Working);
-            let dot_on = self.working_dot_on;
 
             list = list.child(
                 h_flex()
@@ -3122,9 +3101,6 @@ impl Tty7App {
                     .hover(move |r| r.bg(if picked { picked_bg } else { hover }))
                     .child(self.tab_avatar(
                         ("switcher-avatar", index),
-                        tab.agent,
-                        tab.status,
-                        tab.unread,
                         tab.ssh,
                         TAB_AVATAR,
                         cx,
@@ -3150,13 +3126,6 @@ impl Tty7App {
                                     .child(meta)
                             })),
                     )
-                    .children(tab.waited.clone().map(|waited| {
-                        div()
-                            .flex_shrink_0()
-                            .text_size(gpui::rems(11. / 16.))
-                            .text_color(muted)
-                            .child(waited)
-                    }))
                     .when(tab.active, |r| {
                         r.child(
                             div()
@@ -3164,18 +3133,6 @@ impl Tty7App {
                                 .text_size(gpui::rems(11. / 16.))
                                 .text_color(muted)
                                 .child(t(L10nKey::SwitcherActiveTab)),
-                        )
-                    })
-                    // A working agent's dot blinks in step with the sidebar's,
-                    // so a column of tabs says which ones are still going.
-                    .when(running, |r| {
-                        r.child(
-                            div()
-                                .flex_shrink_0()
-                                .size(px(RUN_DOT))
-                                .rounded_full()
-                                .bg(live)
-                                .when(!dot_on, |d| d.opacity(0.25)),
                         )
                     })
                     .on_click(cx.listener(move |this, ev: &ClickEvent, window, cx| {
@@ -3799,10 +3756,6 @@ mod tests {
             label: label.to_string(),
             path: path.to_string(),
             named: false,
-            agent: None,
-            status: None,
-            unread: 0,
-            waited: None,
             ssh: None,
             active: false,
             git: None,
@@ -4060,8 +4013,6 @@ mod tests {
             title: "zsh".to_string(),
             osc_title: Some("✳ 修复 workspace switcher".to_string()),
             cwd: Some("/Users/x/repo/tty7".to_string()),
-            agent: Some(crate::core::cli_agent::CLIAgent::Claude),
-            status: None,
             live: true,
             panes: 1,
         };
@@ -4070,8 +4021,8 @@ mod tests {
         view.name = None;
         assert_eq!(
             tab_view_label(&view, 0, None),
-            "修复 workspace switcher",
-            "then the title the local strip would be showing — mark and all,              which is to say without the mark"
+            "✳ 修复 workspace switcher",
+            "then the title the local strip would be showing — mark and all"
         );
 
         view.osc_title = Some("user@host:~/repo/025/tty7".to_string());
@@ -4089,13 +4040,6 @@ mod tests {
         );
 
         view.osc_title = None;
-        assert_eq!(
-            tab_view_label(&view, 0, None),
-            "Claude Code",
-            "an agent names a tab that has told us nothing else"
-        );
-
-        view.agent = None;
         assert_eq!(
             tab_view_label(&view, 0, None),
             crate::ui::tab_strip::short_title("/Users/x/repo/tty7", None),
