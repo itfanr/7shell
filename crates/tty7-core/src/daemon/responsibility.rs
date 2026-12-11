@@ -19,11 +19,10 @@
 //! responsible for itself, and it is tty7.app's own signed executable, so its
 //! shells are attributed to tty7 however long it outlives any window.
 //!
-//! Doing it at the top of `run_daemon` covers every way a daemon image starts:
-//! a fresh spawn from the GUI or `tty7-cli`, and the far side of a handoff,
-//! which is how a daemon started by an older build gets repaired in place
-//! without losing its panes. Shells forked *before* that keep the attribution
-//! they were born with; only panes opened afterwards pick up the new one.
+//! Doing it at the top of the server's startup covers every way a daemon
+//! image starts: a fresh spawn from the GUI or `tty7-cli`. Shells forked
+//! *before* that keep the attribution they were born with; only panes opened
+//! afterwards pick up the new one.
 //!
 //! `responsibility_*` is private SPI in libsystem (Chromium, LLDB and others
 //! use it the same way), so both symbols are looked up at runtime. If either is
@@ -40,9 +39,8 @@ use std::os::unix::ffi::OsStrExt as _;
 /// answers for itself cannot tell the two cases apart:
 /// `responsibility_get_pid_responsible_for_pid` reports a process as its own
 /// responsible process both when it truly is and when the one it inherited has
-/// exited — which is exactly the state a daemon outliving its GUI is in, and
-/// exactly the one a handoff is meant to repair. So every image start re-execs
-/// once; after a handoff that is one more `exec`, and it is cheap.
+/// exited — which is exactly the state a daemon outliving its GUI is in. So
+/// every image start re-execs once, and it is cheap.
 pub const DISCLAIMED_FLAG: &str = "--responsibility-disclaimed";
 
 #[cfg(test)]
@@ -118,7 +116,7 @@ fn reexec(
         }
         // No other flags on purpose: the signal mask, signal dispositions and
         // every descriptor without FD_CLOEXEC cross exactly as they would an
-        // `execve`, which is what a handoff's ptys and blob rely on.
+        // `execve`.
         let rc =
             libc::posix_spawnattr_setflags(&mut attr, libc::POSIX_SPAWN_SETEXEC as libc::c_short);
         if rc != 0 {
