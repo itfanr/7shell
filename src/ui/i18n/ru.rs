@@ -1961,7 +1961,7 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdRecent => "Недавние",
         L10nKey::AppRestartServerTitle => "Перезапустить сервер tty7?",
         L10nKey::AppRestartServerFailed => "Не удалось перезапустить сервер tty7: {error}",
-        L10nKey::AppRestartServerMismatchDetail => {
+        L10nKey::AppRestartDaemonMismatchDetail => {
             "Сервер tty7 с работающими оболочками использует протокол {protocol} (сборка v{build}), приложение использует {ours}. Поэтому вкладки недоступны.\n\nВыйти: сервер tty7 и оболочки продолжат работать.\nПерезапустить: вкладки восстановятся с новыми оболочками, все текущие процессы завершатся."
         }
         L10nKey::AppRestartServerDialectDetail => {

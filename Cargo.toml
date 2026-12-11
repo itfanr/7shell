@@ -27,14 +27,14 @@ required-features = ["updater"]
 # toolchain, turns it on so managed SSH connections keep offering
 # `gssapi-with-mic` exactly as before.
 #
-# `remote-install` is off there for the same shape of reason: it pulls an HTTPS
-# client used only to *download* a `tty7-server` onto a remote machine
-# (decision D5). The server binary is the thing being downloaded, so it can
-# never take that path; the GUI, which is the client that pushes it, can.
+# `downloader` is off there for the same shape of reason: it pulls an HTTPS
+# client used only by the GUI's auto-updater to fetch tty7's own release
+# assets. The server binary is itself the release payload, so it can never
+# take that path; the GUI, which downloads it, can.
 #
 # `github` is the right panel's GitHub tab: the same HTTPS client, pointed at
 # api.github.com.
-tty7-core = { path = "crates/tty7-core", features = ["gssapi", "remote-install"] }
+tty7-core = { path = "crates/tty7-core", features = ["gssapi", "downloader"] }
 
 gpui = { workspace = true }
 gpui_platform = { workspace = true }

@@ -19,7 +19,6 @@ OPTIONS:
       --control-sock <p>    Use <p> as the control socket instead of the default
     --stop                Ask the running daemon to shut down, and wait for it
     --config-dir <dir>    Use <dir> for the socket, config and session files
-    --protocol            Print the dialects this binary speaks, as JSON
     -V, --version         Print the version and exit
     -h, --help            Print this help and exit
 ";
@@ -29,16 +28,6 @@ fn main() -> ExitCode {
 
     if args.iter().any(|a| a == "--version" || a == "-V") {
         println!("tty7-server {}", env!("CARGO_PKG_VERSION"));
-        return ExitCode::SUCCESS;
-    }
-    if args
-        .iter()
-        .any(|a| a == tty7_core::daemon::install::PROTOCOL_FLAG)
-    {
-        println!(
-            "{}",
-            tty7_core::daemon::install::RemoteProtocol::of_this_build().to_line()
-        );
         return ExitCode::SUCCESS;
     }
     if args.iter().any(|a| a == "--help" || a == "-h") {

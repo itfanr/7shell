@@ -80,7 +80,7 @@ impl WindowRegistry {
         let registry = cx.global::<Self>();
         let is_open_local = |id: WorkspaceId| {
             registry.windows.iter().any(|window| window.workspace == id)
-                && views.get(id).is_some_and(|view| !view.is_remote())
+                && views.get(id).is_some()
         };
         views.active.filter(|id| is_open_local(*id)).or_else(|| {
             registry
@@ -444,18 +444,10 @@ pub type RestoreTarget = (WorkspaceId, usize);
 /// restore outright whenever no window was already up, so a folder opened that
 /// way came back as one blank terminal with the previous tabs nowhere — still
 /// live on the machine, but reachable only through the switcher.
-///
-/// What a path does change is that it will not follow the layout onto a remote
-/// machine. The requested directory is a path on this computer and a remote
-/// workspace has no business spawning it, so that case starts a fresh local
-/// workspace — which is what every path-carrying launch used to do.
 pub fn restore_target(cx: &mut App, path: Option<&std::path::Path>) -> Option<RestoreTarget> {
     if path.is_some() {
         let views = WorkspaceStore::all(cx);
-        let candidate = views.workspace_to_restore()?;
-        if views.get(candidate).is_some_and(|view| view.is_remote()) {
-            return None;
-        }
+        views.workspace_to_restore()?;
     }
     WorkspaceStore::restore_one(cx)
 }
@@ -547,7 +539,7 @@ pub struct PaneCountQuery {
 pub fn pane_count_query(cx: &App, workspace: WorkspaceId) -> Option<PaneCountQuery> {
     let ws = WorkspaceStore::all(cx).get(workspace)?;
     Some(PaneCountQuery {
-        route: crate::ui::remote_workspace::pane_route_for(cx, workspace),
+        route: crate::terminal::PaneRoute::Local,
         claimed: crate::ui::machine_mirror::pane_ids(cx, ws)?,
     })
 }
@@ -658,11 +650,8 @@ fn doomed_pane_ids(cx: &App, workspace: WorkspaceId) -> Vec<u64> {
 }
 
 fn stop_workspace_keeping(cx: &mut App, workspace: WorkspaceId, ids: Vec<u64>) {
-    let route = crate::ui::remote_workspace::pane_route_for(cx, workspace);
-    let host = WorkspaceStore::all(cx)
-        .get(workspace)
-        .map(|w| w.host_id())
-        .unwrap_or(crate::ui::host_ops::HostId::LOCAL);
+    let route = crate::terminal::PaneRoute::Local;
+    let host = crate::ui::host_ops::HostId::LOCAL;
     if !ids.is_empty() {
         let route = route.clone();
         cx.background_executor()
@@ -681,86 +670,16 @@ fn stop_workspace_keeping(cx: &mut App, workspace: WorkspaceId, ids: Vec<u64>) {
             cache.invalidate(host)
         });
     }
-    if let Some(app) = WindowRegistry::app_for(cx, workspace)
-        && let Some(app) = app.upgrade()
-    {
-        app.read(cx).teardown_workspace_forwards(cx);
-    }
     close_window_for(cx, workspace);
     WorkspaceStore::close_window(cx, workspace);
     refresh_menu(cx);
 }
 
 pub fn delete_workspace(cx: &mut App, workspace: WorkspaceId) {
-    let remote = WorkspaceStore::remote_ref(cx, workspace);
     let doomed = delete_from_tree(cx, workspace);
     stop_workspace_keeping(cx, workspace, doomed);
     WorkspaceStore::remove(cx, workspace);
-    if let Some(remote) = remote {
-        scrub_host_snapshots(cx, &remote);
-    }
-    release_unused_hosts(cx);
     refresh_menu(cx);
-}
-
-/// Drops a deleted workspace's row from every window's machine-listing
-/// snapshot. The snapshot is captured at connect time and merged into the
-/// switcher every frame, deduped against the store — so with the store entry
-/// just removed, nothing holds that row back any more and the workspace the
-/// user deleted pops straight back into the panel as an adoptable machine row
-/// until the next reconnect replaces the snapshot. `forget_workspace` must
-/// *not* do this: forgetting keeps the machine's session, and re-discovering
-/// it from the listing is that flow's whole point (#485).
-fn scrub_host_snapshots(cx: &mut App, remote: &crate::core::session::RemoteRef) {
-    let host = remote.host_id();
-    let machine_ws = remote.workspace;
-    for (_, app) in WindowRegistry::open_windows(cx) {
-        let Some(app) = app.upgrade() else {
-            continue;
-        };
-        app.update(cx, |app, cx| {
-            if let Some(snapshot) = app.host_snapshots.get_mut(&host) {
-                snapshot.rows.retain(|row| row.id != machine_ws);
-                cx.notify();
-            }
-        });
-    }
-}
-
-/// Drop a workspace's local bookmark without telling its machine anything.
-/// `delete_workspace` goes through `fire_workspace_op`, which sends
-/// `WorkspaceRemove` — and with a live link that really kills the remote
-/// panes. Forgetting only stops tracking the entry here; the remote daemon
-/// keeps the session, and the switcher re-discovers it from the machine's
-/// own workspace list if a route to it ever exists again (#485).
-pub fn forget_workspace(cx: &mut App, workspace: WorkspaceId) {
-    crate::ui::tree_sync::forget(cx, workspace);
-    WorkspaceStore::remove(cx, workspace);
-    release_unused_hosts(cx);
-    refresh_menu(cx);
-}
-
-/// The local entries routing through a profile, minus the ones a profile
-/// deletion must not touch (#485): an entry with a live or in-flight link
-/// keeps its bookmark — the link holds an authenticated connection rather
-/// than a profile reference, and forgetting the entry would release the
-/// link under any window still attached to the machine. An entry whose
-/// window is still on screen keeps it too: `forget_workspace` drops the
-/// store entry without closing the window, and a window whose workspace
-/// the store has forgotten reads as local — its next tab would open a
-/// local shell on what the user still sees as a remote box. Whatever
-/// survives the deletion falls into the parked state instead, which is
-/// where the entry can be dismissed deliberately.
-pub fn cascade_for_profile(cx: &mut App, profile: uuid::Uuid) -> Vec<WorkspaceId> {
-    WorkspaceStore::all(cx)
-        .workspaces_via_profile(profile)
-        .into_iter()
-        .filter(|ws| {
-            let host = WorkspaceStore::host_of(cx, *ws);
-            !crate::ui::remote_workspace::link_alive_or_connecting(cx, host)
-                && WindowRegistry::app_for(cx, *ws).is_none()
-        })
-        .collect()
 }
 
 fn delete_from_tree(cx: &mut App, workspace: WorkspaceId) -> Vec<u64> {
@@ -770,20 +689,6 @@ fn delete_from_tree(cx: &mut App, workspace: WorkspaceId) -> Vec<u64> {
     });
     crate::ui::tree_sync::forget(cx, workspace);
     doomed
-}
-
-fn release_unused_hosts(cx: &mut App) {
-    let live: Vec<_> = WorkspaceStore::all(cx)
-        .views
-        .iter()
-        .filter(|w| w.is_remote())
-        .map(|w| w.host_id())
-        .collect();
-    for id in crate::ui::host_registry::HostRegistry::ids(cx) {
-        if !id.is_local() && !live.contains(&id) {
-            crate::ui::remote_connect::HostLinks::remove(cx, id);
-        }
-    }
 }
 
 fn close_window_for(cx: &mut App, workspace: WorkspaceId) {
@@ -901,7 +806,7 @@ fn cascade(bounds: Bounds<gpui::Pixels>, existing: usize) -> Bounds<gpui::Pixels
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::session::{RemoteRef, RemoteTarget, WindowView, WindowViews};
+    use crate::core::session::{WindowView, WindowViews};
     use crate::ui::i18n::{L10nKey, set_locale, t_plural};
 
     fn bounds_at(x: f32, y: f32) -> Bounds<gpui::Pixels> {
@@ -1118,47 +1023,6 @@ mod tests {
         assert_eq!(opened, Some((Some(restored), Some(path))));
     }
 
-    #[gpui::test]
-    fn a_path_will_not_follow_the_layout_onto_a_remote_machine(cx: &mut gpui::TestAppContext) {
-        // The directory is a path on this computer, so a remote workspace is
-        // the one restore candidate a path-carrying launch declines.
-        let remote = WindowView::on_remote(RemoteRef::new(
-            RemoteTarget::Wsl {
-                distro: "Ubuntu".into(),
-            },
-            WorkspaceId::new(),
-        ));
-        let remote_id = remote.id;
-        let path = std::path::PathBuf::from("/tmp/somewhere");
-        let mut opened = None;
-
-        cx.update(|cx| {
-            WorkspaceStore::install_for_test(
-                cx,
-                WindowViews {
-                    views: vec![remote],
-                    active: Some(remote_id),
-                },
-            );
-            open_missing_cli_window_with(cx, Some(path.clone()), |_, workspace, path| {
-                opened = Some((workspace, path));
-            });
-        });
-
-        assert_eq!(opened, Some((None, Some(path))));
-
-        // Declining it is not the same as detaching it: the remote window is
-        // left exactly as it was for the next pathless launch to restore.
-        cx.update(|cx| {
-            assert!(
-                WorkspaceStore::all(cx)
-                    .get(remote_id)
-                    .is_some_and(|view| view.open),
-                "a declined remote candidate must not be closed on its behalf"
-            );
-        });
-    }
-
     #[test]
     fn the_confirmation_says_which_of_the_three_answers_it_got() {
         set_locale("en");
@@ -1244,95 +1108,11 @@ mod tests {
     }
 
     #[gpui::test]
-    fn the_cascade_counts_only_the_deleted_profiles_unlinked_entries(
-        cx: &mut gpui::TestAppContext,
-    ) {
-        // #485: deleting a profile forgets every entry routing through it —
-        // its own entries, all of them, and nothing else's.
-        cx.update(|cx| {
-            WindowRegistry::init(cx);
-            let doomed = uuid::Uuid::new_v4();
-            let on_doomed_a = WindowView::on_remote(RemoteRef::new(
-                RemoteTarget::Profile { id: doomed },
-                WorkspaceId::new(),
-            ));
-            let on_doomed_b = WindowView::on_remote(RemoteRef::new(
-                RemoteTarget::Profile { id: doomed },
-                WorkspaceId::new(),
-            ));
-            let on_other = WindowView::on_remote(RemoteRef::new(
-                RemoteTarget::Profile {
-                    id: uuid::Uuid::new_v4(),
-                },
-                WorkspaceId::new(),
-            ));
-            let local = WindowView::default();
-            let (a, b) = (on_doomed_a.id, on_doomed_b.id);
-            WorkspaceStore::install_for_test(
-                cx,
-                WindowViews {
-                    views: vec![on_doomed_a, on_doomed_b, on_other, local],
-                    active: None,
-                },
-            );
-
-            // No links exist in a test app, so nothing is excluded as
-            // connected or connecting.
-            let cascade = cascade_for_profile(cx, doomed);
-            assert_eq!(cascade.len(), 2, "exactly the deleted profile's entries");
-            assert!(cascade.contains(&a) && cascade.contains(&b));
-            assert!(
-                cascade_for_profile(cx, uuid::Uuid::new_v4()).is_empty(),
-                "a profile with no entries cascades to nothing"
-            );
-        });
-    }
-
-    #[gpui::test]
-    fn the_cascade_leaves_an_entry_whose_window_is_still_open(cx: &mut gpui::TestAppContext) {
-        // #485: forgetting an entry does not close its window, and a window
-        // the store has forgotten reads as local — so the one entry the user
-        // is looking at must survive the cascade and park instead.
-        use gpui::VisualContext as _;
-
-        let (app, mut vcx) = crate::ui::app::test_window::harness(cx);
-        let handle = vcx.window_handle();
-        app.update_in(&mut vcx, |_, _, cx| {
-            WindowRegistry::init(cx);
-            let doomed = uuid::Uuid::new_v4();
-            let onscreen = WindowView::on_remote(RemoteRef::new(
-                RemoteTarget::Profile { id: doomed },
-                WorkspaceId::new(),
-            ));
-            let offscreen = WindowView::on_remote(RemoteRef::new(
-                RemoteTarget::Profile { id: doomed },
-                WorkspaceId::new(),
-            ));
-            let (open, closed) = (onscreen.id, offscreen.id);
-            WorkspaceStore::install_for_test(
-                cx,
-                WindowViews {
-                    views: vec![onscreen, offscreen],
-                    active: None,
-                },
-            );
-            WindowRegistry::register(cx, open, handle, app.downgrade());
-
-            let cascade = cascade_for_profile(cx, doomed);
-            assert_eq!(
-                cascade,
-                vec![closed],
-                "only the entry with no window on screen is forgotten"
-            );
-        });
-    }
-
-    #[gpui::test]
-    fn forgetting_a_workspace_never_tells_its_machine(cx: &mut gpui::TestAppContext) {
-        // #485: the profile-deletion cascade forgets rather than deletes —
-        // `WorkspaceRemove` on a live link would kill the remote panes. The
-        // machine mirror observes every op `fire_workspace_op` fires, so "the
-        // mirror still lists the workspace" pins "no remove ever went out".
+    fn deleting_a_workspace_tells_its_machine(cx: &mut gpui::TestAppContext) {
+        // Deleting a workspace fires `WorkspaceRemove` through
+        // `fire_workspace_op`. The machine mirror observes every op it fires,
+        // so "the mirror no longer lists the workspace" pins "the remove went
+        // out" — and it must hold even with the control link down.
         use tty7_core::core::machine::{Machine, Workspace as TreeWorkspace};
 
         // `WorkspaceStore::remove` saves; a test has no business writing the
@@ -1341,13 +1121,9 @@ mod tests {
             std::env::temp_dir().join(format!("tty7-windows-test-{}", std::process::id())),
         );
         cx.update(|cx| {
-            let target = RemoteTarget::Profile {
-                id: uuid::Uuid::new_v4(),
-            };
-            let machine_ws = WorkspaceId::new();
-            let view = WindowView::on_remote(RemoteRef::new(target.clone(), machine_ws));
+            let view = WindowView::default();
             let entry = view.id;
-            let host = view.host_id();
+            let host = crate::ui::host_ops::HostId::LOCAL;
             WorkspaceStore::install_for_test(
                 cx,
                 WindowViews {
@@ -1355,6 +1131,7 @@ mod tests {
                     active: None,
                 },
             );
+            let machine_ws = entry;
             crate::ui::machine_mirror::MachineMirrors::install(
                 cx,
                 host,
@@ -1367,29 +1144,6 @@ mod tests {
                 },
             );
 
-            forget_workspace(cx, entry);
-            assert!(
-                WorkspaceStore::all(cx).get(entry).is_none(),
-                "the local bookmark is gone"
-            );
-            let machine = crate::ui::machine_mirror::MachineMirrors::machine(cx, host)
-                .expect("the mirror itself stays");
-            assert!(
-                machine.workspaces.iter().any(|w| w.id == machine_ws),
-                "forgetting fired no WorkspaceRemove — the machine keeps its session"
-            );
-
-            // Contrast: the delete path means it, and the mirror folds the
-            // removal in even with the control link down.
-            let view = WindowView::on_remote(RemoteRef::new(target, machine_ws));
-            let entry = view.id;
-            WorkspaceStore::install_for_test(
-                cx,
-                WindowViews {
-                    views: vec![view],
-                    active: None,
-                },
-            );
             delete_from_tree(cx, entry);
             let machine = crate::ui::machine_mirror::MachineMirrors::machine(cx, host).unwrap();
             assert!(

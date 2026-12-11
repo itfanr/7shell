@@ -249,9 +249,9 @@ mod tests {
 
     #[test]
     fn the_host_id_is_stable_and_never_local() {
-        let a = SftpHost::new(SftpRoute::new(4, None));
-        let b = SftpHost::new(SftpRoute::new(4, None));
-        let c = SftpHost::new(SftpRoute::new(5, None));
+        let a = SftpHost::new(SftpRoute::new(4));
+        let b = SftpHost::new(SftpRoute::new(4));
+        let c = SftpHost::new(SftpRoute::new(5));
         assert_eq!(a.id(), b.id());
         assert_ne!(a.id(), c.id());
         assert!(!a.id().is_local());
@@ -307,7 +307,7 @@ mod tests {
 
     #[test]
     fn paths_are_posix_regardless_of_the_local_platform() {
-        let host = SftpHost::new(SftpRoute::new(1, None));
+        let host = SftpHost::new(SftpRoute::new(1));
         assert_eq!(host.separator(), '/');
         assert!(host.is_absolute(Path::new("/home/deploy")));
         assert!(!host.is_absolute(Path::new("relative/path")));

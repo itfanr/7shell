@@ -125,10 +125,6 @@ pub enum RemoteTarget {
     Wsl {
         distro: String,
     },
-    LocalStdio {
-        program: String,
-        args: Vec<String>,
-    },
 }
 
 fn default_ssh_port() -> u16 {
@@ -162,9 +158,6 @@ impl RemoteTarget {
                 format!("ssh-direct:{user}@{}:{port}", host.to_ascii_lowercase())
             }
             RemoteTarget::Wsl { distro } => format!("wsl:{distro}"),
-            RemoteTarget::LocalStdio { program, args } => {
-                format!("local-stdio:{program} {}", args.join(" "))
-            }
         }
     }
 
@@ -173,7 +166,7 @@ impl RemoteTarget {
             RemoteTarget::Profile { .. }
             | RemoteTarget::Alias { .. }
             | RemoteTarget::Direct { .. } => true,
-            RemoteTarget::Wsl { .. } | RemoteTarget::LocalStdio { .. } => false,
+            RemoteTarget::Wsl { .. } => false,
         }
     }
 
@@ -187,7 +180,6 @@ impl RemoteTarget {
             | RemoteTarget::Alias { .. }
             | RemoteTarget::Direct { .. }
             | RemoteTarget::Wsl { .. } => true,
-            RemoteTarget::LocalStdio { .. } => false,
         }
     }
 
@@ -204,9 +196,7 @@ impl RemoteTarget {
         match self {
             RemoteTarget::Profile { id } => profiles.iter().any(|p| p.id == *id),
             RemoteTarget::Alias { alias } => alias_known(alias),
-            RemoteTarget::Direct { .. }
-            | RemoteTarget::Wsl { .. }
-            | RemoteTarget::LocalStdio { .. } => true,
+            RemoteTarget::Direct { .. } | RemoteTarget::Wsl { .. } => true,
         }
     }
 
@@ -231,137 +221,14 @@ impl std::fmt::Display for RemoteTarget {
                 Ok(())
             }
             RemoteTarget::Wsl { distro } => write!(f, "wsl:{distro}"),
-            RemoteTarget::LocalStdio { program, .. } => {
-                let name = std::path::Path::new(program)
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| program.clone());
-                write!(f, "local:{name}")
-            }
         }
     }
 }
 
-/// Who carried a workspace entry to its machine, remembered at creation and
-/// refreshed on every open while the profile still exists: a `Profile`
-/// target is just a config UUID, so once the profile is deleted this snapshot
-/// is the only thing left that can name the entry (#485). It never drives a
-/// connection — labels and the profile-deletion confirmation only.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct RouteSnapshot {
-    pub name: String,
-    #[serde(default)]
-    pub user: String,
-    pub host: String,
-    #[serde(default = "default_ssh_port")]
-    pub port: u16,
-}
-
-impl RouteSnapshot {
-    pub fn of_profile(profile: &crate::core::ssh_profile::SshProfile) -> RouteSnapshot {
-        RouteSnapshot {
-            name: profile.name.clone(),
-            user: profile.user.clone(),
-            host: profile.host.clone(),
-            port: profile.port,
-        }
-    }
-
-    /// The profile's display name when it has one, else the endpoint.
-    pub fn label(&self) -> String {
-        let name = self.name.trim();
-        if !name.is_empty() {
-            return name.to_string();
-        }
-        self.endpoint()
-    }
-
-    pub fn endpoint(&self) -> String {
-        let mut out = String::new();
-        if !self.user.is_empty() {
-            out.push_str(&self.user);
-            out.push('@');
-        }
-        out.push_str(&self.host);
-        if self.port != 22 {
-            out.push(':');
-            out.push_str(&self.port.to_string());
-        }
-        out
-    }
-}
-
-/// Identity comes from `target` + `workspace` alone: `via` is a
-/// label-serving snapshot that changes as profiles are renamed or deleted,
-/// and two refs to the same remote workspace must compare (and hash) equal
-/// no matter how stale either snapshot is.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RemoteRef {
-    pub target: RemoteTarget,
-    pub workspace: WorkspaceId,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub via: Option<RouteSnapshot>,
-}
-
-impl PartialEq for RemoteRef {
-    fn eq(&self, other: &Self) -> bool {
-        self.target == other.target && self.workspace == other.workspace
-    }
-}
-
-impl Eq for RemoteRef {}
-
-impl std::hash::Hash for RemoteRef {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        std::hash::Hash::hash(&self.target, state);
-        std::hash::Hash::hash(&self.workspace, state);
-    }
-}
-
-impl RemoteRef {
-    pub fn new(target: RemoteTarget, workspace: WorkspaceId) -> RemoteRef {
-        RemoteRef {
-            target,
-            workspace,
-            via: None,
-        }
-    }
-
-    /// Refresh the remembered route from the profile it points at, while that
-    /// profile still exists. Called on every (re-)open so a rename or a
-    /// repoint lands before the profile can be deleted (#485).
-    pub fn refresh_via(&mut self, profiles: &[crate::core::ssh_profile::SshProfile]) {
-        if let RemoteTarget::Profile { id } = &self.target
-            && let Some(profile) = profiles.iter().find(|p| p.id == *id)
-        {
-            self.via = Some(RouteSnapshot::of_profile(profile));
-        }
-    }
-
-    /// The name this route can still answer to with no live config: the
-    /// remembered route when there is one, the target's own spelling when
-    /// that spelling is human-readable already (alias, endpoint, distro),
-    /// and — for a profile reduced to a bare UUID, the symptom of #485 — the
-    /// caller's placeholder rather than that UUID.
-    pub fn route_label(&self, deleted_profile: &str) -> String {
-        if let Some(via) = &self.via {
-            return via.label();
-        }
-        match &self.target {
-            RemoteTarget::Profile { .. } => deleted_profile.to_string(),
-            other => other.to_string(),
-        }
-    }
-
-    pub fn host_id(&self) -> crate::host::HostId {
-        self.target.host_id()
-    }
-
-    pub fn store_key(&self) -> String {
-        self.workspace.to_string()
-    }
-}
-
+/// Who carried a workspace entry to its machine — removed with the
+/// remote-daemon workspaces. `RemoteTarget` lives on for the connections the
+/// app still dials itself (native SSH panes, WSL distros) and for naming an
+/// SSH host worth editing (#438).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WindowView {
     #[serde(default)]
@@ -372,8 +239,6 @@ pub struct WindowView {
     pub open: bool,
     #[serde(default)]
     pub last_active: u64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub host: Option<RemoteRef>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -392,7 +257,6 @@ impl Default for WindowView {
             window: None,
             open: true,
             last_active: now_secs(),
-            host: None,
             label: None,
             subject: None,
             synced: false,
@@ -403,24 +267,6 @@ impl Default for WindowView {
 impl WindowView {
     pub fn touch(&mut self) {
         self.last_active = now_secs();
-    }
-
-    pub fn on_remote(host: RemoteRef) -> WindowView {
-        WindowView {
-            host: Some(host),
-            ..WindowView::default()
-        }
-    }
-
-    pub fn is_remote(&self) -> bool {
-        self.host.is_some()
-    }
-
-    pub fn host_id(&self) -> crate::host::HostId {
-        match &self.host {
-            Some(r) => r.host_id(),
-            None => crate::host::HostId::LOCAL,
-        }
     }
 }
 
@@ -458,17 +304,6 @@ impl WindowViews {
 
     pub fn get_mut(&mut self, id: WorkspaceId) -> Option<&mut WindowView> {
         self.views.iter_mut().find(|w| w.id == id)
-    }
-
-    /// Every entry routing through `Profile { id }` — the set a profile
-    /// deletion forgets (#485). The caller subtracts entries with a live or
-    /// in-flight link before acting on the list.
-    pub fn workspaces_via_profile(&self, id: uuid::Uuid) -> Vec<WorkspaceId> {
-        self.views
-            .iter()
-            .filter(|w| matches!(&w.host, Some(h) if h.target == RemoteTarget::Profile { id }))
-            .map(|w| w.id)
-            .collect()
     }
 
     /// The workspaces `SelectWorkspace1`…`9`, the Workspaces menu and the
@@ -589,122 +424,22 @@ mod tests {
         WindowView::default()
     }
 
-    fn remote_view(alias: &str) -> WindowView {
-        WindowView::on_remote(RemoteRef::new(
-            RemoteTarget::Alias {
-                alias: alias.into(),
-            },
-            WorkspaceId::new(),
-        ))
-    }
-
-    fn profile_view(id: uuid::Uuid) -> WindowView {
-        WindowView::on_remote(RemoteRef::new(
-            RemoteTarget::Profile { id },
-            WorkspaceId::new(),
-        ))
-    }
-
     #[test]
-    fn views_saved_before_the_snapshot_existed_still_load() {
-        // #485 added `RemoteRef.via`; a views file written before it has no
-        // such field and must deserialize with `None`.
+    fn views_saved_with_a_remote_pointer_still_load() {
+        // The remote-daemon workspaces are gone, and `WindowView` no longer
+        // carries the pointer — but views.json files written before that do,
+        // and serde drops unknown fields, so an old file must load rather
+        // than quarantine.
         let id = uuid::Uuid::new_v4();
         let ws = uuid::Uuid::new_v4();
         let json = format!(
             r#"{{"views":[{{"id":"{ws}","open":true,"last_active":1700000000,"host":{{"target":{{"kind":"profile","id":"{id}"}},"workspace":"{ws}"}}}}]}}"#
         );
         let views: WindowViews = serde_json::from_str(&json).unwrap();
-        let host = views.views[0].host.as_ref().unwrap();
-        assert_eq!(host.target, RemoteTarget::Profile { id });
-        assert_eq!(host.via, None);
-    }
-
-    #[test]
-    fn remote_ref_with_a_snapshot_round_trips() {
-        let mut host = RemoteRef::new(
-            RemoteTarget::Profile {
-                id: uuid::Uuid::new_v4(),
-            },
-            WorkspaceId::new(),
-        );
-        host.via = Some(RouteSnapshot {
-            name: "lager".into(),
-            user: "deploy".into(),
-            host: "10.2.3.4".into(),
-            port: 2222,
-        });
-        let back: RemoteRef = serde_json::from_str(&serde_json::to_string(&host).unwrap()).unwrap();
-        assert_eq!(back, host, "equality ignores via, so compare it directly");
-        assert_eq!(
-            back.via.as_ref().unwrap().endpoint(),
-            "deploy@10.2.3.4:2222"
-        );
-    }
-
-    #[test]
-    fn remote_ref_equality_ignores_the_snapshot() {
-        let target = RemoteTarget::Profile {
-            id: uuid::Uuid::new_v4(),
-        };
-        let ws = WorkspaceId::new();
-        let bare = RemoteRef::new(target.clone(), ws);
-        let mut remembered = RemoteRef::new(target, ws);
-        remembered.via = Some(RouteSnapshot {
-            name: "lager".into(),
-            user: String::new(),
-            host: "h".into(),
-            port: 22,
-        });
-        // `claim_remote` finds existing entries by this equality; a refreshed
-        // snapshot must never read as a different route and pile up entries.
-        assert_eq!(bare, remembered);
-    }
-
-    #[test]
-    fn route_label_never_lands_on_a_bare_profile_uuid() {
-        // The symptom of #485, pinned: a profile entry whose config is gone
-        // must never render its raw UUID as a name.
-        let id = uuid::Uuid::new_v4();
-        let bare = RemoteRef::new(RemoteTarget::Profile { id }, WorkspaceId::new());
-        let label = bare.route_label("已删除的配置");
-        assert_eq!(label, "已删除的配置");
-        assert!(!label.contains(id.to_string().as_str()));
-
-        let mut remembered = bare.clone();
-        remembered.via = Some(RouteSnapshot {
-            name: "lager".into(),
-            user: "qhw".into(),
-            host: "222.29.101.16".into(),
-            port: 22,
-        });
-        assert_eq!(remembered.route_label("已删除的配置"), "lager");
-
-        // Targets that spell themselves readably never need the placeholder.
-        let alias = RemoteRef::new(
-            RemoteTarget::Alias {
-                alias: "build-box".into(),
-            },
-            WorkspaceId::new(),
-        );
-        assert_eq!(alias.route_label("已删除的配置"), "build-box");
-    }
-
-    #[test]
-    fn snapshot_label_prefers_the_name_then_the_endpoint() {
-        let named = RouteSnapshot {
-            name: "lager".into(),
-            user: "qhw".into(),
-            host: "222.29.101.16".into(),
-            port: 22,
-        };
-        assert_eq!(named.label(), "lager");
-        let unnamed = RouteSnapshot {
-            name: "  ".into(),
-            ..named.clone()
-        };
-        assert_eq!(unnamed.label(), "qhw@222.29.101.16");
-        assert_eq!(named.endpoint(), "qhw@222.29.101.16");
+        assert_eq!(views.views.len(), 1);
+        assert_eq!(views.views[0].id, WorkspaceId(ws));
+        assert!(views.views[0].open);
+        assert_eq!(views.views[0].last_active, 1700000000);
     }
 
     #[test]
@@ -730,42 +465,19 @@ mod tests {
             RemoteTarget::Wsl {
                 distro: "Ubuntu".into(),
             },
-            RemoteTarget::LocalStdio {
-                program: "tty7-server".into(),
-                args: vec![],
-            },
         ] {
             assert!(target.resolvable(&[], |_| false), "{target}");
         }
     }
 
     #[test]
-    fn workspaces_via_profile_counts_all_and_only_its_entries() {
-        let doomed = uuid::Uuid::new_v4();
-        let kept = uuid::Uuid::new_v4();
-        let a = profile_view(doomed);
-        let b = profile_view(doomed);
-        let c = profile_view(kept);
-        let d = remote_view("build-box");
-        let e = view();
-        let views = WindowViews {
-            views: vec![a.clone(), b.clone(), c, d, e],
-            ..WindowViews::default()
-        };
-        let got = views.workspaces_via_profile(doomed);
-        assert_eq!(got.len(), 2, "one machine can hold several entries (#485)");
-        assert!(got.contains(&a.id) && got.contains(&b.id));
-    }
-
-    #[test]
     fn views_round_trip_through_their_file() {
         let _file = lock_session_file();
         pin_config_dir();
-        let mut entry = remote_view("build-box");
+        let mut entry = view();
         entry.open = false;
         entry.last_active = 1_700_000_000;
         let id = entry.id;
-        let host = entry.host.clone();
         WindowViews {
             active: Some(id),
             views: vec![entry],
@@ -774,10 +486,6 @@ mod tests {
         let loaded = WindowViews::load().expect("a saved views file should load back");
         let only = &loaded.views[0];
         assert_eq!(only.id, id, "identity must survive a restart");
-        assert_eq!(
-            only.host, host,
-            "the remote pointer is the load-bearing half"
-        );
         assert!(!only.open);
         assert_eq!(only.last_active, 1_700_000_000);
         assert_eq!(loaded.active, Some(id));
@@ -814,7 +522,8 @@ mod tests {
         assert!(empty.active.is_none());
         let partial: WindowViews = serde_json::from_str(r#"{"views":[{}]}"#).unwrap();
         assert_eq!(partial.views.len(), 1);
-        assert!(!partial.views[0].is_remote());
+        assert!(!partial.views[0].open);
+        assert!(!partial.views[0].synced);
     }
 
     #[test]
@@ -870,14 +579,6 @@ mod tests {
             .is_ssh(),
             "a distribution is reached through wsl.exe, not a connection"
         );
-        assert!(
-            !RemoteTarget::LocalStdio {
-                program: "tty7-server".into(),
-                args: vec!["--stdio".into()],
-            }
-            .is_ssh(),
-            "a stdio machine is a child process per connection"
-        );
     }
 
     #[test]
@@ -901,14 +602,6 @@ mod tests {
             }
             .hosts_our_server(),
             "a distribution's server is installed and launched from here, like an SSH one"
-        );
-        assert!(
-            !RemoteTarget::LocalStdio {
-                program: "tty7-server".into(),
-                args: vec!["--stdio".into()],
-            }
-            .hosts_our_server(),
-            "a stdio program is whatever the user named, not a daemon of ours"
         );
     }
 
@@ -942,49 +635,6 @@ mod tests {
                 alias: "devbox".into()
             }
             .connection_key()
-        );
-    }
-
-    #[test]
-    fn a_local_stdio_target_is_its_own_machine() {
-        let a = RemoteTarget::LocalStdio {
-            program: "/opt/tty7-server".into(),
-            args: vec!["--stdio".into()],
-        };
-        let b = RemoteTarget::LocalStdio {
-            program: "/tmp/other-server".into(),
-            args: vec!["--stdio".into()],
-        };
-        assert_eq!(a.connection_key(), "local-stdio:/opt/tty7-server --stdio");
-        assert_ne!(a.host_id(), b.host_id());
-        assert!(
-            !a.host_id().is_local(),
-            "a routed target is never the local host"
-        );
-        assert_eq!(a.to_string(), "local:tty7-server");
-    }
-
-    #[test]
-    fn views_on_one_box_share_a_host_id() {
-        let target = RemoteTarget::Alias {
-            alias: "devbox".into(),
-        };
-        let a = WindowView::on_remote(RemoteRef::new(target.clone(), WorkspaceId::new()));
-        let b = WindowView::on_remote(RemoteRef::new(target.clone(), WorkspaceId::new()));
-        assert_ne!(
-            a.host.as_ref().unwrap().workspace,
-            b.host.as_ref().unwrap().workspace
-        );
-        assert_eq!(a.host_id(), b.host_id(), "same machine, one HostId");
-        assert!(!a.host_id().is_local());
-
-        let other = remote_view("other");
-        assert_ne!(a.host_id(), other.host_id());
-
-        assert_eq!(view().host_id(), crate::host::HostId::LOCAL);
-        assert_eq!(
-            a.host.as_ref().unwrap().store_key(),
-            a.host.as_ref().unwrap().workspace.to_string()
         );
     }
 

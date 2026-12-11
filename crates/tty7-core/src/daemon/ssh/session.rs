@@ -6,9 +6,7 @@ use std::time::{Duration, Instant};
 use russh::client::Msg;
 use russh::{Channel, ChannelMsg};
 
-use crate::daemon::install::ProvedServer;
 use crate::daemon::protocol::WinSize;
-use crate::daemon::remote_link::RemoteEntry;
 
 use super::ConnectionKey;
 use super::forward::RemoteForwardTable;
@@ -260,10 +258,6 @@ pub struct SshConnection {
     key: ConnectionKey,
     remote_forwards: RemoteForwardTable,
     alive: AtomicBool,
-    remote_entry: tokio::sync::Mutex<Option<RemoteEntry>>,
-    /// What this connection's server probe proved, once it has. See
-    /// [`SshConnection::proved_server`].
-    proved_server: Mutex<Option<ProvedServer>>,
     /// When the server last refused a session here for being at its limit.
     /// See [`SshConnection::is_saturated`].
     saturated_at: Mutex<Option<Instant>>,
@@ -280,8 +274,6 @@ impl SshConnection {
             key,
             remote_forwards,
             alive: AtomicBool::new(true),
-            remote_entry: tokio::sync::Mutex::new(None),
-            proved_server: Mutex::new(None),
             saturated_at: Mutex::new(None),
         })
     }
@@ -400,61 +392,6 @@ impl SshConnection {
                 .channel_open_direct_streamlocal(socket_path.to_string()),
         )
         .await
-    }
-
-    pub async fn remote_entry_or_init<F, Fut>(&self, init: F) -> RemoteEntry
-    where
-        F: FnOnce() -> Fut,
-        Fut: std::future::Future<Output = RemoteEntry>,
-    {
-        let mut guard = self.remote_entry.lock().await;
-        if let Some(entry) = guard.as_ref() {
-            return entry.clone();
-        }
-        let entry = init().await;
-        log::debug!(
-            "ssh {:?}: remote workspace entry is {}",
-            self.key,
-            entry.kind_label()
-        );
-        *guard = Some(entry.clone());
-        entry
-    }
-
-    pub async fn set_remote_entry(&self, entry: RemoteEntry) {
-        *self.remote_entry.lock().await = Some(entry);
-    }
-
-    /// Where this connection's server was proved to be, and the lock that
-    /// makes the second pane wait for the first rather than prove it again.
-    ///
-    /// The memo lives on the connection rather than beside its key, and that
-    /// is the whole of the invalidation story for a reconnect: a dropped or
-    /// evicted link is a dropped `SshConnection`, and the one dialled in its
-    /// place starts with an empty slot. Nothing has to remember to forget.
-    /// What does have to remember is anything that changes the server *over
-    /// there* while the link stays up — see
-    /// [`crate::daemon::install::forget_remote_server`].
-    ///
-    /// A blocking `Mutex` on purpose: the probe behind it is a chain of
-    /// blocking SSH round trips run on a blocking thread, and a pane that
-    /// arrives mid-install wants to wait for that install rather than start a
-    /// second one.
-    pub(crate) fn proved_server(&self) -> std::sync::MutexGuard<'_, Option<ProvedServer>> {
-        self.proved_server
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-    }
-
-    /// Where this connection's server was last proved to be, or `None` if the
-    /// next pane would have to go and ask — including while it is being asked,
-    /// since this never waits. A hint for callers deciding whether a failure is
-    /// worth re-proving; the answer itself comes from `ensure_remote_server`.
-    pub fn remembered_server(&self) -> Option<String> {
-        self.proved_server
-            .try_lock()
-            .ok()
-            .and_then(|slot| slot.as_ref().map(|proved| proved.binary.clone()))
     }
 
     pub async fn add_remote_forward(

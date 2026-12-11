@@ -33,12 +33,6 @@ pub const FEATURE_RESTORE_SCROLLBACK: &str = "restore-scrollback";
 /// that costs them every running command.
 pub const FEATURE_HANDOFF: &str = "handoff";
 
-/// The daemon's router understands `RouteAction::UpdateServer`: put this
-/// build's server on a remote host even when one speaking our dialect is
-/// already there. A daemon without it cannot decode a header asking for that
-/// and drops the route unanswered, so the client checks first and says why.
-pub const FEATURE_UPDATE_SERVER: &str = "update-server";
-
 /// The daemon understands [`ClientMsg::Lease`]: an observer can show a pane at
 /// its own size until it lets go or the controller takes it back. A client
 /// must see this before sending one; an older daemon cannot decode the frame
@@ -79,7 +73,6 @@ impl DaemonVersion {
             FEATURE_PANE_OWNER.to_string(),
             FEATURE_RESIZE_ECHO.to_string(),
             FEATURE_RESTORE_SCROLLBACK.to_string(),
-            FEATURE_UPDATE_SERVER.to_string(),
             FEATURE_SIZE_LEASE.to_string(),
         ];
         if cfg!(unix) {
@@ -172,7 +165,13 @@ pub struct RemoteContext {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum RemoteKind {
-    Ssh,
+    /// An `ssh` command running as an ordinary foreground program in the
+    /// pane's own local pty — the user typed it; the pane can return to the
+    /// local shell when it exits.
+    ForegroundSsh,
+    /// A managed native-SSH pane: the daemon dialled the host itself and
+    /// bridges the far end's pty through an ssh channel, so this machine
+    /// holds no pty for it at all.
     NativeSsh,
     Wsl,
 }
@@ -1937,7 +1936,7 @@ mod tests {
             ]),
             DaemonMsg::InputAck { pane_id: 42 },
             DaemonMsg::RemoteContext(Some(RemoteContext {
-                kind: RemoteKind::Ssh,
+                kind: RemoteKind::ForegroundSsh,
                 argv: vec!["ssh".into(), "-p".into(), "2222".into(), "dev".into()],
                 target: "dev".into(),
             })),

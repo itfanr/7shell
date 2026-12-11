@@ -1,7 +1,6 @@
 pub mod conformance;
 pub mod content_search;
 pub mod local;
-pub mod remote;
 pub mod server;
 
 use std::io;

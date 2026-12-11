@@ -7,7 +7,6 @@ use std::time::Duration;
 use crate::daemon::control::{
     ControlEvent, ControlHello, ControlHelloOk, ControlRequest, ControlResponse, EventSink, ReplyOk,
 };
-use crate::daemon::router::{RouteAction, RouteChannel, RouteHeader, RouteTarget, negotiate};
 use crate::daemon::transport;
 
 pub struct ControlClient {
@@ -22,25 +21,6 @@ impl ControlClient {
 
     pub fn connect_at(endpoint: &Path, hello: &ControlHello) -> io::Result<ControlClient> {
         Self::over_stream(transport::connect_endpoint_at(endpoint)?, hello)
-    }
-
-    pub fn routed(target: RouteTarget, hello: &ControlHello) -> io::Result<ControlClient> {
-        Self::routed_over(transport::connect()?, target, hello)
-    }
-
-    pub fn routed_over(
-        mut stream: transport::Stream,
-        target: RouteTarget,
-        hello: &ControlHello,
-    ) -> io::Result<ControlClient> {
-        let header = RouteHeader {
-            target,
-            server_command: None,
-            channel: RouteChannel::Control,
-            action: RouteAction::Forward,
-        };
-        negotiate(&mut stream, &header)?;
-        Self::over_stream(stream, hello)
     }
 
     pub fn over_stream(
@@ -138,8 +118,6 @@ mod tests {
     use crate::daemon::control::{
         CONTROL_VERSION, ControlClientMsg, ControlReply, ControlServerMsg, feature,
     };
-    use crate::daemon::protocol::{read_frame, write_frame};
-    use crate::daemon::router::{ROUTE_KIND, RouteAck};
     use crate::host::{MTime, Meta};
     use std::io::{Read, Write};
 
@@ -312,94 +290,5 @@ mod tests {
             events.next().is_none(),
             "a dead link must end the iterator, not block it"
         );
-    }
-
-    #[test]
-    fn routed_over_negotiates_before_the_handshake() {
-        let (client_end, server_end) = stream_pair();
-        let server = std::thread::spawn(move || {
-            let mut r = server_end.try_clone().expect("clone server end");
-            let mut w = server_end;
-
-            let (kind, payload) = read_frame(&mut r).expect("read the route header");
-            assert_eq!(kind, ROUTE_KIND, "the ROUTE frame must come first");
-            let header = RouteHeader::decode(&payload).expect("decode the header");
-            assert_eq!(header.channel, RouteChannel::Control);
-            assert!(matches!(header.target, RouteTarget::Wsl { ref distro } if distro == "Ubuntu"));
-
-            let ack = serde_json::to_vec(&RouteAck {
-                ok: true,
-                link: Some("unit".into()),
-                action: Some(RouteAction::Forward),
-                error: None,
-            })
-            .expect("encode the ack");
-            write_frame(&mut w, ROUTE_KIND, &ack).expect("send the ack");
-
-            answer_hello(&mut r, &mut w);
-            match ControlClientMsg::read(&mut r).expect("read Ping") {
-                ControlClientMsg::Request {
-                    req_id,
-                    req: ControlRequest::Ping,
-                } => {
-                    ControlServerMsg::Response {
-                        req_id,
-                        reply: ControlReply::Ok(ReplyOk::Pong),
-                    }
-                    .encode(&mut w)
-                    .expect("answer Ping");
-                }
-                other => panic!("expected Ping, got {other:?}"),
-            }
-        });
-
-        let client = ControlClient::routed_over(
-            client_end,
-            RouteTarget::Wsl {
-                distro: "Ubuntu".into(),
-            },
-            &hello(),
-        )
-        .expect("routed handshake");
-        assert!(matches!(
-            client.request(ControlRequest::Ping).expect("ping"),
-            ReplyOk::Pong
-        ));
-
-        client.close();
-        server.join().expect("server thread");
-    }
-
-    #[test]
-    fn a_refused_route_surfaces_the_servers_reason() {
-        let (client_end, server_end) = stream_pair();
-        let server = std::thread::spawn(move || {
-            let mut r = server_end.try_clone().expect("clone server end");
-            let mut w = server_end;
-            let (kind, _) = read_frame(&mut r).expect("read the route header");
-            assert_eq!(kind, ROUTE_KIND);
-            let ack = serde_json::to_vec(&RouteAck {
-                ok: false,
-                link: None,
-                action: None,
-                error: Some("no such distro".into()),
-            })
-            .expect("encode the refusal");
-            write_frame(&mut w, ROUTE_KIND, &ack).expect("send the refusal");
-        });
-
-        let err = ControlClient::routed_over(
-            client_end,
-            RouteTarget::Wsl {
-                distro: "Nowhere".into(),
-            },
-            &hello(),
-        )
-        .expect_err("a refused route must not hand back a client");
-        assert!(
-            err.to_string().contains("no such distro"),
-            "the refusal reason was lost: {err}"
-        );
-        server.join().expect("server thread");
     }
 }

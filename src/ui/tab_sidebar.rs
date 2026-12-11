@@ -430,9 +430,7 @@ impl Tty7App {
                 .and_then(|t| t.group.get())
                 .is_some_and(|g| groups.contains(g))
         });
-        let workspace_is_local = !crate::core::session::WorkspaceStore::all(cx)
-            .get(self.workspace)
-            .is_some_and(|w| w.is_remote());
+        let workspace_is_local = true;
 
         // A reveal whose row is not drawn this frame (folded away, or the tab
         // gone) is dropped, so it cannot fire when the row turns up later.
@@ -2056,18 +2054,7 @@ impl Tty7App {
     /// Folders dropped on the sidebar from Finder or Explorer, pinned as
     /// groups. Anything that is not a directory is let fall: a file names no
     /// group, and guessing its parent would pin something nobody pointed at.
-    ///
-    /// Only on a workspace on this computer. A dropped path is this
-    /// machine's, and a folder group keeps a directory on the workspace's
-    /// host — on a remote one the same spelling names something else, or
-    /// nothing at all.
     pub(crate) fn pin_dropped_folders(&mut self, paths: &[PathBuf], cx: &mut Context<Self>) {
-        if crate::core::session::WorkspaceStore::all(cx)
-            .get(self.workspace)
-            .is_some_and(|w| w.is_remote())
-        {
-            return;
-        }
         for path in paths.iter().filter(|p| p.is_dir()) {
             self.pin_folder(path.clone(), cx);
         }
@@ -2573,7 +2560,7 @@ impl SpawnPlace {
 fn ssh_host(remote: Option<&crate::daemon::protocol::RemoteContext>) -> Option<String> {
     use crate::daemon::protocol::RemoteKind;
     remote
-        .filter(|r| matches!(r.kind, RemoteKind::Ssh | RemoteKind::NativeSsh))
+        .filter(|r| matches!(r.kind, RemoteKind::ForegroundSsh | RemoteKind::NativeSsh))
         .map(|r| r.target.clone())
 }
 
@@ -3820,7 +3807,7 @@ mod tests {
             target: "u@h".into(),
         };
         assert_eq!(
-            ssh_host(Some(&ctx(RemoteKind::Ssh))).as_deref(),
+            ssh_host(Some(&ctx(RemoteKind::ForegroundSsh))).as_deref(),
             Some("u@h")
         );
         assert_eq!(

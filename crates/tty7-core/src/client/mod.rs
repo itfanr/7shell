@@ -10,7 +10,6 @@ pub use crate::daemon::control::{
 pub use crate::daemon::protocol::{
     DaemonMsg, DaemonVersion, PaneInfo, PaneProcs, ShellSpec, WinSize,
 };
-pub use crate::daemon::router::RouteTarget;
 
 #[cfg(test)]
 pub(crate) fn stream_pair() -> (

@@ -1645,7 +1645,7 @@ impl Tty7App {
         let leaf = self.tabs.get(self.active)?.detail_pane(window, cx)?;
         let view = leaf.read(cx);
         // A pane holds managed forwards once it has somewhere to hold them:
-        // a live native-ssh connection, or the workspace's shared one.
+        // a live native-ssh connection.
         let connected_ssh = view
             .remote_context()
             .is_some_and(|c| c.kind == crate::daemon::protocol::RemoteKind::NativeSsh)
@@ -1655,7 +1655,7 @@ impl Tty7App {
             );
         Some(PaneForwardCtx {
             pane_id: view.pane_id,
-            route: (connected_ssh || view.workspace().is_some()).then(|| view.forward_route()),
+            route: connected_ssh.then(|| view.forward_route()),
             port_route: view.port_route(cx),
             host: (!view.host_id().is_local())
                 .then(|| view.host(cx))

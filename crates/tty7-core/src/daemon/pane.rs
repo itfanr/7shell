@@ -2314,7 +2314,7 @@ impl DaemonPane {
                                     let st = state.lock().unwrap();
                                     st.remote
                                         .as_ref()
-                                        .is_some_and(|remote| remote.kind != RemoteKind::Ssh)
+                                        .is_some_and(|remote| remote.kind != RemoteKind::ForegroundSsh)
                                 };
                                 (!managed).then(&foreground_remote)
                             } else {
@@ -5275,7 +5275,7 @@ mod tests {
             command: command.map(str::to_string),
         };
         let hop = |target: &str| RemoteContext {
-            kind: RemoteKind::Ssh,
+            kind: RemoteKind::ForegroundSsh,
             argv: vec!["ssh".into(), target.into()],
             target: target.into(),
         };
@@ -5695,7 +5695,7 @@ mod tests {
     fn probed_cwd_declines_to_speak_for_a_remote_pane() {
         let mut st = test_state(true);
         st.remote = Some(RemoteContext {
-            kind: RemoteKind::Ssh,
+            kind: RemoteKind::ForegroundSsh,
             argv: vec!["ssh".into(), "build-box".into()],
             target: "build-box".into(),
         });
@@ -6508,7 +6508,7 @@ mod tests {
         let remote = Box::new(move || {
             // First probe: `ssh` holds the pty. Every one after: it is gone.
             (taken.fetch_add(1, Ordering::SeqCst) == 0).then(|| RemoteContext {
-                kind: RemoteKind::Ssh,
+                kind: RemoteKind::ForegroundSsh,
                 argv: vec!["ssh".into(), "box".into()],
                 target: "box".into(),
             })

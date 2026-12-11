@@ -34,8 +34,8 @@ serde_json.workspace = true
 # which `config.json` parsing needs.
 uuid = { version = "1", features = ["v4", "serde"] }
 
-# Two unrelated hashes, both server-side: `daemon::install::checksums` verifies a
-# downloaded `tty7-server` asset against the release's sha256 manifest, and
+# Two unrelated hashes, both server-side: `updater::checksums` verifies a
+# downloaded release asset against the release's sha256 manifest, and
 # `core::keychain::key_account_from_contents` derives the sha512-hex account key
 # a private key's passphrase is stored under (PRD §7.2) — the account *name* is
 # part of the persisted config contract, so it belongs next to `CredentialRef`
@@ -79,11 +79,12 @@ portable-pty = "0.8"
 # Native (pure-Rust) SSH client for the daemon's russh session engine
 # (`daemon::ssh`) — see the root manifest's note for why we own this stack
 # instead of shelling out to `ssh`.
-# HTTPS client for the remote-server installer (`daemon::install::download`).
+# HTTPS client for the release downloader (`updater::download`), which the
+# auto-updater fetches tty7's own release assets through.
 # The GUI's own update check rides `reqwest_client`, which wraps Zed's reqwest
 # fork behind `gpui::http_client` — unavailable here, since this crate must not
-# depend on gpui. `ureq` is blocking (matching the installer, which runs on a
-# daemon std thread), rustls-based (no OpenSSL to find at build time), and
+# depend on gpui. `ureq` is blocking (matching the updater helper, which runs
+# on its own process), rustls-based (no OpenSSL to find at build time), and
 # reuses the `rustls`/`http` versions already in the tree. `gzip` is off: the
 # assets are already-compressed binaries.
 #
@@ -153,7 +154,7 @@ libgssapi = { version = "0.11", optional = true }
 [target.'cfg(target_os = "macos")'.dependencies]
 core-foundation = "0.10"
 # Read the system proxy out of SCDynamicStore for tty7's own downloads
-# (`daemon::install::proxy`). That module goes through this crate's
+# (`updater::proxy`). That module goes through this crate's
 # `core_foundation` re-export so its types always match what `get_proxies`
 # hands back. 0.8, not 0.6: 0.6's `SCDynamicStoreBuilder::build` panics when
 # `SCDynamicStoreCreate` returns NULL (#1234); 0.8 returns `None`.
@@ -186,7 +187,7 @@ windows-sys = { version = "0.59", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 # Read the system proxy out of the registry for tty7's own downloads
-# (`daemon::install::proxy`).
+# (`updater::proxy`).
 winreg = { version = "0.52", optional = true }
 
 [dev-dependencies]
@@ -218,15 +219,14 @@ tokio = { version = "1", features = ["test-util", "macros", "rt"] }
 [features]
 default = []
 gssapi = ["dep:libgssapi"]
-# Lets this build download a `tty7-server` release asset over HTTPS and push it
-# onto a remote machine. Off by default so `tty7-server` — which is
-# the thing being downloaded, and never the thing doing the downloading — links
-# no HTTP client. Without it, `daemon::install` still installs from bytes it is
-# handed and still launches/probes a remote daemon; only the fetch fails, with a
-# message saying so.
+# Lets this build download a release asset over HTTPS (the auto-updater's
+# `updater::download`) and resolve the platform proxy for it (`updater::proxy`).
+# Off by default so `tty7-server` — a static binary that is itself the release
+# payload — links no HTTP client or TLS stack. The GUI package turns the
+# feature on (see the root `Cargo.toml`).
 # The platform proxy readers ride along: they exist only to configure the
 # downloader, and each is a no-op on the targets it is not written for.
-remote-install = [
+downloader = [
     "dep:ureq",
     "dep:winreg",
     "dep:system-configuration",

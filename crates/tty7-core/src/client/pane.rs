@@ -6,7 +6,6 @@ use crate::daemon::protocol::{
     ClientMsg, DaemonMsg, DaemonVersion, LeaseRequest, PaneInfo, PaneProcs, ShellSpec, WinSize,
     is_error_kind, peek_frame_kind, take_frame,
 };
-use crate::daemon::router::{RouteAction, RouteChannel, RouteHeader, RouteTarget, negotiate};
 use crate::daemon::transport;
 
 const OPEN_REPLY_WAIT: Duration = Duration::from_secs(15);
@@ -16,7 +15,6 @@ enum PaneEndpoint {
     #[default]
     Local,
     At(PathBuf),
-    Routed(RouteTarget),
 }
 
 #[derive(Clone, Debug, Default)]
@@ -37,27 +35,10 @@ impl PaneClient {
         }
     }
 
-    pub fn routed(target: RouteTarget) -> PaneClient {
-        PaneClient {
-            endpoint: PaneEndpoint::Routed(target),
-        }
-    }
-
     fn open(&self) -> io::Result<transport::Stream> {
         match &self.endpoint {
             PaneEndpoint::Local => transport::connect(),
             PaneEndpoint::At(path) => transport::connect_endpoint_at(path),
-            PaneEndpoint::Routed(target) => {
-                let mut stream = transport::connect()?;
-                let header = RouteHeader {
-                    target: target.clone(),
-                    server_command: None,
-                    channel: RouteChannel::Pane,
-                    action: RouteAction::Forward,
-                };
-                negotiate(&mut stream, &header)?;
-                Ok(stream)
-            }
         }
     }
 

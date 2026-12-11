@@ -24,8 +24,7 @@ use crate::daemon::protocol::{
     AuthPromptKind, AuthResponse, ClientMsg, DaemonMsg, KnownHostEntry, KnownHostId,
     LoopbackForward, LoopbackForwardRequest, ManagedForward, NativeSshSpec, PaneProcs,
     RemoteContext, RemoteKind, RestoreFrom, SftpEntry, SftpJobProgress, SftpOp, SftpOpResult,
-    SftpTransferSpec, ShellSpec, SshForwardRule, SshPhase, SshTestReport, WinSize, WorkspaceOp,
-    WorkspaceRequest,
+    SftpTransferSpec, ShellSpec, SshForwardRule, SshPhase, SshTestReport, WinSize,
 };
 use crate::daemon::transport::{self, Stream};
 use gpui::EntityId;
@@ -101,9 +100,7 @@ struct ReaderSignals {
 /// The distinction is not the platform this client was built for. A Windows
 /// client's panes are a mix: a local shell — or `wsl.exe`, or an `ssh` client,
 /// which are ordinary programs inside the same ConPTY — is rendered by conhost,
-/// while a pane on a remote `tty7-server` (Linux or macOS only, see
-/// [`tty7_core::daemon::install::asset::asset_for_uname`]) or on a native-SSH
-/// channel is a raw unix pty whose bytes reach us untouched.
+/// while a native-SSH channel is a raw unix pty whose bytes reach us untouched.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PtySource {
     /// A pty this machine's Windows daemon opened: a ConPTY, with conhost
@@ -115,83 +112,14 @@ pub enum PtySource {
 }
 
 impl PtySource {
-    /// The source a pane spawned or attached on `route` reads from. The
-    /// platform enters here and nowhere else: a local route means a pty this
-    /// machine opened, and only on Windows is that a ConPTY.
-    ///
-    /// `Unroutable` is a route that could not be resolved, so it never gets a
-    /// pty at all; answering as if it were local costs nothing and keeps the
-    /// match total.
-    fn for_route(route: &PaneRoute) -> PtySource {
-        match route {
-            PaneRoute::Local | PaneRoute::Unroutable(_) if cfg!(windows) => PtySource::LocalConpty,
-            _ => PtySource::Raw,
+    /// The source a local pane reads from. The platform enters here and
+    /// nowhere else: only on Windows is a locally opened pty a ConPTY.
+    fn for_route() -> PtySource {
+        if cfg!(windows) {
+            PtySource::LocalConpty
+        } else {
+            PtySource::Raw
         }
-    }
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct PaneWorkspace {
-    pub workspace: crate::core::session::WorkspaceId,
-    pub target: crate::core::session::RemoteTarget,
-    pub spec: Option<Box<NativeSshSpec>>,
-    /// The name the workspace answers to — its own label, or its machine's
-    /// when it has none. A pane keeps answering to this name when its link
-    /// dies (#438 gave SSH panes their host here; without this, a workspace
-    /// pane fell back to the bare app name and the tab read "tty7 —
-    /// disconnected").
-    pub label: Option<String>,
-    /// Whether the daemon serving this workspace's panes echoes a `Size` frame
-    /// when it applies a resize — read off the host's control hello by whoever
-    /// built this value, because this module may not ask the network itself.
-    /// `false` whenever the answer is unknown (link down, server too old to
-    /// advertise), which keeps the safe reflow-at-request behavior.
-    pub resize_echo: bool,
-    /// Whether that daemon knows size leases — a phone running the pane at
-    /// its own size — so this client can ask to hear about them. Read off the
-    /// same hello, `false` when unknown, like `resize_echo`.
-    pub size_lease: bool,
-}
-
-impl PaneWorkspace {
-    pub fn shares_localhost(&self) -> bool {
-        matches!(self.target, crate::core::session::RemoteTarget::Wsl { .. })
-    }
-
-    pub fn route_header(&self) -> anyhow::Result<crate::daemon::router::RouteHeader> {
-        use crate::core::session::RemoteTarget;
-        use crate::daemon::router::RouteHeader;
-        let header = match (&self.target, &self.spec) {
-            (RemoteTarget::Wsl { distro }, _) => RouteHeader::wsl(distro.clone()),
-            (RemoteTarget::LocalStdio { program, args }, _) => {
-                let mut argv: Vec<&str> = args.iter().map(String::as_str).collect();
-                if !argv.contains(&"--pane") {
-                    argv.push("--pane");
-                }
-                RouteHeader::local_stdio(program.clone(), &argv)
-            }
-            (_, Some(spec)) => RouteHeader::ssh((**spec).clone()),
-            (_, None) => {
-                // Deliberately not the target: a `Profile` spells itself as
-                // its config UUID in `Display` and in `Debug` alike, and a
-                // deleted profile is exactly what empties `spec` here. This
-                // sentence is not only logged — `land_pane` hands it to the
-                // pending pane, which prints the reason verbatim under
-                // "could not reach {machine}", so the UUID reached the screen
-                // (#485). The workspace's own name is what every other
-                // surface calls this thing.
-                return Err(match self.label.as_deref() {
-                    Some(label) => anyhow::anyhow!(
-                        "{label} has no SSH connection details, so its panes cannot be routed"
-                    ),
-                    None => anyhow::anyhow!(
-                        "this workspace has no SSH connection details, so its panes \
-                         cannot be routed"
-                    ),
-                });
-            }
-        };
-        Ok(header.for_pane())
     }
 }
 
@@ -199,55 +127,6 @@ impl PaneWorkspace {
 pub enum PaneRoute {
     #[default]
     Local,
-    Remote {
-        header: Box<crate::daemon::router::RouteHeader>,
-        /// Whether the daemon at the far end of this route echoes a `Size`
-        /// frame when it applies a resize, per its host's control hello (see
-        /// [`PaneWorkspace::resize_echo`]). Riding on the route puts the
-        /// answer everywhere a route is assigned — spawn, attach, relink —
-        /// and a relink builds its route fresh, so a reconnect re-answers it.
-        resize_echo: bool,
-        /// As [`PaneWorkspace::size_lease`].
-        size_lease: bool,
-    },
-    Unroutable(String),
-}
-
-impl PaneRoute {
-    pub fn for_workspace(workspace: Option<&PaneWorkspace>) -> PaneRoute {
-        match workspace {
-            None => PaneRoute::Local,
-            Some(ws) => match ws.route_header() {
-                Ok(header) => PaneRoute::Remote {
-                    header: Box::new(header),
-                    resize_echo: ws.resize_echo,
-                    size_lease: ws.size_lease,
-                },
-                Err(e) => PaneRoute::Unroutable(e.to_string()),
-            },
-        }
-    }
-
-    pub fn header(&self) -> Option<&crate::daemon::router::RouteHeader> {
-        match self {
-            PaneRoute::Remote { header, .. } => Some(header),
-            PaneRoute::Local | PaneRoute::Unroutable(_) => None,
-        }
-    }
-
-    pub fn is_local(&self) -> bool {
-        matches!(self, PaneRoute::Local)
-    }
-
-    fn allow_remote_clipboard_write(&self) -> bool {
-        match self {
-            PaneRoute::Remote { header, .. } => match &header.target {
-                crate::daemon::router::RouteTarget::Ssh(spec) => spec.remote_clipboard_write,
-                _ => false,
-            },
-            PaneRoute::Local | PaneRoute::Unroutable(_) => false,
-        }
-    }
 }
 
 /// How much unsent input a pane holds before it calls the link lost. A link
@@ -605,6 +484,11 @@ pub struct RemoteTerminal {
     /// under — while the daemon says so. See [`Self::take_back`].
     lease: Arc<Mutex<Option<String>>>,
     route: PaneRoute,
+    /// Test-only override for the resize-echo gate: a replay test stages a
+    /// daemon that echoes (or not) without running one. Production reads the
+    /// local daemon's feature list every time.
+    #[cfg(test)]
+    test_echo: Option<bool>,
     proxy: EventProxy,
     reader_thread: Option<JoinHandle<()>>,
     /// Tells the *current* reader thread to bow out. Teardown must never wait
@@ -630,10 +514,9 @@ pub struct RemoteTerminal {
 ///
 /// This is the same id as `owner`, but decided separately: `owner` is also
 /// gated on FEATURE_PANE_OWNER, while the workspace field rides the owned spawn
-/// kind and needs no feature probe. Local routes only — a remote server keeps
-/// its own machine tree, and this id names a workspace in ours.
-fn spawn_workspace(owner: Option<&str>, route: &PaneRoute) -> Option<String> {
-    owner.filter(|_| route.is_local()).map(|id| id.to_string())
+/// kind and needs no feature probe.
+fn spawn_workspace(owner: Option<&str>) -> Option<String> {
+    owner.map(|id| id.to_string())
 }
 
 impl RemoteTerminal {
@@ -672,7 +555,7 @@ impl RemoteTerminal {
         let retry_restore = restore.clone();
         match Self::spawn_once(route, size, cell_w, cell_h, cwd, shell, owner, restore) {
             Ok(term) => Ok(term),
-            Err(first_err) if route.is_local() && daemon_not_listening(&first_err) => {
+            Err(first_err) if daemon_not_listening(&first_err) => {
                 log::warn!(
                     "local daemon unavailable during spawn; attempting recovery: {first_err:#}"
                 );
@@ -689,7 +572,7 @@ impl RemoteTerminal {
                     })
             }
             Err(first_err)
-                if route.is_local() && daemon_disconnected_before_spawn_reply(&first_err) =>
+                if daemon_disconnected_before_spawn_reply(&first_err) =>
             {
                 log::warn!(
                     "spawn connection ended before reply; probing daemon without forcing a restart: {first_err:#}"
@@ -720,30 +603,25 @@ impl RemoteTerminal {
         owner: Option<String>,
         restore: Option<RestoreFrom>,
     ) -> anyhow::Result<(Self, u64)> {
-        let mut stream = connect_routed(route)?;
+        let mut stream = connect()?;
         let win = win_size(size, cell_w, cell_h);
 
-        let workspace = spawn_workspace(owner.as_deref(), route);
+        let workspace = spawn_workspace(owner.as_deref());
         let spawned_in = cwd.clone();
 
         let owner = owner.filter(|_| {
-            route.is_local()
-                && crate::daemon::spawn::local_daemon_supports(
-                    crate::daemon::protocol::FEATURE_PANE_OWNER,
-                )
+            crate::daemon::spawn::local_daemon_supports(crate::daemon::protocol::FEATURE_PANE_OWNER)
         });
 
-        // Only the local daemon's feature list is known here; a routed spawn
-        // reaches a server whose build we have not asked about, and one that
-        // predates the field would silently drop it. Sending it anyway would
-        // cost nothing but would make the log claim a restore that never
-        // happened, so the local case is the only one that asks.
+        // Only the local daemon's feature list is known here, and that is the
+        // only daemon there is to ask. Sending a restore request it would
+        // silently drop would make the log claim a restore that never
+        // happened, so the supported case is the only one that asks.
         let restore = restore.and_then(|want| {
-            let local = route.is_local();
             let supported = crate::daemon::spawn::local_daemon_supports(
                 crate::daemon::protocol::FEATURE_RESTORE_SCROLLBACK,
             );
-            if local && supported {
+            if supported {
                 return Some(want);
             }
             // Said out loud, because the symptom of dropping it here is a pane
@@ -752,7 +630,7 @@ impl RemoteTerminal {
             // causes, one appearance; without this line the only way to tell
             // them apart is to read the source.
             log::info!(
-                "not asking to restore pane {}'s screen: local={local} \
+                "not asking to restore pane {}'s screen: \
                  daemon-supports-restore={supported}",
                 want.pane_id
             );
@@ -766,10 +644,10 @@ impl RemoteTerminal {
             owner,
             workspace,
             restore,
-            allow_remote_clipboard_write: route.allow_remote_clipboard_write(),
+            allow_remote_clipboard_write: false,
         }
         .encode(&mut stream)?;
-        let pane_id = match spawn_reply(&mut stream, attach_reply_wait(route), "Spawn")? {
+        let pane_id = match spawn_reply(&mut stream, attach_reply_wait(), "Spawn")? {
             DaemonMsg::Spawned { pane_id } => pane_id,
             // Passed through, not wrapped: the caller already logs which
             // spawn this was, and the window shows only this text.
@@ -781,8 +659,7 @@ impl RemoteTerminal {
             }
         };
 
-        let mut term =
-            Self::from_stream_with(stream, size, Vec::new(), PtySource::for_route(route))?;
+        let mut term = Self::from_stream_with(stream, size, Vec::new(), PtySource::for_route())?;
         term.route = route.clone();
         term.seed_cwd(spawned_in);
         term.watch_leases();
@@ -823,18 +700,18 @@ impl RemoteTerminal {
         cell_h: u16,
         pane_id: u64,
     ) -> anyhow::Result<Self> {
-        let mut stream = connect_routed(route)?;
+        let mut stream = connect()?;
         let win = win_size(size, cell_w, cell_h);
 
         ClientMsg::Attach {
             pane_id,
             size: win,
-            allow_remote_clipboard_write: route.allow_remote_clipboard_write(),
+            allow_remote_clipboard_write: false,
         }
         .encode(&mut stream)?;
-        let buffered = match attach_reply_prefix(&mut stream, pane_id, attach_reply_wait(route)) {
+        let buffered = match attach_reply_prefix(&mut stream, pane_id, attach_reply_wait()) {
             Ok(buffered) => buffered,
-            Err(e) if route.is_local() && attach_unanswered(&e) => {
+            Err(e) if attach_unanswered(&e) => {
                 // Silence on the attach socket has two readings, and only one
                 // of them is safe to act on. Ask the daemon on a fresh
                 // connection: if it answers `Version` there, it is up and
@@ -850,8 +727,15 @@ impl RemoteTerminal {
                 // silence it was: the log line someone reads while diagnosing
                 // an orphaned shell must not claim the pane was gone.
                 //
-                // Only local routes probe: a remote attach already waits 15 s
-                // and a second routed connection is a second bridge process.
+                // The fresh connection settles which reading is right: a
+                // daemon that answers `Version` there is up and serving, and
+                // this attach socket is one it will never serve. One that
+                // answers nothing is not serving anyone yet — mid-restart,
+                // mid-handoff — and a fresh pane spawned now would land on a
+                // live one the moment it comes up (its history carried across,
+                // its agent session resumed twice). There is no third path
+                // from a synchronous UI-thread call, so the attach still
+                // fails, but says which silence it was.
                 if local_daemon_answers() {
                     return Err(e);
                 }
@@ -862,114 +746,10 @@ impl RemoteTerminal {
             }
             Err(e) => return Err(e),
         };
-        let mut term =
-            Self::from_stream_parts(stream, size, buffered, PtySource::for_route(route))?;
+        let mut term = Self::from_stream_parts(stream, size, buffered, PtySource::for_route())?;
         term.route = route.clone();
         term.watch_leases();
         Ok(term)
-    }
-
-    /// Opens the daemon connection a relink will adopt, and waits for the
-    /// daemon's verdict on the `Attach`. Bytes read past the verdict are
-    /// returned so the adopted reader loses none of the replay. Waiting here
-    /// is what makes a relink's failure classifiable: fire-and-forget handed
-    /// a "no such pane" refusal to the reader thread, which could only die
-    /// with it — indistinguishable from the link dropping again.
-    pub fn open_relink(
-        route: &PaneRoute,
-        pane_id: u64,
-        size: TermSize,
-        cell_w: u16,
-        cell_h: u16,
-    ) -> anyhow::Result<(Stream, Vec<u8>)> {
-        let mut stream = connect_routed(route)?;
-        ClientMsg::Attach {
-            pane_id,
-            size: win_size(size, cell_w, cell_h),
-            allow_remote_clipboard_write: route.allow_remote_clipboard_write(),
-        }
-        .encode(&mut stream)?;
-        let buffered = attach_reply_prefix(&mut stream, pane_id, attach_reply_wait(route))?;
-        Ok((stream, buffered))
-    }
-
-    pub fn adopt_relink(
-        &mut self,
-        stream: Stream,
-        buffered: Vec<u8>,
-        route: &PaneRoute,
-        size: TermSize,
-        cell_w: u16,
-        cell_h: u16,
-    ) -> anyhow::Result<()> {
-        self.stop_reader();
-        while self.events.try_recv().is_ok() {}
-        if let Ok(mut pending) = self.clipboard_writes.lock() {
-            pending.clear();
-        }
-        self.clipboard_write_busy.store(false, Ordering::Release);
-
-        let read_half = stream.try_clone()?;
-
-        self.exited_flag.store(false, Ordering::SeqCst);
-        self.exited = false;
-        {
-            use alacritty_terminal::vte::ansi::Handler as _;
-            let mut term = self.term.lock();
-            term.reset_state();
-        }
-        // The grid was just reset, so every image anchor now points nowhere.
-        // Drop them; the daemon does not replay out-of-band image frames, so a
-        // browser redraws on its next transmit (see issue #213's reattach note).
-        self.images.clear();
-
-        let quit = Arc::new(AtomicBool::new(false));
-        let reader = Self::spawn_reader(
-            self.term.clone(),
-            self.proxy.clone(),
-            read_half,
-            buffered,
-            quit.clone(),
-            ReaderSignals {
-                cwd: self.cwd.clone(),
-                shell: self.shell_state.clone(),
-                remote: self.remote_context.clone(),
-                exited: self.exited_flag.clone(),
-                child_exited: self.child_exited.clone(),
-                zle_reading: self.zle_reading.clone(),
-                shell_vi_mode: self.shell_vi_mode.clone(),
-                running_command: self.running_command.clone(),
-                auth: self.auth_prompts.clone(),
-                phase: self.ssh_phase.clone(),
-                images: self.images.clone(),
-                clipboard_writes: self.clipboard_writes.clone(),
-                osc_notes: self.osc_notes.clone(),
-                clipboard_write_busy: self.clipboard_write_busy.clone(),
-                lease: self.lease.clone(),
-                // Deliberately the pane's existing answer rather than one
-                // rebuilt from `route`: the pty on the far side is the same pty
-                // it was before the link dropped, and only this value still
-                // remembers what a `RemoteContext` taught the old reader.
-                local_conpty: self.local_conpty.clone(),
-                color_scheme_updates: self.color_scheme_updates.clone(),
-            },
-        );
-        self.reader_thread = Some(reader);
-        self.reader_quit = quit;
-        // Installed after `reader_quit`, so the sender reports a refusal
-        // against the reader this link actually has. Assigning retires the old
-        // `LinkWriter` through its `Drop`, which is what closes the old socket.
-        self.link = LinkWriter::new(stream, self.input_loss())?;
-        self.route = route.clone();
-        // The new link has told us nothing yet; the daemon repeats a lease
-        // that still stands when we ask again.
-        if let Ok(mut guard) = self.lease.lock() {
-            *guard = None;
-        }
-        self.watch_leases();
-        self.synced_size = false;
-        self.resize(size, cell_w, cell_h);
-        Ok(())
     }
 
     /// A pane the client *reattached* to rather than spawned — the shape the
@@ -977,23 +757,13 @@ impl RemoteTerminal {
     /// daemon replaying state the pane already had.
     #[cfg(test)]
     pub(super) fn from_stream_reattached(stream: Stream, size: TermSize) -> anyhow::Result<Self> {
-        Self::from_stream_with(
-            stream,
-            size,
-            Vec::new(),
-            PtySource::for_route(&PaneRoute::Local),
-        )
+        Self::from_stream_with(stream, size, Vec::new(), PtySource::for_route())
     }
 
     /// A pane on a pty of this machine's own — what the tests build, and what
     /// `spawn_on` narrows with the route it dialled.
     pub(super) fn from_stream(stream: Stream, size: TermSize) -> anyhow::Result<Self> {
-        Self::from_stream_with(
-            stream,
-            size,
-            Vec::new(),
-            PtySource::for_route(&PaneRoute::Local),
-        )
+        Self::from_stream_with(stream, size, Vec::new(), PtySource::for_route())
     }
 
     pub(super) fn from_stream_with(
@@ -1107,6 +877,8 @@ impl RemoteTerminal {
             clipboard_write_busy,
             lease,
             route: PaneRoute::Local,
+            #[cfg(test)]
+            test_echo: None,
             proxy,
             reader_thread: Some(reader_thread),
             reader_quit,
@@ -1707,8 +1479,9 @@ impl RemoteTerminal {
                                 // reopened onto an existing one finds out. A
                                 // one-way latch: the far end of an ssh channel
                                 // never becomes a local pty later, while an
-                                // `ssh` *command* (RemoteKind::Ssh) is a program
-                                // inside a ConPTY and keeps the repair.
+                                // `ssh` *command* (RemoteKind::ForegroundSsh) is
+                                // a program inside a ConPTY and keeps the
+                                // repair.
                                 if ctx
                                     .as_ref()
                                     .is_some_and(|c| c.kind == RemoteKind::NativeSsh)
@@ -1861,33 +1634,21 @@ impl RemoteTerminal {
     /// geometry, and reflowing before it drains parses old-width bytes into a
     /// new-width grid (maximize during a burst of output garbled the pane).
     ///
-    /// The local daemon is probed directly. A routed pane consults the answer
-    /// its route carries, read off the host's control hello when the route was
-    /// built — the daemon serves one `ClientMsg` per connection, so asking
-    /// `Version` per pane would cost a whole routed connection each time. The
-    /// remaining cases never defer: an older server does not advertise the
-    /// echo, an unroutable route reaches no daemon at all, and deferral must
-    /// not hang the grid on an echo nobody promised.
+    /// Asked of the local daemon's feature list, never over the network. An
+    /// older daemon does not advertise the echo and deferral must not hang the
+    /// grid on an echo nobody promised.
     fn resize_echoed(&self) -> bool {
-        match &self.route {
-            PaneRoute::Local => crate::daemon::spawn::local_daemon_supports(
-                crate::daemon::protocol::FEATURE_RESIZE_ECHO,
-            ),
-            PaneRoute::Remote { resize_echo, .. } => *resize_echo,
-            PaneRoute::Unroutable(_) => false,
+        #[cfg(test)]
+        if let Some(echo) = self.test_echo {
+            return echo;
         }
+        crate::daemon::spawn::local_daemon_supports(crate::daemon::protocol::FEATURE_RESIZE_ECHO)
     }
 
     /// Whether the daemon behind this pane knows size leases, asked the way
     /// [`Self::resize_echoed`] asks: never over the network from here.
     fn leases_supported(&self) -> bool {
-        match &self.route {
-            PaneRoute::Local => crate::daemon::spawn::local_daemon_supports(
-                crate::daemon::protocol::FEATURE_SIZE_LEASE,
-            ),
-            PaneRoute::Remote { size_lease, .. } => *size_lease,
-            PaneRoute::Unroutable(_) => false,
-        }
+        crate::daemon::spawn::local_daemon_supports(crate::daemon::protocol::FEATURE_SIZE_LEASE)
     }
 
     /// Asks to be told when a phone runs this pane at its own size. Only
@@ -2068,9 +1829,9 @@ impl RemoteTerminal {
     }
 
     pub fn try_list_panes_on(
-        route: &PaneRoute,
+        _route: &PaneRoute,
     ) -> anyhow::Result<Vec<crate::daemon::protocol::PaneInfo>> {
-        let mut stream = connect_routed(route)?;
+        let mut stream = connect()?;
         ClientMsg::List.encode(&mut stream)?;
         match DaemonMsg::read(&mut stream)? {
             DaemonMsg::PaneList(list) => Ok(list),
@@ -2082,8 +1843,8 @@ impl RemoteTerminal {
         Self::kill_pane_on(&PaneRoute::Local, pane_id)
     }
 
-    pub fn kill_pane_on(route: &PaneRoute, pane_id: u64) {
-        if let Ok(mut stream) = connect_routed(route) {
+    pub fn kill_pane_on(_route: &PaneRoute, pane_id: u64) {
+        if let Ok(mut stream) = connect() {
             let _ = ClientMsg::Kill { pane_id }.encode(&mut stream);
             let _ = stream.shutdown(std::net::Shutdown::Write);
         }
@@ -2166,11 +1927,7 @@ impl RemoteTerminal {
         .encode(&mut stream)?;
         // Native SSH is always dialled through the local daemon, whatever the
         // far end turns out to be, so this waits on the local budget.
-        let pane_id = match spawn_reply(
-            &mut stream,
-            attach_reply_wait(&PaneRoute::Local),
-            "SpawnNativeSsh",
-        )? {
+        let pane_id = match spawn_reply(&mut stream, attach_reply_wait(), "SpawnNativeSsh")? {
             DaemonMsg::Spawned { pane_id } => pane_id,
             DaemonMsg::Error(msg) => {
                 return Err(anyhow::anyhow!("daemon refused SpawnNativeSsh: {msg}"));
@@ -2439,45 +2196,6 @@ impl RemoteTerminal {
         query(pane_id).unwrap_or_default()
     }
 
-    const WORKSPACE_OP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
-
-    pub fn on_workspace(req: WorkspaceRequest) -> anyhow::Result<DaemonMsg> {
-        let mut stream = connect()?;
-        let _ = stream.set_read_timeout(Some(Self::WORKSPACE_OP_TIMEOUT));
-        ClientMsg::OnWorkspace(Box::new(req)).encode(&mut stream)?;
-        match DaemonMsg::read(&mut stream)? {
-            DaemonMsg::Error(msg) => Err(anyhow::anyhow!(msg)),
-            reply => Ok(reply),
-        }
-    }
-
-    pub fn on_workspace_forwards(req: WorkspaceRequest) -> Vec<ManagedForward> {
-        match Self::on_workspace(req) {
-            Ok(DaemonMsg::ForwardList(list)) => list,
-            Ok(other) => {
-                log::warn!("unexpected reply to a workspace forward request: {other:?}");
-                Vec::new()
-            }
-            Err(e) => {
-                log::warn!("workspace forward request failed: {e}");
-                Vec::new()
-            }
-        }
-    }
-
-    pub fn workspace_request(
-        ws: &PaneWorkspace,
-        view_pane: u64,
-        op: WorkspaceOp,
-    ) -> Option<WorkspaceRequest> {
-        Some(WorkspaceRequest {
-            workspace: ws.workspace,
-            spec: ws.spec.clone()?,
-            view_pane,
-            op,
-        })
-    }
-
     pub fn query_procs(pane_id: u64) -> PaneProcs {
         fn query(pane_id: u64) -> anyhow::Result<PaneProcs> {
             let mut stream = connect()?;
@@ -2506,7 +2224,7 @@ fn daemon_not_listening(err: &anyhow::Error) -> bool {
 ///
 /// Only a silent connection ever pays this: a dead pane answers `Error` at
 /// once and a live one answers `Size` at once, so the budget is not a cost in
-/// the common case. What bounds it is the caller — a local restore attaches
+/// the common case. What bounds it is the caller — a restore attaches
 /// synchronously on the UI thread, one pane after another, so N silent panes
 /// hold the window still for N times this. What argues for more is the other
 /// side of the same silence: a daemon merely slow to serve — an execve handoff
@@ -2517,11 +2235,8 @@ fn daemon_not_listening(err: &anyhow::Error) -> bool {
 /// starts an agent resume against a session the old process still holds. The
 /// [`AttachUnanswered`] verdict is confirmed against that case in `attach_on`
 /// rather than by waiting longer here.
-fn attach_reply_wait(route: &PaneRoute) -> std::time::Duration {
-    match route.is_local() {
-        true => std::time::Duration::from_secs(2),
-        false => std::time::Duration::from_secs(15),
-    }
+fn attach_reply_wait() -> std::time::Duration {
+    std::time::Duration::from_secs(2)
 }
 
 /// Read the daemon's answer to a spawn request, under the deadline `Attach`
@@ -3428,39 +3143,6 @@ fn local_daemon_answers() -> bool {
     matches!(DaemonMsg::read(&mut stream), Ok(DaemonMsg::Version(_)))
 }
 
-fn connect_routed(route: &PaneRoute) -> anyhow::Result<Stream> {
-    if let PaneRoute::Unroutable(reason) = route {
-        return Err(anyhow::anyhow!("{reason}"));
-    }
-    let Some(header) = route.header() else {
-        return connect();
-    };
-
-    tty7_core::host::guard_off_ui();
-
-    // No `ensure_wsl_server` here on purpose. The daemon runs exactly the same
-    // probe inside `router::open_link` before it opens the link, so asking from
-    // this side too bought nothing and cost a second full round of `wsl.exe`
-    // invocations — five of them, serially, on every single pane. On a machine
-    // where a `wsl.exe` round trip is slow (issue #454 measured 3.3s) that
-    // duplicate was half of the wait before a new tab could take a key.
-    //
-    // Nothing is lost by dropping it: the returned path was discarded, the
-    // failure is reported just as well through the route ack below, and the
-    // first-install consent question still reaches this process — the daemon
-    // runs its probe under `RouteSetup::blocking`, which installs the relay
-    // that turns the question into a frame on this very connection.
-    let mut stream = connect()?;
-    let ack = crate::daemon::router::negotiate(&mut stream, header)
-        .map_err(|e| anyhow::anyhow!("route this pane to {}: {e}", header.describe()))?;
-    log::debug!(
-        "pane routed to {} over {}",
-        header.describe(),
-        ack.link.as_deref().unwrap_or("?")
-    );
-    Ok(stream)
-}
-
 fn terminal_config_from_user(user_config: &crate::core::config::Config) -> Config {
     Config {
         scrolling_history: user_config.scrollback_limit,
@@ -3991,7 +3673,7 @@ mod replay_tests {
         crate::core::config::pin_test_config_dir();
         let (client_side, mut daemon) = socket_pair();
         let mut term = RemoteTerminal::from_stream(client_side, TermSize::new(80, 24)).unwrap();
-        term.route = echoing_route();
+        term.test_echo = Some(true);
 
         DaemonMsg::Size(ws(120, 40)).encode(&mut daemon).unwrap();
         DaemonMsg::Snapshot(b"REPLAYED-SCREEN\r\n".to_vec())
@@ -4183,8 +3865,9 @@ mod replay_tests {
     /// included, so a displaced client's resize is dropped here exactly as the
     /// daemon drops it.
     ///
-    /// The route is a resize-echoing one, which is what the local daemon is:
-    /// the grid must not reflow until the `Size` the daemon echoes back.
+    /// The pane's gate says the daemon echoes its resizes, which is what the
+    /// local daemon does: the grid must not reflow until the `Size` the daemon
+    /// echoes back.
     fn attach_client(
         pane: &std::sync::Arc<tty7_core::daemon::pane::DaemonPane>,
     ) -> (u64, RemoteTerminal, std::thread::JoinHandle<()>) {
@@ -4239,25 +3922,8 @@ mod replay_tests {
         }
         let mut term = RemoteTerminal::from_stream(client_side, TermSize::new(80, 24))
             .expect("a client over the pair");
-        term.route = echoing_route();
+        term.test_echo = Some(true);
         (epoch, term, forward)
-    }
-
-    /// A route whose daemon echoes `Size` when it applies a resize — which is
-    /// what `PaneRoute::Local` is against a current daemon, and what the
-    /// harness above implements.
-    ///
-    /// Built the way the neighbouring resize tests build one, rather than
-    /// through a `PaneWorkspace`: routing a workspace is not what any of these
-    /// cover, and going that way would have a change to `NativeSshSpec`'s
-    /// serde shape fail them on an `unwrap` that has nothing to do with
-    /// replay.
-    fn echoing_route() -> PaneRoute {
-        PaneRoute::Remote {
-            header: Box::new(crate::daemon::router::RouteHeader::wsl("Ubuntu-22.04")),
-            resize_echo: true,
-            size_lease: false,
-        }
     }
 
     fn wait_for(term: &RemoteTerminal, needle: &str) -> bool {
@@ -4629,8 +4295,8 @@ mod windows_tests {
     use super::replay_tests::socket_pair as tcp_pair;
 
     /// On Windows, `shutdown()` does not wake a thread parked in a blocking
-    /// `read` on the same socket (it does on unix). `detach_link`,
-    /// `adopt_relink`, and `Drop` all shut the writer down and then `join()`
+    /// `read` on the same socket (it does on unix). `detach_link` and `Drop`
+    /// both shut the writer down and then `join()`
     /// the reader thread, counting on that wake-up — so when the peer stays
     /// silent (a routed pane whose SSH leg went zombie: nothing arrives, no
     /// FIN ever comes), the join blocks its caller, which in production is
@@ -4655,73 +4321,6 @@ mod windows_tests {
             outcome.is_ok(),
             "detach_link blocked for over 3s against a silent peer: shutdown() \
              did not unblock the reader, so join() hangs the calling thread"
-        );
-    }
-
-    /// The reconnect path: `relink_panes` calls this on the UI thread right
-    /// after a remote workspace re-attaches, with the old link still parked
-    /// on a zombie route. It must swap links promptly, and the adopted link
-    /// must actually work.
-    #[test]
-    fn adopt_relink_swaps_links_promptly_when_the_old_peer_stays_silent() {
-        crate::core::config::pin_test_config_dir();
-        let (old_client, mut _old_daemon) = tcp_pair();
-        let (new_client, mut new_daemon) = tcp_pair();
-        let term = RemoteTerminal::from_stream(old_client, TermSize::new(80, 24)).unwrap();
-        // Let the old reader park in read() on the silent link.
-        std::thread::sleep(std::time::Duration::from_millis(200));
-
-        let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            let mut term = term;
-            term.adopt_relink(
-                new_client,
-                Vec::new(),
-                &PaneRoute::Local,
-                TermSize::new(80, 24),
-                8,
-                16,
-            )
-            .unwrap();
-            let _ = tx.send(term);
-        });
-        let term = rx
-            .recv_timeout(std::time::Duration::from_secs(3))
-            .expect("adopt_relink blocked for over 3s against a silent old peer");
-
-        DaemonMsg::Output(b"hi".to_vec())
-            .encode(&mut new_daemon)
-            .unwrap();
-        let mut first = ' ';
-        for _ in 0..200 {
-            first = term.term.lock().grid()[alacritty_terminal::index::Line(0)]
-                [alacritty_terminal::index::Column(0)]
-            .c;
-            if first == 'h' {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
-        assert_eq!(first, 'h', "output on the adopted link must reach the grid");
-        assert!(
-            !term.exited_flag.load(Ordering::SeqCst),
-            "retiring the old reader must not mark the pane as exited"
-        );
-
-        // Late traffic on the abandoned link must be ignored wholesale: an
-        // Exited frame processed by the retired reader would flip
-        // `child_exited` and close the freshly adopted pane from under the
-        // user. Give the retired reader a full quit-poll tick to (mis)handle
-        // it before checking.
-        let _ = DaemonMsg::Exited { code: Some(0) }.encode(&mut _old_daemon);
-        std::thread::sleep(std::time::Duration::from_millis(700));
-        assert!(
-            !term.child_exited(),
-            "an Exited frame on the abandoned link must not close the pane"
-        );
-        assert!(
-            !term.exited_flag.load(Ordering::SeqCst),
-            "the abandoned link must not tear the adopted pane down"
         );
     }
 
@@ -4830,63 +4429,6 @@ mod windows_tests {
     }
 }
 
-/// Ungated on purpose: what a workspace can build a route out of is the same
-/// on every platform, and so is the name the refusal carries.
-#[cfg(test)]
-mod route_header_tests {
-    use super::*;
-    use crate::core::session::{RemoteTarget, WorkspaceId};
-
-    fn unroutable(target: RemoteTarget, label: Option<&str>) -> PaneWorkspace {
-        PaneWorkspace {
-            workspace: WorkspaceId::new(),
-            target,
-            spec: None,
-            label: label.map(str::to_string),
-            resize_echo: false,
-            size_lease: false,
-        }
-    }
-
-    /// A deleted profile is what empties `spec`, and the refusal built here is
-    /// what the pending pane prints verbatim under "could not reach
-    /// {machine}" — so this is one of the screens #485 is about. It used to
-    /// carry `{target:?}`, which for a `Profile` is its config UUID and
-    /// nothing else.
-    #[test]
-    fn an_unroutable_workspace_is_not_named_by_its_profile_uuid() {
-        let id = uuid::Uuid::new_v4();
-        let gone = RemoteTarget::Profile { id };
-
-        let named = unroutable(gone.clone(), Some("lager"));
-        let e = named
-            .route_header()
-            .expect_err("no spec, no route")
-            .to_string();
-        assert!(
-            !e.contains(&id.to_string()),
-            "a bare profile UUID reached the UI: {e}"
-        );
-        assert!(
-            e.contains("lager"),
-            "the entry's own name is what it is called: {e}"
-        );
-        assert!(e.contains("cannot be routed"), "{e}");
-
-        // Nothing to call it by is still no reason to print the UUID.
-        let bare = unroutable(gone, None);
-        let e = bare
-            .route_header()
-            .expect_err("no spec, no route")
-            .to_string();
-        assert!(
-            !e.contains(&id.to_string()),
-            "a bare profile UUID reached the UI: {e}"
-        );
-        assert!(e.contains("cannot be routed"), "{e}");
-    }
-}
-
 /// Issue #430, and #774 for the half of it that was still open.
 ///
 /// Whether the reader puts back a parked cursor is a property of the pty this
@@ -4943,36 +4485,13 @@ mod parked_cursor_tests {
     #[test]
     fn a_local_route_is_a_conpty_only_where_conhost_exists() {
         assert_eq!(
-            PtySource::for_route(&PaneRoute::Local),
+            PtySource::for_route(),
             if cfg!(windows) {
                 PtySource::LocalConpty
             } else {
                 PtySource::Raw
             },
         );
-    }
-
-    #[test]
-    fn a_routed_pane_reads_a_raw_pty_whatever_the_client_was_built_for() {
-        let spec: NativeSshSpec = serde_json::from_str(
-            r#"{"host":"linux-box","port":22,"user":"dev","auth_mode":"auto"}"#,
-        )
-        .unwrap();
-        // A remote workspace only ever installs a `tty7-server` on Linux or
-        // macOS (`install::asset::asset_for_uname`), and a WSL workspace is a
-        // Linux server too, so a routed pane's pty is a raw one — the far end
-        // is never a conhost, whoever is dialling it.
-        for header in [
-            crate::daemon::router::RouteHeader::ssh(spec),
-            crate::daemon::router::RouteHeader::wsl("Ubuntu-22.04"),
-        ] {
-            let route = PaneRoute::Remote {
-                header: Box::new(header),
-                resize_echo: false,
-                size_lease: false,
-            };
-            assert_eq!(PtySource::for_route(&route), PtySource::Raw);
-        }
     }
 
     #[test]
@@ -5267,158 +4786,21 @@ mod tests {
     use std::io::Write;
     use std::os::unix::net::UnixStream;
 
-    fn ssh_workspace() -> PaneWorkspace {
-        PaneWorkspace {
-            workspace: crate::core::session::WorkspaceId::new(),
-            target: crate::core::session::RemoteTarget::Direct {
-                user: "me".into(),
-                host: "build-box".into(),
-                port: 22,
-            },
-            spec: Some(Box::new(
-                serde_json::from_str(
-                    r#"{"host":"build-box","port":22,"user":"me","auth_mode":"auto"}"#,
-                )
-                .unwrap(),
-            )),
-            label: None,
-            resize_echo: false,
-            size_lease: false,
-        }
-    }
-
-    #[test]
-    fn a_local_pane_prefixes_nothing() {
-        assert!(PaneRoute::Local.header().is_none());
-        assert!(PaneRoute::for_workspace(None).header().is_none());
-        assert!(matches!(PaneRoute::for_workspace(None), PaneRoute::Local));
-        assert!(matches!(PaneRoute::default(), PaneRoute::Local));
-    }
-
-    #[test]
-    fn a_remote_pane_routes_to_its_machine_on_the_pane_channel() {
-        let route = PaneRoute::for_workspace(Some(&ssh_workspace()));
-        let header = route.header().expect("a remote pane is routed");
-        assert_eq!(
-            header.channel,
-            crate::daemon::router::RouteChannel::Pane,
-            "a pane must not be sent to the control socket"
-        );
-        assert_eq!(header.describe(), "ssh me@build-box:22");
-
-        let mut ws = ssh_workspace();
-        ws.resize_echo = true;
-        assert!(
-            matches!(
-                PaneRoute::for_workspace(Some(&ws)),
-                PaneRoute::Remote {
-                    resize_echo: true,
-                    size_lease: false,
-                    ..
-                }
-            ),
-            "what the host's hello said about the resize echo rides the route"
-        );
-    }
-
-    #[test]
-    fn a_wsl_workspace_routes_by_distro() {
-        let ws = PaneWorkspace {
-            workspace: crate::core::session::WorkspaceId::new(),
-            target: crate::core::session::RemoteTarget::Wsl {
-                distro: "Ubuntu-22.04".into(),
-            },
-            spec: None,
-            label: None,
-            resize_echo: false,
-            size_lease: false,
-        };
-        let route = PaneRoute::for_workspace(Some(&ws));
-        let header = route.header().expect("WSL is routed");
-        assert_eq!(header.describe(), "wsl Ubuntu-22.04");
-        assert_eq!(header.channel, crate::daemon::router::RouteChannel::Pane);
-    }
-
-    #[test]
-    fn a_local_stdio_workspace_routes_to_a_child_process_on_the_pane_dialect() {
-        let ws = PaneWorkspace {
-            workspace: crate::core::session::WorkspaceId::new(),
-            target: crate::core::session::RemoteTarget::LocalStdio {
-                program: "/tmp/tty7-server".into(),
-                args: vec!["--stdio".into()],
-            },
-            spec: None,
-            label: None,
-            resize_echo: false,
-            size_lease: false,
-        };
-        let route = PaneRoute::for_workspace(Some(&ws));
-        let header = route.header().expect("a local child is routable");
-        assert_eq!(header.channel, crate::daemon::router::RouteChannel::Pane);
-        match &header.target {
-            crate::daemon::router::RouteTarget::LocalStdio { program, args } => {
-                assert_eq!(program, "/tmp/tty7-server");
-                assert_eq!(args, &vec!["--stdio".to_string(), "--pane".to_string()]);
-            }
-            other => panic!("wrong target: {other:?}"),
-        }
-    }
-
-    #[test]
-    fn an_unroutable_workspace_is_not_treated_as_local() {
-        let ws = PaneWorkspace {
-            workspace: crate::core::session::WorkspaceId::new(),
-            target: crate::core::session::RemoteTarget::Alias {
-                alias: "build-box".into(),
-            },
-            spec: None,
-            label: None,
-            resize_echo: false,
-            size_lease: false,
-        };
-        let route = PaneRoute::for_workspace(Some(&ws));
-        assert!(matches!(route, PaneRoute::Unroutable(_)));
-        assert!(route.header().is_none(), "nothing to route to");
-        let err = connect_routed(&route).expect_err("must not reach the local daemon");
-        assert!(err.to_string().contains("cannot be routed"), "{err}");
-    }
-
     #[test]
     fn a_local_spawn_carries_its_workspace_so_the_shell_gets_tty7_ws() {
         let ws = "0d4e1a54-0000-4000-8000-000000000001";
 
         assert_eq!(
-            spawn_workspace(Some(ws), &PaneRoute::Local).as_deref(),
+            spawn_workspace(Some(ws)).as_deref(),
             Some(ws),
             "without this the pane's shell has no $TTY7_WS and every \
              workspace-scoped CLI verb in it needs an explicit address"
         );
 
         assert_eq!(
-            spawn_workspace(None, &PaneRoute::Local),
+            spawn_workspace(None),
             None,
             "a pane outside any workspace must not claim one"
-        );
-
-        assert_eq!(
-            spawn_workspace(Some(ws), &PaneRoute::for_workspace(Some(&ssh_workspace()))),
-            None,
-            "a remote server has its own machine tree; this id names a workspace in ours"
-        );
-    }
-
-    #[test]
-    fn only_a_local_pane_may_restart_the_local_daemon() {
-        assert!(PaneRoute::Local.is_local());
-        assert!(PaneRoute::for_workspace(None).is_local());
-
-        assert!(
-            !PaneRoute::for_workspace(Some(&ssh_workspace())).is_local(),
-            "a routed pane's disconnect is the remote's failure, not the local daemon's"
-        );
-        assert!(
-            !PaneRoute::Unroutable("no ssh details".into()).is_local(),
-            "nothing was ever asked of the local daemon"
         );
     }
 
@@ -5561,7 +4943,7 @@ mod tests {
             .unwrap();
         daemon_side.flush().unwrap();
 
-        let err = attach_reply_prefix(&mut client_side, 7, attach_reply_wait(&PaneRoute::Local))
+        let err = attach_reply_prefix(&mut client_side, 7, attach_reply_wait())
             .expect_err("a missing pane must fail");
         assert!(
             format!("{err:#}").contains("no such pane 7"),
@@ -5574,7 +4956,7 @@ mod tests {
         let (mut client_side, daemon_side) = UnixStream::pair().unwrap();
         drop(daemon_side);
         assert!(
-            attach_reply_prefix(&mut client_side, 7, attach_reply_wait(&PaneRoute::Local)).is_err()
+            attach_reply_prefix(&mut client_side, 7, attach_reply_wait()).is_err()
         );
     }
 
@@ -5669,17 +5051,6 @@ mod tests {
     }
 
     #[test]
-    fn a_local_attach_does_not_wait_as_long_as_a_remote_one() {
-        let local = attach_reply_wait(&PaneRoute::Local);
-        let remote = attach_reply_wait(&PaneRoute::for_workspace(Some(&ssh_workspace())));
-        assert!(local < remote, "{local:?} must be the shorter wait");
-        assert!(
-            local <= std::time::Duration::from_secs(2),
-            "the UI thread is holding still for this"
-        );
-    }
-
-    #[test]
     fn a_live_attach_hands_its_replay_bytes_to_the_reader() {
         crate::core::config::pin_test_config_dir();
         let (mut client_side, mut daemon_side) = UnixStream::pair().unwrap();
@@ -5689,7 +5060,7 @@ mod tests {
         daemon_side.flush().unwrap();
 
         let buffered =
-            attach_reply_prefix(&mut client_side, 7, attach_reply_wait(&PaneRoute::Local))
+            attach_reply_prefix(&mut client_side, 7, attach_reply_wait())
                 .expect("a live pane attaches");
         assert!(
             !buffered.is_empty(),
@@ -6559,14 +5930,9 @@ mod tests {
 
         let (client_side, mut daemon_side) = UnixStream::pair().unwrap();
         let mut term = RemoteTerminal::from_stream(client_side, TermSize::new(80, 24)).unwrap();
-        // A remote route whose host advertised the echo. The local daemon's
-        // answer rides the same gate through `local_daemon_supports`, so this
-        // covers the deferral for both.
-        term.route = PaneRoute::Remote {
-            header: Box::new(crate::daemon::router::RouteHeader::wsl("Ubuntu-22.04")),
-            resize_echo: true,
-            size_lease: false,
-        };
+        // The daemon's answer rides the same gate through `local_daemon_supports`,
+        // so this covers the deferral for both.
+        term.test_echo = Some(true);
 
         term.resize(TermSize::new(120, 30), 8, 17);
         assert!(matches!(
@@ -6621,17 +5987,13 @@ mod tests {
         );
     }
 
-    /// A route whose daemon promised to echo every resize, over a socket pair
-    /// the test plays the daemon on. The switch tests build the same route
-    /// against a real pane.
+    /// A pane whose daemon promised to echo every resize, over a socket pair
+    /// the test plays the daemon on. The switch tests build the same pane
+    /// against a real pty.
     fn echoing_pair() -> (RemoteTerminal, UnixStream) {
         let (client_side, daemon_side) = UnixStream::pair().unwrap();
         let mut term = RemoteTerminal::from_stream(client_side, TermSize::new(80, 24)).unwrap();
-        term.route = PaneRoute::Remote {
-            header: Box::new(crate::daemon::router::RouteHeader::wsl("Ubuntu-22.04")),
-            resize_echo: true,
-            size_lease: false,
-        };
+        term.test_echo = Some(true);
         daemon_side
             .set_read_timeout(Some(std::time::Duration::from_millis(150)))
             .unwrap();
@@ -6757,53 +6119,16 @@ mod tests {
         );
     }
 
-    /// A relink re-sends the geometry the pane has now — including a resize
-    /// made after the old link had already died, which reached no daemon.
     #[test]
-    fn a_relink_delivers_the_resize_made_while_the_link_was_down() {
-        crate::core::config::pin_test_config_dir();
-        let (old_client, mut old_daemon) = UnixStream::pair().unwrap();
-        let mut term = RemoteTerminal::from_stream(old_client, TermSize::new(80, 24)).unwrap();
-        term.resize(TermSize::new(100, 40), 8, 17);
-        assert!(matches!(
-            ClientMsg::read(&mut old_daemon).unwrap(),
-            ClientMsg::Resize(ws) if ws.cols == 100 && ws.rows == 40
-        ));
-
-        // The link drops; the layout keeps moving.
-        drop(old_daemon);
-        term.resize(TermSize::new(120, 30), 8, 17);
-
-        let (new_client, mut new_daemon) = UnixStream::pair().unwrap();
-        new_daemon
-            .set_read_timeout(Some(std::time::Duration::from_secs(3)))
-            .unwrap();
-        // What `relink_plan` hands the relink: the size the view has now.
-        let size = term.size();
-        term.adopt_relink(new_client, Vec::new(), &PaneRoute::Local, size, 8, 17)
-            .unwrap();
-        assert!(
-            matches!(
-                ClientMsg::read(&mut new_daemon).unwrap(),
-                ClientMsg::Resize(ws) if ws.cols == 120 && ws.rows == 30
-            ),
-            "the relinked daemon must be told the size the pane has now"
-        );
-    }
-    #[test]
-    fn a_remote_route_without_the_advertised_echo_reflows_at_request_time() {
+    fn a_resize_without_the_advertised_echo_reflows_at_request_time() {
         use alacritty_terminal::grid::Dimensions as _;
 
         crate::core::config::pin_test_config_dir();
         let (client_side, mut daemon_side) = UnixStream::pair().unwrap();
         let mut term = RemoteTerminal::from_stream(client_side, TermSize::new(80, 24)).unwrap();
-        // What `for_workspace` builds when the host's hello named no echo —
-        // an older server, or a link that was down when the route was made.
-        term.route = PaneRoute::Remote {
-            header: Box::new(crate::daemon::router::RouteHeader::wsl("Ubuntu-22.04")),
-            resize_echo: false,
-            size_lease: false,
-        };
+        // What a daemon that named no echo in its hello gives the pane — an
+        // older server, or a link that was down when the pane attached.
+        term.test_echo = Some(false);
 
         term.resize(TermSize::new(120, 30), 8, 17);
         assert_eq!(
@@ -6816,10 +6141,6 @@ mod tests {
             ClientMsg::read(&mut daemon_side).unwrap(),
             ClientMsg::Resize(ws) if ws.cols == 120 && ws.rows == 30
         ));
-
-        // The other route with no daemon to promise anything.
-        term.route = PaneRoute::Unroutable("no ssh details".into());
-        assert!(!term.resize_echoed(), "no route, no echo to wait for");
     }
 
     #[test]

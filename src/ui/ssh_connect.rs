@@ -246,7 +246,7 @@ impl Tty7App {
                 let target = crate::core::ssh_profile::to_connect_string(&profile);
                 self.open_ssh_profile_new_from_target(target, window, cx);
             }
-            RemoteTarget::Wsl { .. } | RemoteTarget::LocalStdio { .. } => {}
+            RemoteTarget::Wsl { .. } => {}
         }
     }
 
@@ -774,8 +774,11 @@ mod tests {
 
         let full = build_native_ssh_spec(&p, &profiles, &store, true);
         assert_eq!(full.password.as_deref(), Some("hunter2"));
+        // An empty store answers every ask with nothing — the shape a spec
+        // built on the UI thread, with the keychain left out of it, has.
+        let empty = InMemoryCredentialStore::new();
         assert_eq!(
-            build_native_ssh_spec(&p, &profiles, &crate::core::keychain::NoCredentials, true),
+            build_native_ssh_spec(&p, &profiles, &empty, true),
             full.without_secrets()
         );
     }

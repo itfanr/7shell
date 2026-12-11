@@ -1054,28 +1054,7 @@ pub struct Tty7App {
     pub(crate) workspace_rename: Option<WorkspaceRename>,
     pub(crate) group_rename: Option<GroupRename>,
     window_title: std::cell::RefCell<String>,
-    pub(crate) connect: Option<crate::ui::remote_workspace::ConnectFlow>,
     pub(crate) switcher: Option<crate::ui::switcher::Switcher>,
-    pub(crate) host_snapshots: std::collections::HashMap<
-        crate::ui::host_registry::HostId,
-        crate::ui::switcher::HostSnapshot,
-    >,
-    /// Errors reported for a remote host that should be shown inside that host's
-    /// switcher group instead of as a global modal or toast.
-    pub(crate) remote_host_errors: std::collections::HashMap<String, String>,
-    /// Parked switcher groups (#485) whose notice the user dismissed by key —
-    /// the entries stay, only the "will not reconnect" block is hidden.
-    pub(crate) parked_dismissed: std::collections::HashSet<String>,
-    /// A create asked of a machine that was not connected yet; the connect
-    /// finishing is what completes it (see `Tty7App::finish_connect`).
-    pub(crate) pending_create: Option<crate::ui::switcher::PendingCreate>,
-    /// A create whose connect was refused for the control dialect — the state
-    /// the "update server" button answers. Set aside rather than dropped, so
-    /// the update the user runs next still ends in the workspace they asked
-    /// for. Held apart from `pending_create` on purpose: only a connect to the
-    /// same machine may spend it, and giving the machine up (dismissing the
-    /// refusal, disconnecting) discards it.
-    pub(crate) parked_create: Option<crate::ui::switcher::PendingCreate>,
     /// Why the window opened with no terminal in it. Shown on the home screen,
     /// which is otherwise indistinguishable from having closed everything.
     pub(crate) startup_error: Option<gpui::SharedString>,
@@ -1275,16 +1254,13 @@ impl Tty7App {
         let restore = cx.global::<Config>().restore_session;
         let known = id.is_some_and(|id| WorkspaceStore::all(cx).get(id).is_some());
         let workspace = WorkspaceStore::claim(cx, id);
-        let is_remote = WorkspaceStore::all(cx)
-            .get(workspace)
-            .is_some_and(|w| w.is_remote());
         // Tabs that exist on the machine are shown whatever the restore
         // setting says: that setting decides whether a window comes back at
         // launch, not whether an open one shows what is really in it. The
         // `else` arm below saves this window's session, and saving an empty
         // one over a live tree would erase it.
         let on_machine = id.is_some_and(|id| crate::ui::machine_mirror::machine_holds_tabs(cx, id));
-        let hydrate = on_machine || (known && (restore || is_remote));
+        let hydrate = on_machine || (known && restore);
         let session = hydrate.then(Session::default);
         // A window that is about to pull its layout cannot also open the folder
         // the launch asked for as its first terminal — the pull would find a
@@ -1301,17 +1277,11 @@ impl Tty7App {
                 None => crate::ui::tree_sync::hydrate_window_from_tree(cx, workspace),
             }
         } else {
-            if !is_remote {
-                crate::ui::tree_sync::mark_window_informed(cx, workspace);
-            }
+            crate::ui::tree_sync::mark_window_informed(cx, workspace);
             app.save_session(cx);
         }
         Self::prompt_daemon_version_mismatch(window, cx);
         Self::prompt_deferred_adoption(window, cx);
-        crate::ui::remote_connect::register(cx);
-        crate::ui::remote_connect::sweep_wsl(cx);
-        Self::prompt_remote_daemon_mismatch(window, cx);
-        app.reopen_remote_at_startup(cx);
         app
     }
 
@@ -1337,7 +1307,7 @@ impl Tty7App {
         let ours = crate::daemon::protocol::PROTOCOL_VERSION;
         let detail = match &mismatch {
             DaemonMismatch::Protocol(Some(v)) => t_fmt(
-                L10nKey::AppRestartServerMismatchDetail,
+                L10nKey::AppRestartDaemonMismatchDetail,
                 &[
                     ("build", &v.build.to_string()),
                     ("protocol", &v.protocol.to_string()),
@@ -1440,7 +1410,6 @@ impl Tty7App {
         cx: &mut Context<Self>,
     ) -> Self {
         let workspace = workspace.unwrap_or_default();
-        let pane_ws = crate::ui::remote_workspace::pane_workspace_for(cx, workspace);
         let (
             font_size,
             line_height,
@@ -1523,7 +1492,6 @@ impl Tty7App {
         let mut startup_error: Option<gpui::SharedString> = None;
         let (tabs, active) = match session {
             None => match new_terminal(
-                pane_ws.clone(),
                 Some(workspace),
                 font_size,
                 initial_cwd,
@@ -1548,7 +1516,7 @@ impl Tty7App {
             },
             some => {
                 let (tabs, active, dropped) =
-                    tabs_from_session(pane_ws.as_ref(), workspace, some, font_size, window, cx);
+                    tabs_from_session(workspace, some, font_size, window, cx);
                 if dropped > 0 {
                     startup_error = Some(gpui::SharedString::from(t_plural(
                         L10nKey::AppTabsNotRestored,
@@ -1672,13 +1640,7 @@ impl Tty7App {
             workspace_rename: None,
             group_rename: None,
             window_title: std::cell::RefCell::new(String::new()),
-            connect: None,
             switcher: None,
-            host_snapshots: std::collections::HashMap::new(),
-            remote_host_errors: std::collections::HashMap::new(),
-            parked_dismissed: std::collections::HashSet::new(),
-            pending_create: None,
-            parked_create: None,
             startup_error,
         };
         if !cfg!(test) && crate::ui::windows::WindowRegistry::count(cx) == 0 {
@@ -1788,9 +1750,7 @@ impl Tty7App {
 
     pub(crate) fn detach_workspace(&self, cx: &mut App) {
         self.save_session(cx);
-        let answered = WorkspaceStore::machine_is_connected(cx, self.workspace);
         if self.tabs.is_empty()
-            && answered
             && crate::ui::tree_sync::workspace_is_disposable(cx, self.workspace)
         {
             crate::ui::tree_sync::fire_workspace_op(cx, self.workspace, |ws| {
@@ -1870,32 +1830,6 @@ impl Tty7App {
         self.close_window(window, cx);
     }
 
-    pub(crate) fn teardown_workspace_forwards(&self, cx: &gpui::App) {
-        let Some(route) = self
-            .tabs
-            .iter()
-            .flat_map(|tab| tab.pane.terminals())
-            .find_map(|leaf| {
-                let view = leaf.read(cx);
-                let workspace = view.workspace().cloned()?;
-                Some(ForwardRoute {
-                    pane_id: view.pane_id,
-                    workspace: Some(workspace),
-                })
-            })
-        else {
-            return;
-        };
-        cx.background_executor()
-            .spawn(async move {
-                let left = route.teardown();
-                if !left.is_empty() {
-                    log::warn!("{} forwards survived a workspace teardown", left.len());
-                }
-            })
-            .detach();
-    }
-
     pub(crate) fn stop_workspace(
         &mut self,
         id: WorkspaceId,
@@ -1972,7 +1906,6 @@ impl Tty7App {
 
         let claimed = WorkspaceStore::claim(cx, id);
         crate::ui::windows::WindowRegistry::rebind(cx, previous, claimed);
-        crate::ui::remote_workspace::RemoteLinks::supervise(cx, claimed);
         // Switching to a workspace is asking for it: if a remote client is
         // driving it, this window takes it over (a no-op for a remote one).
         crate::ui::local_link::LocalLink::open_explicitly(cx, claimed);
@@ -1999,14 +1932,10 @@ impl Tty7App {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let previous_host = self.spawn_host(cx);
         self.workspace = id;
-        self.rebind_host(previous_host, cx);
         self.refresh_shells(cx);
         let font_size = self.font_size;
-        let pane_ws = self.window_workspace(cx);
         let (tabs, active, dropped) = tabs_from_session(
-            pane_ws.as_ref(),
             self.workspace,
             Some(session),
             font_size,
@@ -2119,10 +2048,8 @@ impl Tty7App {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Result<(), SessionTab> {
-        let pane_ws = self.window_workspace(cx);
-        let alive = alive_panes_on(&crate::terminal::PaneRoute::for_workspace(pane_ws.as_ref()));
+        let alive = alive_panes_on();
         let Some(pane) = session_to_pane(
-            pane_ws.as_ref(),
             self.workspace,
             &st.pane,
             alive.as_ref(),
@@ -2297,32 +2224,7 @@ impl Tty7App {
     }
 
     pub(crate) fn restart_window_daemon(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(remote) = WorkspaceStore::remote_ref(cx, self.workspace) else {
-            self.restart_daemon(window, cx);
-            return;
-        };
-        let target = remote.target.clone();
-        let label = crate::ui::remote_connect::route_label(cx, &remote);
-        if !target.hosts_our_server() {
-            window.push_notification(
-                t_fmt(L10nKey::AppRestartServerNoServer, &[("label", &label)]),
-                cx,
-            );
-            return;
-        }
-        // A server the other side of a dialect bump has nothing to restart
-        // *into*: the binary this build launches was never installed over
-        // there, and the installer now refuses rather than killing the one
-        // that is running. Updating is the move that works, so offer that,
-        // under its own name and with its own warning about ending sessions.
-        if let Some(crate::ui::remote_workspace::RemoteStatus::ServerMismatch(refusal)) =
-            self.remote_status(cx)
-        {
-            let action = crate::ui::remote_workspace::mismatch_action_key(&refusal);
-            self.confirm_replace_remote_server(target, label, action, window, cx);
-            return;
-        }
-        self.confirm_restart_remote_server(target, label, window, cx);
+        self.restart_daemon(window, cx);
     }
 
     /// The palette's "Update tty7 server" for this computer. The app bundle
@@ -2343,26 +2245,6 @@ impl Tty7App {
             return;
         }
         self.restart_daemon(window, cx);
-    }
-
-    /// The same for the machine this window's workspace lives on. The palette
-    /// only offers it there, but the row can outlive a workspace switch, so the
-    /// checks are made again rather than trusted.
-    fn update_window_remote_server(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(remote) = WorkspaceStore::remote_ref(cx, self.workspace) else {
-            self.update_local_server(window, cx);
-            return;
-        };
-        let target = remote.target.clone();
-        let label = crate::ui::remote_connect::route_label(cx, &remote);
-        if !target.hosts_our_server() {
-            window.push_notification(
-                t_fmt(L10nKey::AppRestartServerNoServer, &[("label", &label)]),
-                cx,
-            );
-            return;
-        }
-        self.confirm_update_remote_server(target, label, window, cx);
     }
 
     pub(crate) fn restart_daemon(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -3178,20 +3060,12 @@ impl Tty7App {
         self.update_config(cx, |cfg| cfg.ssh_warn_on_close = on);
     }
 
-    pub(crate) fn forward_route(&self, pane_id: u64, cx: &gpui::App) -> ForwardRoute {
-        let workspace = self
-            .tabs
-            .iter()
-            .flat_map(|tab| tab.pane.terminals())
-            .find_map(|leaf| {
-                let view = leaf.read(cx);
-                (view.pane_id == pane_id).then(|| view.workspace().cloned())?
-            });
-        ForwardRoute { pane_id, workspace }
+    pub(crate) fn forward_route(&self, pane_id: u64) -> ForwardRoute {
+        ForwardRoute::new(pane_id)
     }
 
     pub(crate) fn refresh_managed_forwards(&mut self, pane_id: u64, cx: &mut Context<Self>) {
-        self.loopback_panel.managed = self.forward_route(pane_id, cx).list();
+        self.loopback_panel.managed = self.forward_route(pane_id).list();
         cx.notify();
     }
 
@@ -3232,7 +3106,7 @@ impl Tty7App {
             // nothing left to explain.
             return;
         };
-        let route = self.forward_route(pane_id, cx);
+        let route = self.forward_route(pane_id);
         let previous = self.loopback_panel.mf_editing.clone();
         // Editing a switched-off rule edits it; it does not switch it on.
         if let Some(old) = &previous {
@@ -3430,7 +3304,7 @@ impl Tty7App {
         // Only what the far side actually answered with. A request that never
         // got a reply knows nothing about the remaining forwards, and writing
         // its empty list into the panel would blank a list that is still there.
-        if let Some(list) = self.forward_route(pane_id, cx).remove(forward_id) {
+        if let Some(list) = self.forward_route(pane_id).remove(forward_id) {
             self.loopback_panel.managed = list;
         }
         cx.notify();
@@ -3447,7 +3321,7 @@ impl Tty7App {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let route = self.forward_route(pane_id, cx);
+        let route = self.forward_route(pane_id);
         let forward = self
             .loopback_panel
             .managed
@@ -4000,74 +3874,6 @@ impl Tty7App {
         window.focus(&handle, cx);
     }
 
-    fn land_pane(
-        &mut self,
-        slot_id: gpui::EntityId,
-        pending: &Entity<crate::ui::pending_pane::PendingPane>,
-        parts: Result<crate::terminal::view::ShellParts, String>,
-        font_size: f32,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let parts = match parts {
-            Ok(parts) => parts,
-            Err(reason) => {
-                let retry = pending.update(cx, |p, cx| {
-                    p.fail(reason, cx);
-                    p.next_auto_retry()
-                });
-                if let Some(delay) = retry {
-                    let pending = pending.clone();
-                    cx.spawn_in(window, async move |this, cx| {
-                        cx.background_executor().timer(delay).await;
-                        let _ = this.update_in(cx, |app, window, cx| {
-                            let still_there = app.tabs.iter().any(|tab| {
-                                tab.pane.leaves().iter().any(|l| l.entity_id() == slot_id)
-                            });
-                            // Try Again got there first, or the tab is gone.
-                            if !still_there || !pending.read(cx).is_failed() {
-                                return;
-                            }
-                            pending.update(cx, |p, cx| p.retrying(cx));
-                            start_pane_spawn(pending.clone(), window, cx);
-                        });
-                    })
-                    .detach();
-                }
-                return;
-            }
-        };
-        let still_there = self
-            .tabs
-            .iter()
-            .any(|tab| tab.pane.leaves().iter().any(|l| l.entity_id() == slot_id));
-        if !still_there {
-            log::info!(
-                "pane {} arrived after its slot closed; killing it",
-                parts.pane_id
-            );
-            let route = crate::terminal::PaneRoute::for_workspace(parts.workspace.as_ref());
-            kill_pane_off_thread(route, parts.pane_id, cx);
-            return;
-        }
-        let was_focused = pending.read(cx).focus_handle.contains_focused(window, cx);
-        let restored = parts.restored;
-        let view = build_terminal_view(parts, font_size, window, cx);
-        let resume = (!restored)
-            .then(|| pending.read(cx).spawn.run_on_land.clone())
-            .flatten();
-        if let Some(cmd) = resume {
-            view.read(cx).run_command_line(&cmd);
-        }
-        let slot = PaneSlot::Ready(view.clone());
-        replace_leaf_in(&mut self.tabs, slot_id, slot.clone());
-        if was_focused {
-            self.focus_leaf(&slot, window, cx);
-        }
-        self.save_session(cx);
-        cx.notify();
-    }
-
     fn new_tab_insert_at(&self, cx: &App) -> usize {
         match cx.global::<Config>().new_tab_position {
             NewTabPosition::AfterCurrent => (self.active + 1).min(self.tabs.len()),
@@ -4080,8 +3886,7 @@ impl Tty7App {
     const PROMPT_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
     const PROMPT_POLL: std::time::Duration = std::time::Duration::from_millis(50);
 
-    /// Type `command` into the shell `slot` holds — now if it is up, or the
-    /// moment it lands if it is still connecting.
+    /// Type `command` into the shell `slot` holds.
     ///
     /// A shell that is up is not yet at its prompt: typed straight in, the
     /// line was echoed by the tty above everything the shell prints while it
@@ -4107,9 +3912,6 @@ impl Tty7App {
                 })
                 .detach();
             }
-            PaneSlot::Connecting(pending) => {
-                pending.update(cx, |pending, _| pending.spawn.run_on_land = Some(command));
-            }
         }
     }
 
@@ -4127,7 +3929,12 @@ impl Tty7App {
                 let view = view.read(cx);
                 let remote = view
                     .remote_context()
-                    .filter(|r| matches!(r.kind, RemoteKind::Ssh | RemoteKind::NativeSsh));
+                    .filter(|r| {
+                        matches!(
+                            r.kind,
+                            RemoteKind::ForegroundSsh | RemoteKind::NativeSsh
+                        )
+                    });
                 (view.ssh_spec(), remote, view.cwd())
             });
         match source {
@@ -4147,7 +3954,7 @@ impl Tty7App {
             // A shell that ssh'd onward from a local prompt: the far side is
             // only reachable by typing the same command again, from the
             // directory it was typed in.
-            Some((None, Some(remote), cwd)) if remote.kind == RemoteKind::Ssh => {
+            Some((None, Some(remote), cwd)) if remote.kind == RemoteKind::ForegroundSsh => {
                 let line = crate::core::shell_quote::quote_for_shell(
                     &remote.argv.join(" "),
                     None,
@@ -4260,12 +4067,8 @@ impl Tty7App {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<PaneSlot> {
-        if !self.guard_local_spawn(window, cx) {
-            return None;
-        }
         let group = self.spawn_group(cwd.as_deref());
         let tab = match new_terminal(
-            self.window_workspace(cx),
             Some(self.workspace),
             self.font_size,
             cwd,
@@ -4457,7 +4260,6 @@ impl Tty7App {
             }
             SpawnAs::Shell(shell) => {
                 match new_terminal(
-                    self.window_workspace(cx),
                     Some(self.workspace),
                     self.font_size,
                     cwd,
@@ -5193,13 +4995,10 @@ impl Tty7App {
 
     /// Whether tab `index` can be put to sleep right now (#762).
     ///
-    /// Not while it is connecting: a pane still on its way has no id the
-    /// machine knows, so it would be lost rather than stopped. Not with a
-    /// native SSH pane in a remote window either — that pane runs on this
-    /// computer, beyond the reach of the machine asked to stop the tab. Not on
-    /// a machine whose server cannot do it. And not the one tab left awake:
-    /// the window has to have something on screen, and looking at a tab is
-    /// what wakes it.
+    /// Not with a native SSH pane — that pane runs on this computer, beyond
+    /// the reach of the machine asked to stop the tab. Not on a machine whose
+    /// server cannot do it. And not the one tab left awake: the window has to
+    /// have something on screen, and looking at a tab is what wakes it.
     pub(crate) fn can_hibernate_tab(&self, index: usize, cx: &App) -> bool {
         let Some(tab) = self.tabs.get(index) else {
             return false;
@@ -5207,14 +5006,10 @@ impl Tty7App {
         if tab.is_asleep() || !crate::ui::tree_sync::can_hibernate_on(cx, self.workspace) {
             return false;
         }
-        let remote = WorkspaceStore::all(cx)
-            .get(self.workspace)
-            .is_some_and(|w| w.is_remote());
         let leaves = tab.pane.leaves();
         let all_hibernatable = !leaves.is_empty()
             && leaves.iter().all(|leaf| match leaf {
-                PaneSlot::Ready(view) => !(remote && view.read(cx).ssh_spec().is_some()),
-                PaneSlot::Connecting(_) => false,
+                PaneSlot::Ready(view) => view.read(cx).ssh_spec().is_none(),
             });
         all_hibernatable && self.awake_tab_besides(index).is_some()
     }
@@ -5293,14 +5088,12 @@ impl Tty7App {
         let Some(asleep) = self.tabs.get_mut(index).and_then(|t| t.asleep.take()) else {
             return true;
         };
-        let pane_ws = self.window_workspace(cx);
         let layout = redial_native_ssh(&asleep.layout);
         // No listing: every pane in here was stopped on purpose, so the attach
         // each one tries first fails and falls through to the fresh spawn —
         // unless the stop never landed, in which case attaching to the pane
         // that is still running is exactly right.
         let pane = session_to_pane(
-            pane_ws.as_ref(),
             self.workspace,
             &layout,
             None,
@@ -5511,27 +5304,27 @@ impl Tty7App {
         // `save_session` below runs, once the tab is gone from the window.
         crate::ui::tree_sync::intend_close(cx, self.workspace, closing);
         let remembered = crate::ui::tree_sync::remembers_closed_tab(cx, self.workspace, closing);
-        let remote = WorkspaceStore::all(cx)
-            .get(self.workspace)
-            .is_some_and(|w| w.is_remote());
-        let (held, here) = split_machine_held(remote, &leaves);
+        // Every pane here lives in this computer's daemon. Where the machine
+        // keeps closed tabs it stops the panes itself, in the sync the
+        // `save_session` below runs; where it does not, this window ends them.
+        let panes: Vec<(u64, crate::terminal::PaneRoute)> = leaves
+            .iter()
+            .map(|(id, route, _)| (*id, route.clone()))
+            .collect();
         if remembered {
             let retiring = crate::ui::tree_sync::Retiring {
                 tab: closing,
-                panes: held.iter().map(|(id, _)| *id).collect(),
-                route: crate::terminal::PaneRoute::for_workspace(
-                    self.window_workspace(cx).as_ref(),
-                ),
+                panes: panes.iter().map(|(id, _)| *id).collect(),
+                route: crate::terminal::PaneRoute::Local,
             };
             crate::ui::tree_sync::retire_tab(cx, self.workspace, retiring);
         } else {
             self.remember_closed_here(snapshot.clone());
         }
-        for (pane, route) in match remembered {
-            true => here,
-            false => held.into_iter().chain(here).collect(),
-        } {
-            kill_pane_off_thread(route, pane, cx);
+        if !remembered {
+            for (pane, route) in panes {
+                kill_pane_off_thread(route, pane, cx);
+            }
         }
         self.tabs.remove(index);
         // Only losing the renaming tab itself ends the rename — closing an
@@ -5894,9 +5687,6 @@ impl Tty7App {
                 right_panel_visible: self.right_panel_visible,
                 document_filled: self.document_layout(cx)
                     == crate::core::config::DocumentLayout::Fill,
-                remote_server: WorkspaceStore::remote_ref(cx, self.workspace)
-                    .filter(|remote| remote.target.hosts_our_server())
-                    .map(|remote| crate::ui::remote_connect::route_label(cx, &remote)),
             },
         );
 
@@ -5904,29 +5694,18 @@ impl Tty7App {
         actions.extend(self.editor_palette_items());
 
         // Groups are something the sidebar draws, so they are offered only
-        // while the tabs are in it. Opening a folder as a group asks the
-        // system picker, which browses this computer: a path picked there
-        // names nothing on a remote workspace's machine, where "Pin as
-        // Group" in the file tree is the way in instead.
+        // while the tabs are in it.
         if cx.global::<Config>().tab_bar_position == TabBarPosition::Left {
             actions.push(
                 Item::localized(L10nKey::CmdNewGroup, CommandKind::NewGroup)
                     .with_subtitle(t(L10nKey::CmdNewGroupSubtitle))
                     .in_group(CommandGroup::TabsPanes),
             );
-            if !WorkspaceStore::all(cx)
-                .get(self.workspace)
-                .is_some_and(|w| w.is_remote())
-            {
-                actions.push(
-                    Item::localized(
-                        L10nKey::CmdOpenFolderAsGroup,
-                        CommandKind::OpenFolderAsGroup,
-                    )
+            actions.push(
+                Item::localized(L10nKey::CmdOpenFolderAsGroup, CommandKind::OpenFolderAsGroup)
                     .with_subtitle(t(L10nKey::CmdOpenFolderAsGroupSubtitle))
                     .in_group(CommandGroup::TabsPanes),
-                );
-            }
+            );
         }
 
         // The editor's text commands, while there is a buffer to run them on.
@@ -6280,7 +6059,6 @@ impl Tty7App {
             Quit => self.quit_stop_sessions(window, cx),
             RestartDaemon => self.restart_window_daemon(window, cx),
             UpdateLocalServer => self.update_local_server(window, cx),
-            UpdateRemoteServer => self.update_window_remote_server(window, cx),
             ToggleSftp => self.toggle_sftp(window, cx),
             ShowSshForwards => self.show_ssh_forwards(window, cx),
             ToggleCodePanel => self.toggle_code_panel(window, cx),
@@ -6991,7 +6769,7 @@ impl Tty7App {
         };
         // Keep an unusable value out of `config.json`. The row renders a hint
         // under the input, so the typo does not silently vanish either.
-        if !value.is_empty() && !tty7_core::daemon::install::proxy::is_valid_manual(&value) {
+        if !value.is_empty() && !tty7_core::updater::proxy::is_valid_manual(&value) {
             cx.notify();
             return;
         }
@@ -8047,58 +7825,42 @@ pub(crate) mod render_probe {
 }
 
 impl Tty7App {
-    fn render_remote_workspace_strip(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
+    /// The pill a taken-over workspace wears: who is driving its panes, and,
+    /// on a taken-over one, the one Take Back button there is.
+    pub(crate) fn render_takeover_strip(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
         if self.tabs.is_empty() {
             return None;
         }
-        let status = self.remote_status(cx)?;
-        let machine = self.remote_machine_label(cx);
+        let status = crate::ui::local_link::LocalLink::status_of(cx, self.workspace)?;
+        let machine = crate::ui::remote_connect::client_hostname();
         let message = status.strip_message(&machine)?;
-        // While an install runs, the strip is that install's progress: the
-        // refusal it is answering is no longer the news, and the button that
-        // started it would only start a second one.
-        let installing = self.remote_strip_progress(cx);
-        let action = installing
-            .is_none()
-            .then(|| self.remote_strip_action(&status, cx))
-            .flatten();
         let theme = cx.theme();
-        let message = match installing {
-            Some(phase) => format!(
-                "{machine} — {}",
-                crate::ui::remote_workspace::install_phase_caption(phase)
-            ),
-            None => message,
-        };
-        let bar = crate::ui::remote_workspace::status_card(cx)
+        let bar = crate::ui::notice::status_card(cx)
             .occlude()
             .shadow_md()
             .child(
-                crate::ui::remote_workspace::status_row()
+                crate::ui::notice::status_row()
                     .child(gpui_component::Icon::new(gpui_component::IconName::Globe))
                     .child(
-                        crate::ui::remote_workspace::status_message(message)
+                        crate::ui::notice::status_message(message)
                             .font_weight(gpui::FontWeight::MEDIUM)
                             .text_color(theme.foreground),
                     )
-                    .when_some(action, |this, (label, action)| {
+                    .when_some(status.action_label(), |this, label| {
                         use gpui_component::Sizable as _;
                         use gpui_component::button::ButtonVariants as _;
                         this.child(
-                            gpui_component::button::Button::new("remote-status-action")
+                            gpui_component::button::Button::new("takeover-status-action")
                                 .flex_shrink_0()
                                 .label(label)
                                 .primary()
                                 .small()
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.run_strip_action(action.clone(), window, cx);
+                                .on_click(cx.listener(|this, _, _window, cx| {
+                                    crate::ui::local_link::LocalLink::take_back(cx, this.workspace);
                                 })),
                         )
                     }),
-            )
-            .when_some(installing, |this, phase| {
-                this.child(crate::ui::remote_workspace::install_progress_bar(phase, cx))
-            });
+            );
         Some(
             div()
                 .absolute()
@@ -8161,7 +7923,8 @@ impl Tty7App {
         if self.tabs.is_empty() {
             return None;
         }
-        let notice = self.remote_status(cx)?.input_notice()?;
+        let status = crate::ui::local_link::LocalLink::status_of(cx, self.workspace)?;
+        let notice = status.input_notice()?;
         // The pill only. `body_area` anchors it, together with whatever else
         // is floating down there — see `ui::notice`.
         Some(
@@ -8175,7 +7938,6 @@ impl Tty7App {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct ForwardRoute {
     pane_id: u64,
-    workspace: Option<crate::terminal::PaneWorkspace>,
 }
 
 /// What came of asking the far side to put one forward up.
@@ -8189,93 +7951,33 @@ enum PlaceOutcome {
     Unreachable(String),
 }
 
-/// Who a set of forwards belongs to on the far side.
-///
-/// A workspace's forwards outlive any one of its panes and are shared between
-/// all of them, so "have we already offered to forward :3000" is a question
-/// about the workspace — asking it per pane made switching tabs re-announce
-/// every port the workspace had already forwarded.
+/// Who a set of forwards belongs to on the far side — the pane. The same
+/// split `ForwardOwner` makes there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum ForwardOwnerKey {
     Pane(u64),
-    Workspace(crate::core::session::WorkspaceId),
 }
 
 impl ForwardRoute {
-    pub(crate) fn new(pane_id: u64, workspace: Option<crate::terminal::PaneWorkspace>) -> Self {
-        Self { pane_id, workspace }
+    pub(crate) fn new(pane_id: u64) -> Self {
+        Self { pane_id }
     }
 
     /// Which side of the daemon's own forward registry this route addresses —
     /// the same split `ForwardOwner` makes there.
     pub(crate) fn owner_key(&self) -> ForwardOwnerKey {
-        match &self.workspace {
-            Some(ws) => ForwardOwnerKey::Workspace(ws.workspace),
-            None => ForwardOwnerKey::Pane(self.pane_id),
-        }
-    }
-
-    fn workspace_op(
-        &self,
-        op: crate::daemon::protocol::WorkspaceOp,
-    ) -> Option<crate::daemon::protocol::WorkspaceRequest> {
-        crate::terminal::RemoteTerminal::workspace_request(
-            self.workspace.as_ref()?,
-            self.pane_id,
-            op,
-        )
-    }
-
-    /// The list a forward request answered with, or `None` when it did not
-    /// answer at all.
-    ///
-    /// The two are not the same and the panel has to be able to tell them
-    /// apart: an empty list is a pane with no forwards left, while a request
-    /// that failed says nothing about what the far side still has. Reporting
-    /// the second as the first is what blanked the panel whenever the daemon
-    /// was briefly unreachable.
-    fn forwards(
-        reply: anyhow::Result<crate::daemon::protocol::DaemonMsg>,
-    ) -> Option<Vec<crate::daemon::protocol::ManagedForward>> {
-        match reply {
-            Ok(crate::daemon::protocol::DaemonMsg::ForwardList(list)) => Some(list),
-            Ok(other) => {
-                log::warn!("unexpected reply to a workspace forward request: {other:?}");
-                None
-            }
-            Err(e) => {
-                log::warn!("a workspace forward request failed: {e}");
-                None
-            }
-        }
+        ForwardOwnerKey::Pane(self.pane_id)
     }
 
     pub(crate) fn list(&self) -> Vec<crate::daemon::protocol::ManagedForward> {
-        let Some(req) = self.workspace_op(crate::daemon::protocol::WorkspaceOp::ListForwards)
-        else {
-            return crate::terminal::RemoteTerminal::list_forwards(self.pane_id);
-        };
-        Self::forwards(crate::terminal::RemoteTerminal::on_workspace(req)).unwrap_or_default()
+        crate::terminal::RemoteTerminal::list_forwards(self.pane_id)
     }
 
     pub(crate) fn add(
         &self,
         rule: crate::daemon::protocol::SshForwardRule,
     ) -> Option<Vec<crate::daemon::protocol::ManagedForward>> {
-        let Some(req) = self
-            .workspace_op(crate::daemon::protocol::WorkspaceOp::AddForward { rule: rule.clone() })
-        else {
-            return crate::terminal::RemoteTerminal::add_forward(self.pane_id, rule);
-        };
-        Self::forwards(crate::terminal::RemoteTerminal::on_workspace(req))
-    }
-
-    pub(crate) fn teardown(&self) -> Vec<crate::daemon::protocol::ManagedForward> {
-        let Some(req) = self.workspace_op(crate::daemon::protocol::WorkspaceOp::TeardownForwards)
-        else {
-            return Vec::new();
-        };
-        Self::forwards(crate::terminal::RemoteTerminal::on_workspace(req)).unwrap_or_default()
+        crate::terminal::RemoteTerminal::add_forward(self.pane_id, rule)
     }
 
     /// The local port that reaches `remote_host:remote_port` over this route,
@@ -8291,22 +7993,11 @@ impl ForwardRoute {
         remote_host: &str,
         remote_port: u16,
     ) -> anyhow::Result<crate::daemon::protocol::LoopbackForward> {
-        let Some(req) = self.workspace_op(crate::daemon::protocol::WorkspaceOp::EnsureLoopback {
-            remote_host: remote_host.to_string(),
+        crate::terminal::RemoteTerminal::ensure_loopback_forward(
+            self.pane_id,
+            remote_host,
             remote_port,
-        }) else {
-            return crate::terminal::RemoteTerminal::ensure_loopback_forward(
-                self.pane_id,
-                remote_host,
-                remote_port,
-            );
-        };
-        match crate::terminal::RemoteTerminal::on_workspace(req)? {
-            crate::daemon::protocol::DaemonMsg::LoopbackForward(f) => Ok(f),
-            other => Err(anyhow::anyhow!(
-                "unexpected reply to EnsureLoopback: {other:?}"
-            )),
-        }
+        )
     }
 
     pub(crate) fn set_enabled(
@@ -8314,36 +8005,74 @@ impl ForwardRoute {
         forward_id: u64,
         enabled: bool,
     ) -> anyhow::Result<Vec<crate::daemon::protocol::ManagedForward>> {
-        let Some(req) =
-            self.workspace_op(crate::daemon::protocol::WorkspaceOp::SetForwardEnabled {
-                forward_id,
-                enabled,
-            })
-        else {
-            return crate::terminal::RemoteTerminal::set_forward_enabled(
-                self.pane_id,
-                forward_id,
-                enabled,
-            );
-        };
-        match crate::terminal::RemoteTerminal::on_workspace(req)? {
-            crate::daemon::protocol::DaemonMsg::ForwardList(list) => Ok(list),
-            other => Err(anyhow::anyhow!(
-                "unexpected reply to SetForwardEnabled: {other:?}"
-            )),
-        }
+        crate::terminal::RemoteTerminal::set_forward_enabled(self.pane_id, forward_id, enabled)
     }
 
     pub(crate) fn remove(
         &self,
         forward_id: u64,
     ) -> Option<Vec<crate::daemon::protocol::ManagedForward>> {
-        let Some(req) =
-            self.workspace_op(crate::daemon::protocol::WorkspaceOp::RemoveForward { forward_id })
-        else {
-            return crate::terminal::RemoteTerminal::remove_forward(self.pane_id, forward_id);
+        crate::terminal::RemoteTerminal::remove_forward(self.pane_id, forward_id)
+    }
+}
+
+impl Tty7App {
+    /// The machine this window's workspace lives on. Only this computer has
+    /// workspaces now; the id still travels through `WorkspaceStore` so the
+    /// session's host field stays the single source of truth.
+    pub(crate) fn spawn_host(&self, cx: &gpui::App) -> HostId {
+        WorkspaceStore::host_of(cx, self.workspace)
+    }
+
+    pub(crate) fn can_spawn_locally(&self, cx: &gpui::App) -> bool {
+        self.spawn_host(cx).is_local()
+    }
+
+    /// A pane spawns on this computer or not at all. The guard survives as the
+    /// one place a caller asks, so a spawn that could not happen has one
+    /// answer to read.
+    pub(crate) fn guard_local_spawn(&self, _window: &mut Window, cx: &mut Context<Self>) -> bool {
+        self.can_spawn_locally(cx)
+    }
+
+    pub(crate) fn default_shell_label(&self, _cx: &gpui::App) -> String {
+        // ShellInventory maps configured programs to their displayed labels,
+        // including friendly Windows names that differ from the executable.
+        self.shells.default_name.clone()
+    }
+
+    pub(crate) fn refresh_shells(&mut self, cx: &mut Context<Self>) {
+        self.shells_host = HostId::LOCAL;
+        let Some(host) = crate::ui::host_registry::HostRegistry::get(cx, HostId::LOCAL) else {
+            self.shells = Default::default();
+            cx.notify();
+            return;
         };
-        Self::forwards(crate::terminal::RemoteTerminal::on_workspace(req))
+        crate::ui::host_ops::HostOps::run(
+            host,
+            cx,
+            |h| h.shells(),
+            move |app, out, cx| {
+                if app.shells_host != HostId::LOCAL {
+                    return;
+                }
+                app.shells = match out {
+                    Ok(inventory) => inventory,
+                    Err(e) => {
+                        log::warn!("could not list the shells of this window's machine: {e}");
+                        Default::default()
+                    }
+                };
+                cx.notify();
+            },
+        );
+    }
+
+    pub(crate) fn panes(&self) -> Vec<gpui::Entity<crate::terminal::view::TerminalView>> {
+        self.tabs
+            .iter()
+            .flat_map(|tab| tab.pane.terminals())
+            .collect()
     }
 }
 
@@ -8537,7 +8266,7 @@ impl Render for Tty7App {
             .child(body)
             .when_some(self.pane_landing(window, cx), |this, el| this.child(el))
             .when_some(tab_landing, |this, el| this.child(el))
-            .when_some(self.render_remote_workspace_strip(cx), |this, el| {
+            .when_some(self.render_takeover_strip(cx), |this, el| {
                 this.child(el)
             })
             // Both of these used to anchor themselves at `bottom_4` and centre
@@ -9201,15 +8930,6 @@ fn tab_to_session(tab: &Tab, cx: &App) -> SessionTab {
 
 fn pane_to_session(pane: &Pane, cx: &App) -> SessionPane {
     match pane {
-        Pane::Leaf(PaneSlot::Connecting(pending)) => {
-            let spawn = &pending.read(cx).spawn;
-            SessionPane::Leaf {
-                cwd: spawn.working_directory.clone(),
-                pane_id: spawn.restore_pane,
-                shell: spawn.shell.clone(),
-                ssh_spec: None,
-            }
-        }
         Pane::Leaf(PaneSlot::Ready(view)) => {
             let view = view.read(cx);
             SessionPane::Leaf {
@@ -9262,12 +8982,8 @@ fn pane_to_session(pane: &Pane, cx: &App) -> SessionPane {
 /// shells over all of them — the same destruction-by-inference this file's
 /// restore path is built to avoid.
 pub(crate) fn alive_panes_on(
-    route: &crate::terminal::PaneRoute,
 ) -> Option<std::collections::HashMap<u64, Option<String>>> {
-    if !matches!(route, crate::terminal::PaneRoute::Local) {
-        return Some(std::collections::HashMap::new());
-    }
-    match crate::terminal::RemoteTerminal::try_list_panes_on(route) {
+    match crate::terminal::RemoteTerminal::try_list_panes_on(&crate::terminal::PaneRoute::Local) {
         Ok(list) => Some(
             list.into_iter()
                 .filter(|p| p.alive)
@@ -9337,7 +9053,6 @@ fn pane_free_for(
 }
 
 fn tabs_from_session(
-    workspace: Option<&crate::terminal::PaneWorkspace>,
     owner: WorkspaceId,
     session: Option<Session>,
     font_size: f32,
@@ -9347,13 +9062,10 @@ fn tabs_from_session(
     let Some(session) = session.filter(|s| !s.tabs.is_empty()) else {
         return (Vec::new(), 0, 0);
     };
-    let alive = alive_panes_on(&crate::terminal::PaneRoute::for_workspace(workspace));
+    let alive = alive_panes_on();
     let mut tabs: Vec<Tab> = Vec::with_capacity(session.tabs.len());
     let mut dropped = 0usize;
-    let home = crate::ui::path_display::home_for_host(
-        cx,
-        workspace.map_or(HostId::LOCAL, |w| w.target.host_id()),
-    );
+    let home = crate::ui::path_display::home_for_host(HostId::LOCAL);
     for (index, st) in session.tabs.iter().enumerate() {
         // Asleep stays asleep: nothing is spawned or attached for it, which is
         // the point. The one exception is the tab the window opens onto — a
@@ -9364,7 +9076,6 @@ fn tabs_from_session(
             continue;
         }
         let Some(pane) = session_to_pane(
-            workspace,
             owner,
             &st.pane,
             alive.as_ref(),
@@ -9494,12 +9205,7 @@ fn native_ssh_pane_alive(
     alive.is_some_and(|alive| alive.contains_key(&id))
 }
 
-fn leaf_shares_the_window_daemon(window_is_remote: bool, leaf_is_native_ssh: bool) -> bool {
-    !(window_is_remote && leaf_is_native_ssh)
-}
-
 fn session_to_pane(
-    workspace: Option<&crate::terminal::PaneWorkspace>,
     owner: WorkspaceId,
     sp: &SessionPane,
     alive: Option<&std::collections::HashMap<u64, Option<String>>>,
@@ -9514,19 +9220,13 @@ fn session_to_pane(
             shell,
             ssh_spec,
         } => {
-            let same_daemon =
-                leaf_shares_the_window_daemon(workspace.is_some(), ssh_spec.is_some());
-            let restore = match workspace.is_some() {
-                true => (*pane_id).filter(|_| same_daemon),
-                // Not `pane_attachable`: a dead pane's id is what the restore
-                // is keyed on, so it has to survive being dead. The attach is
-                // still attempted first and still gives way to a fresh spawn.
-                false => (*pane_id).filter(|id| {
-                    same_daemon
-                        && pane_free_for(alive, *id, owner)
-                        && (ssh_spec.is_none() || native_ssh_pane_alive(alive, *id))
-                }),
-            };
+            // Not `pane_attachable`: a dead pane's id is what the restore
+            // is keyed on, so it has to survive being dead. The attach is
+            // still attempted first and still gives way to a fresh spawn.
+            let restore = (*pane_id).filter(|id| {
+                pane_free_for(alive, *id, owner)
+                    && (ssh_spec.is_none() || native_ssh_pane_alive(alive, *id))
+            });
             if restore.is_none() {
                 if let Some(spec) = ssh_spec.clone() {
                     let resolved = crate::ui::ssh_connect::resolve_persisted_ssh_spec(spec, cx);
@@ -9547,7 +9247,6 @@ fn session_to_pane(
                 None => cwd.clone(),
             };
             let view = match new_terminal(
-                workspace.cloned(),
                 Some(owner),
                 font_size,
                 local_cwd,
@@ -9570,8 +9269,8 @@ fn session_to_pane(
                 SessionAxis::Vertical => Axis::Vertical,
             };
             match (
-                session_to_pane(workspace, owner, a, alive, font_size, window, cx),
-                session_to_pane(workspace, owner, b, alive, font_size, window, cx),
+                session_to_pane(owner, a, alive, font_size, window, cx),
+                session_to_pane(owner, b, alive, font_size, window, cx),
             ) {
                 (Some(a), Some(b)) => Some(Pane::split_node(axis, *ratio, a, b)),
                 (Some(only), None) | (None, Some(only)) => Some(only),
@@ -9582,7 +9281,6 @@ fn session_to_pane(
 }
 
 pub(crate) fn new_terminal(
-    workspace: Option<crate::terminal::PaneWorkspace>,
     owner: Option<WorkspaceId>,
     font_size: f32,
     working_directory: Option<std::path::PathBuf>,
@@ -9591,82 +9289,15 @@ pub(crate) fn new_terminal(
     window: &mut Window,
     cx: &mut Context<Tty7App>,
 ) -> anyhow::Result<PaneSlot> {
-    if matches!(
-        crate::terminal::PaneRoute::for_workspace(workspace.as_ref()),
-        crate::terminal::PaneRoute::Local
-    ) {
-        let parts = TerminalView::spawn_shell_terminal_in(
-            workspace,
-            working_directory,
-            restore_pane,
-            shell,
-            owner,
-        )?;
-        return Ok(PaneSlot::Ready(build_terminal_view(
-            parts, font_size, window, cx,
-        )));
-    }
-
-    let spawn = crate::ui::pending_pane::PendingSpawn {
-        workspace,
+    let parts = TerminalView::spawn_shell_terminal_in(
         working_directory,
         restore_pane,
         shell,
-        run_on_land: None,
         owner,
-        font_size,
-    };
-    // The same leak the reconnect banner had: this name is read out as
-    // "Connecting to {machine}…" and "Could not reach {machine}", and a
-    // `Profile` target spells itself as its config UUID (#485). The pane's own
-    // notifications already resolve it through the live config.
-    let machine = spawn
-        .workspace
-        .as_ref()
-        .map(|w| crate::ui::remote_connect::target_label(cx, &w.target))
-        .unwrap_or_else(|| t(L10nKey::AppLocalServerName).to_string());
-    let pending = cx.new(|cx| crate::ui::pending_pane::PendingPane::new(machine, spawn, cx));
-    cx.subscribe_in(
-        &pending,
-        window,
-        |_app, pending, _: &crate::ui::pending_pane::RetryRequested, window, cx| {
-            start_pane_spawn(pending.clone(), window, cx);
-        },
-    )
-    .detach();
-    let handle = pending.read(cx).focus_handle.clone();
-    watch_pane_focus(&handle, pending.entity_id(), window, cx);
-    start_pane_spawn(pending.clone(), window, cx);
-    Ok(PaneSlot::Connecting(pending))
-}
-
-fn start_pane_spawn(
-    pending: Entity<crate::ui::pending_pane::PendingPane>,
-    window: &mut Window,
-    cx: &mut Context<Tty7App>,
-) {
-    let spawn = pending.read(cx).spawn.clone();
-    let slot_id = pending.entity_id();
-    let font_size = spawn.font_size;
-    cx.spawn_in(window, async move |this, cx| {
-        let parts = cx
-            .background_executor()
-            .spawn(async move {
-                TerminalView::spawn_shell_terminal_in(
-                    spawn.workspace.clone(),
-                    spawn.working_directory.clone(),
-                    spawn.restore_pane,
-                    spawn.shell.clone(),
-                    spawn.owner,
-                )
-                .map_err(|e| format!("{e:#}"))
-            })
-            .await;
-        let _ = this.update_in(cx, |app, window, cx| {
-            app.land_pane(slot_id, &pending, parts, font_size, window, cx);
-        });
-    })
-    .detach();
+    )?;
+    Ok(PaneSlot::Ready(build_terminal_view(
+        parts, font_size, window, cx,
+    )))
 }
 
 fn build_terminal_view(
@@ -9698,31 +9329,8 @@ fn build_terminal_view(
     view
 }
 
-/// Split a closing tab's panes into the ones its machine stops for it and the
-/// ones this window ends itself: `(pane id, route, is native SSH)` in, and the
-/// same pairs out, machine-held first.
-///
-/// A native SSH pane in a remote window lives in this computer's daemon, not
-/// on the window's machine — the tree never holds it (see
-/// `leaf_shares_the_window_daemon`) — so the machine cannot stop it and it is
-/// ended from here. Without `remote_window` every pane is the machine's.
-fn split_machine_held(
-    remote_window: bool,
-    leaves: &[(u64, crate::terminal::PaneRoute, bool)],
-) -> (
-    Vec<(u64, crate::terminal::PaneRoute)>,
-    Vec<(u64, crate::terminal::PaneRoute)>,
-) {
-    let (held, here): (Vec<_>, Vec<_>) = leaves
-        .iter()
-        .cloned()
-        .partition(|(_, _, native_ssh)| leaf_shares_the_window_daemon(remote_window, *native_ssh));
-    let strip = |v: Vec<(u64, crate::terminal::PaneRoute, bool)>| {
-        v.into_iter().map(|(id, route, _)| (id, route)).collect()
-    };
-    (strip(held), strip(here))
-}
-
+/// Ends a pane off the UI thread: a kill can wait out a dead daemon, and the
+/// window must not.
 fn kill_pane_off_thread(route: crate::terminal::PaneRoute, pane_id: u64, cx: &mut App) {
     cx.background_executor()
         .spawn(async move { crate::terminal::RemoteTerminal::kill_pane_on(&route, pane_id) })
@@ -9766,16 +9374,11 @@ fn remember_leaf_in(tabs: &mut [Tab], leaf: gpui::EntityId) {
 /// Put `new` where the slot `old` named stood, carrying that tab's focus
 /// memory across with it.
 ///
-/// The memory has to move because the id it holds does not survive the swap.
-/// Focus arriving in a pane that is still coming up is recorded against the
-/// *pending* slot — that is why connecting slots are watched at all — and that
-/// slot's id dies the moment the pane lands. Left behind, the memory names an
-/// entity no tab holds, `focus_target` falls through `leaf_matching_or_first`,
-/// and the tab comes back to its first leaf: #843 again, one landing later.
-///
-/// Nothing else writes the answer down in that case. `land_pane` re-focuses
-/// the pane it built only when the pending slot still held focus, and with
-/// focus off the panes the switch-away sample has nothing to read either.
+/// The memory has to move because the id it holds does not survive the swap —
+/// a respawned pane arrives as a fresh entity, and the id it replaces dies
+/// with the slot that named it. Left behind, the memory names an entity no
+/// tab holds, `focus_target` falls through `leaf_matching_or_first`, and the
+/// tab comes back to its first leaf: #843 again, one swap later.
 fn replace_leaf_in(tabs: &mut [Tab], old: gpui::EntityId, new: PaneSlot) {
     for tab in tabs.iter_mut() {
         if tab.pane.replace_leaf(old, new.clone()) {
@@ -9790,9 +9393,8 @@ fn replace_leaf_in(tabs: &mut [Tab], old: gpui::EntityId, new: PaneSlot) {
 /// Repaint the chrome that marks the focused pane, and record the leaf as the
 /// one its tab returns to (#843).
 ///
-/// Every leaf is watched, connecting slots included: a pane can be focused
-/// while it is still coming up, and if the tab is left in that moment the
-/// answer has to already be written down.
+/// Every leaf is watched: a pane can be focused the moment a tab is left, and
+/// the answer has to already be written down.
 fn watch_pane_focus(
     handle: &gpui::FocusHandle,
     leaf: gpui::EntityId,
@@ -10349,9 +9951,9 @@ mod tests {
         CloseReason, DOCUMENT_MIN_W, Dir, OpenedFrom, Pane, Rename, TERMINAL_MIN_W,
         TITLE_BAR_BORDER, TITLE_BAR_HEIGHT, Tab, clear_window_override_values,
         close_prompt, document_column_px, inherited_start_dir, join_shell_args,
-        leaf_shares_the_window_daemon, mru_order, native_ssh_pane_alive, one_slot_move,
+        mru_order, native_ssh_pane_alive, one_slot_move,
         pane_free_for, parse_ssh_connect_input, parse_ssh_option_words, rename_outcome,
-        side_panel_max, split_machine_held, split_shell_args, step_in_order, strip_band,
+        side_panel_max, split_shell_args, step_in_order, strip_band,
         title_strip_centre, title_strip_content_centre, title_strip_rule_and_pad, wd_path_saveable,
     };
     use gpui::{Edges, point, px, size};
@@ -10714,27 +10316,6 @@ mod tests {
     /// window lives in this computer's daemon and is ended from here, because
     /// nothing on the window's machine could.
     #[test]
-    fn a_remote_windows_native_ssh_pane_is_ended_here_and_the_rest_by_its_machine() {
-        let local = crate::terminal::PaneRoute::Local;
-        let leaves = vec![(4, local.clone(), false), (5, local.clone(), true)];
-
-        let (held, here) = split_machine_held(true, &leaves);
-        let ids = |v: &[(u64, crate::terminal::PaneRoute)]| {
-            v.iter().map(|(id, _)| *id).collect::<Vec<_>>()
-        };
-        assert_eq!(ids(&held), vec![4]);
-        assert_eq!(ids(&here), vec![5]);
-
-        let (held, here) = split_machine_held(false, &leaves);
-        assert_eq!(
-            ids(&held),
-            vec![4, 5],
-            "a local window's machine holds its SSH panes too"
-        );
-        assert!(here.is_empty());
-    }
-
-    #[test]
     fn a_layout_that_came_back_short_says_how_short() {
         crate::ui::i18n::set_locale("en");
         for n in [1usize, 2, 9] {
@@ -10939,14 +10520,6 @@ mod tests {
             "another workspace's pane is not ours to restore from"
         );
         assert!(pane_free_for(Some(&alive), 1, ours), "our own pane is ours");
-    }
-
-    #[test]
-    fn a_native_ssh_leaf_in_a_remote_window_is_not_looked_up_in_the_remote_daemon() {
-        assert!(!leaf_shares_the_window_daemon(true, true));
-        assert!(leaf_shares_the_window_daemon(true, false));
-        assert!(leaf_shares_the_window_daemon(false, true));
-        assert!(leaf_shares_the_window_daemon(false, false));
     }
 
     #[test]
@@ -11383,33 +10956,26 @@ mod cursor_blink_gpui_tests {
 #[cfg(test)]
 mod ssh_rebuild_gpui_tests {
     use super::test_window::harness_with_pane;
-    use crate::core::session::{
-        RemoteRef, RemoteTarget, WindowView, WindowViews, WorkspaceId, WorkspaceStore,
-    };
+    use crate::core::session::{WindowView, WindowViews, WorkspaceStore};
     use crate::ui::pane::{Pane, PaneSlot};
     use gpui::TestAppContext;
-    use tty7_core::core::machine::{LayoutDelta, PaneNode, Tab as TreeTab};
+    use tty7_core::core::machine::{Axis, LayoutDelta, PaneNode, Tab as TreeTab};
 
     #[gpui::test]
-    fn a_tree_rebuild_keeps_the_native_ssh_split_a_remote_tab_holds(cx: &mut TestAppContext) {
+    fn a_tree_rebuild_reuses_the_native_ssh_pane_it_already_holds(cx: &mut TestAppContext) {
         let (app, mut vcx, _remote_pane_stream) = harness_with_pane(cx);
 
-        let remote = WindowView::on_remote(RemoteRef::new(
-            RemoteTarget::Alias {
-                alias: "build-box".into(),
-            },
-            WorkspaceId::new(),
-        ));
-        let remote_id = remote.id;
         let _ssh_stream = app.update_in(&mut vcx, |app, window, cx| {
             WorkspaceStore::install_for_test(
                 cx,
                 WindowViews {
-                    views: vec![remote],
+                    views: vec![WindowView {
+                        id: app.workspace,
+                        ..WindowView::default()
+                    }],
                     active: None,
                 },
             );
-            app.workspace = remote_id;
             let (ssh_view, stream) = crate::terminal::view::quiet_test_ssh_pane(2, window, cx);
             let existing = std::mem::replace(&mut app.tabs[0].pane, Pane::Empty);
             app.tabs[0].pane = Pane::split_node(
@@ -11427,7 +10993,12 @@ mod ssh_rebuild_gpui_tests {
                 name: None,
                 group: None,
                 last_auto: None,
-                root: PaneNode::Leaf { pane: 1 },
+                root: PaneNode::Split {
+                    axis: Axis::Horizontal,
+                    ratio: 0.5,
+                    a: Box::new(PaneNode::Leaf { pane: 1 }),
+                    b: Box::new(PaneNode::Leaf { pane: 2 }),
+                },
                 hibernated: false,
             };
             app.apply_layout_delta(
@@ -11447,7 +11018,6 @@ mod ssh_rebuild_gpui_tests {
             assert!(
                 leaves.iter().any(|slot| match slot {
                     PaneSlot::Ready(view) => view.read(cx).ssh_spec().is_some(),
-                    _ => false,
                 }),
                 "one leaf is still the native-SSH pane"
             );
@@ -11457,9 +11027,8 @@ mod ssh_rebuild_gpui_tests {
                         let view = view.read(cx);
                         view.ssh_spec().is_none() && view.pane_id == 1
                     }
-                    _ => false,
                 }),
-                "the remote pane's existing view is reused, not re-attached"
+                "the existing pane's view is reused, not re-attached"
             );
         });
     }
@@ -11549,47 +11118,6 @@ mod ssh_rebuild_gpui_tests {
             (closed, queued_closes(app, cx))
         });
         assert_eq!(closes, vec![closed]);
-    }
-
-    #[gpui::test]
-    fn a_pure_native_ssh_tab_is_invisible_to_the_tree_not_held(cx: &mut TestAppContext) {
-        let (app, mut vcx, _remote_pane_stream) = harness_with_pane(cx);
-
-        let remote = WindowView::on_remote(RemoteRef::new(
-            RemoteTarget::Alias {
-                alias: "build-box".into(),
-            },
-            WorkspaceId::new(),
-        ));
-        let remote_id = remote.id;
-        let _ssh_stream = app.update_in(&mut vcx, |app, window, cx| {
-            WorkspaceStore::install_for_test(
-                cx,
-                WindowViews {
-                    views: vec![remote],
-                    active: None,
-                },
-            );
-            app.workspace = remote_id;
-            let (ssh_view, stream) = crate::terminal::view::quiet_test_ssh_pane(2, window, cx);
-            app.tabs
-                .push(super::Tab::new(Pane::leaf(PaneSlot::Ready(ssh_view))));
-            stream
-        });
-
-        let (desired, _active, held) = app.update_in(&mut vcx, |app, _, cx| {
-            crate::ui::tree_sync::desired_tabs(app, cx)
-        });
-        assert_eq!(
-            desired.len(),
-            1,
-            "only the remote-backed tab can be named in the machine's tree"
-        );
-        assert!(
-            held.is_empty(),
-            "the pure-SSH tab is permanently invisible, not held — holding it \
-             would freeze ordering and active-tab sync for the whole window"
-        );
     }
 }
 
@@ -11905,9 +11433,7 @@ mod restart_server_gpui_tests {
 #[cfg(test)]
 mod shell_menu_gpui_tests {
     use crate::core::config::Config;
-    use crate::core::session::{
-        RemoteRef, RemoteTarget, Session, WindowView, WindowViews, WorkspaceId, WorkspaceStore,
-    };
+    use crate::core::session::Session;
     use crate::ui::app::Tty7App;
     use gpui::{AppContext, Entity, TestAppContext, VisualTestContext};
 
@@ -11972,44 +11498,6 @@ mod shell_menu_gpui_tests {
         });
     }
 
-    #[gpui::test]
-    fn an_unreachable_remote_window_offers_no_local_shells(cx: &mut TestAppContext) {
-        let (app, mut vcx) = harness(cx);
-        assert!(
-            pump_until(&app, &mut vcx, |app| !app.shells.shells.is_empty()),
-            "the local probe never landed"
-        );
-
-        let remote = WindowView::on_remote(RemoteRef::new(
-            RemoteTarget::Alias {
-                alias: "build-box".into(),
-            },
-            WorkspaceId::new(),
-        ));
-        let remote_id = remote.id;
-        app.update_in(&mut vcx, |app, window, cx| {
-            WorkspaceStore::install_for_test(
-                cx,
-                WindowViews {
-                    views: vec![remote],
-                    active: None,
-                },
-            );
-            app.switch_workspace(Some(remote_id), window, cx);
-        });
-
-        assert!(
-            pump_until(&app, &mut vcx, |app| !app.shells_host.is_local()),
-            "the window never rebound to the remote machine"
-        );
-        app.update(&mut vcx, |app, _| {
-            assert!(
-                app.shells.shells.is_empty(),
-                "a remote window must not offer this computer's shells: {:?}",
-                app.shells.shells
-            );
-        });
-    }
 }
 
 #[cfg(test)]
@@ -12846,10 +12334,9 @@ mod close_window_action_tests {
 #[cfg(test)]
 mod tab_focus_memory_tests {
     use super::{Pane, PaneSlot, Tab, remember_leaf_in, replace_leaf_in};
-    use crate::ui::pending_pane::{PendingPane, PendingSpawn};
+    use crate::terminal::view::quiet_test_pane;
     use gpui::{
-        AppContext as _, Axis, Context, Entity, IntoElement, Render, Styled as _, TestAppContext,
-        Window, div,
+        Axis, Context, Entity, IntoElement, Render, Styled as _, TestAppContext, Window, div,
     };
 
     /// A window has to exist for focus to live in, but nothing this file asks
@@ -12861,40 +12348,45 @@ mod tab_focus_memory_tests {
         }
     }
 
-    /// A leaf that owns a real focus handle without owning a shell. Focus
-    /// tracking asks the slot, not the terminal behind it, so a connecting
-    /// pane answers every question here exactly as a running one would — and
-    /// connecting panes are watched for focus now too, so this is not a
-    /// stand-in for the case under test but one of its cases.
-    fn leaf(cx: &mut Context<Blank>) -> Entity<PendingPane> {
-        cx.new(|cx| {
-            PendingPane::new(
-                "test",
-                PendingSpawn {
-                    workspace: None,
-                    working_directory: None,
-                    restore_pane: None,
-                    shell: None,
-                    run_on_land: None,
-                    owner: None,
-                    font_size: 14.,
-                },
-                cx,
-            )
-        })
+    /// A pane reads the config and theme globals the moment it is built, so a
+    /// window this file can put leaves into needs that much of the harness.
+    fn blank_window(cx: &mut TestAppContext) -> gpui::WindowHandle<Blank> {
+        crate::core::config::pin_test_config_dir();
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            cx.set_global(crate::core::config::Config::default());
+            crate::ui::keymap::init(cx);
+        });
+        cx.add_window(|_, _| Blank)
     }
 
-    fn two_pane_tab(a: &Entity<PendingPane>, b: &Entity<PendingPane>) -> Tab {
+    /// A leaf that owns a real focus handle without owning a shell: a quiet
+    /// pane over a socket nobody speaks on. Focus tracking asks the slot, not
+    /// the terminal behind it, so it answers every question here exactly as a
+    /// busy pane would.
+    fn leaf(
+        id: u64,
+        window: &mut Window,
+        cx: &mut gpui::App,
+    ) -> Entity<crate::terminal::view::TerminalView> {
+        let (view, _stream) = quiet_test_pane(id, window, cx);
+        view
+    }
+
+    fn two_pane_tab(
+        a: &Entity<crate::terminal::view::TerminalView>,
+        b: &Entity<crate::terminal::view::TerminalView>,
+    ) -> Tab {
         Tab::new(Pane::split_node(
             Axis::Horizontal,
             0.5,
-            Pane::Leaf(PaneSlot::Connecting(a.clone())),
-            Pane::Leaf(PaneSlot::Connecting(b.clone())),
+            Pane::Leaf(PaneSlot::Ready(a.clone())),
+            Pane::Leaf(PaneSlot::Ready(b.clone())),
         ))
     }
 
-    fn one_pane_tab(a: &Entity<PendingPane>) -> Tab {
-        Tab::new(Pane::Leaf(PaneSlot::Connecting(a.clone())))
+    fn one_pane_tab(a: &Entity<crate::terminal::view::TerminalView>) -> Tab {
+        Tab::new(Pane::Leaf(PaneSlot::Ready(a.clone())))
     }
 
     /// The mechanism behind the report: `remember_active_pane`'s sample asks
@@ -12906,9 +12398,11 @@ mod tab_focus_memory_tests {
     /// than silently make this fix look unnecessary.
     #[gpui::test]
     fn a_switch_begun_off_the_panes_samples_nothing(cx: &mut TestAppContext) {
-        let window = cx.add_window(|_, _| Blank);
+        let window = blank_window(cx);
         let (a, b, elsewhere) = window
-            .update(cx, |_, _, cx| (leaf(cx), leaf(cx), cx.focus_handle()))
+            .update(cx, |_, window, cx| {
+                (leaf(1, window, cx), leaf(2, window, cx), cx.focus_handle())
+            })
             .unwrap();
         let tab = two_pane_tab(&a, &b);
 
@@ -12937,8 +12431,10 @@ mod tab_focus_memory_tests {
     /// ever started.
     #[gpui::test]
     fn a_tab_comes_back_to_the_pane_focus_was_last_in(cx: &mut TestAppContext) {
-        let window = cx.add_window(|_, _| Blank);
-        let (a, b) = window.update(cx, |_, _, cx| (leaf(cx), leaf(cx))).unwrap();
+        let window = blank_window(cx);
+        let (a, b) = window
+            .update(cx, |_, window, cx| (leaf(1, window, cx), leaf(2, window, cx)))
+            .unwrap();
         let mut tabs = vec![two_pane_tab(&a, &b)];
         assert_eq!(
             tabs[0].focus_target().map(|l| l.entity_id()),
@@ -12966,9 +12462,15 @@ mod tab_focus_memory_tests {
     /// one.
     #[gpui::test]
     fn a_moved_pane_is_remembered_by_the_tab_that_holds_it_now(cx: &mut TestAppContext) {
-        let window = cx.add_window(|_, _| Blank);
+        let window = blank_window(cx);
         let (a, b, c) = window
-            .update(cx, |_, _, cx| (leaf(cx), leaf(cx), leaf(cx)))
+            .update(cx, |_, window, cx| {
+                (
+                    leaf(1, window, cx),
+                    leaf(2, window, cx),
+                    leaf(3, window, cx),
+                )
+            })
             .unwrap();
         // Tab 0 is the active one and holds `a`; `b` and `c` live in tab 1.
         let mut tabs = vec![one_pane_tab(&a), two_pane_tab(&b, &c)];
@@ -12992,9 +12494,15 @@ mod tab_focus_memory_tests {
     /// leave a memory behind for the first tab that happens to be looked at.
     #[gpui::test]
     fn a_leaf_no_tab_holds_is_recorded_nowhere(cx: &mut TestAppContext) {
-        let window = cx.add_window(|_, _| Blank);
+        let window = blank_window(cx);
         let (a, b, gone) = window
-            .update(cx, |_, _, cx| (leaf(cx), leaf(cx), leaf(cx)))
+            .update(cx, |_, window, cx| {
+                (
+                    leaf(1, window, cx),
+                    leaf(2, window, cx),
+                    leaf(3, window, cx),
+                )
+            })
             .unwrap();
         let mut tabs = vec![two_pane_tab(&a, &b)];
 
@@ -13008,43 +12516,42 @@ mod tab_focus_memory_tests {
         );
     }
 
-    /// A pane focused while it was still coming up is remembered under its
-    /// *pending* slot, and that id dies the moment the pane lands in its
-    /// place. The memory has to come along with the swap, or the landing is
-    /// itself what puts the tab back on its first leaf.
-    ///
-    /// What lands here is another slot rather than a running pane: the swap has
-    /// to move an id from one slot to another, and which kind of slot arrived
-    /// is no part of the question.
+    /// Focus lands in a pane whose slot is then swapped out from under it — a
+    /// respawn in place hands the slot a fresh entity — and the memory has to
+    /// come along with the swap, or the swap is itself what puts the tab back
+    /// on its first leaf.
     #[gpui::test]
-    fn a_landing_pane_inherits_what_its_pending_slot_was_told(cx: &mut TestAppContext) {
-        let window = cx.add_window(|_, _| Blank);
-        let (a, connecting, landed, other) = window
-            .update(cx, |_, _, cx| (leaf(cx), leaf(cx), leaf(cx), leaf(cx)))
+    fn a_swapped_in_pane_inherits_what_the_slot_was_told(cx: &mut TestAppContext) {
+        let window = blank_window(cx);
+        let (a, dying, fresh, other) = window
+            .update(cx, |_, window, cx| {
+                (
+                    leaf(1, window, cx),
+                    leaf(2, window, cx),
+                    leaf(3, window, cx),
+                    leaf(4, window, cx),
+                )
+            })
             .unwrap();
-        let mut tabs = vec![two_pane_tab(&a, &connecting)];
+        let mut tabs = vec![two_pane_tab(&a, &dying)];
 
-        // Focus arrives while the pane is still connecting, then the pane it
-        // was waiting for lands in that slot.
-        remember_leaf_in(&mut tabs, connecting.entity_id());
-        replace_leaf_in(
-            &mut tabs,
-            connecting.entity_id(),
-            PaneSlot::Connecting(landed.clone()),
-        );
+        // The reader is in `dying`; then a respawn swaps a fresh pane into its
+        // slot.
+        remember_leaf_in(&mut tabs, dying.entity_id());
+        replace_leaf_in(&mut tabs, dying.entity_id(), PaneSlot::Ready(fresh.clone()));
 
         assert_eq!(
             tabs[0].focus_target().map(|l| l.entity_id()),
-            Some(landed.entity_id()),
-            "#843: the memory follows the pane, not the slot it arrived in"
+            Some(fresh.entity_id()),
+            "#843: the memory follows the slot, not the entity that held it"
         );
 
-        // A landing somewhere else in the tab is not an answer to this
-        // question and does not touch it.
-        replace_leaf_in(&mut tabs, a.entity_id(), PaneSlot::Connecting(other));
+        // A swap somewhere else in the tab is not an answer to this question
+        // and does not touch it.
+        replace_leaf_in(&mut tabs, a.entity_id(), PaneSlot::Ready(other));
         assert_eq!(
             tabs[0].focus_target().map(|l| l.entity_id()),
-            Some(landed.entity_id()),
+            Some(fresh.entity_id()),
             "another pane landing leaves the tab's answer alone"
         );
     }
