@@ -29,32 +29,7 @@ fn default_prog() -> CommandBuilder {
 
 #[cfg(not(windows))]
 fn default_prog() -> CommandBuilder {
-    default_prog_with_override(detected_shell_override())
-}
-
-#[cfg(not(windows))]
-fn default_prog_with_override(shell_override: Option<String>) -> CommandBuilder {
-    let cmd = CommandBuilder::new_default_prog();
-    let portable_shell = cmd.get_shell();
-    if let Some(shell) = shell_override.filter(|shell| shell != &portable_shell) {
-        return CommandBuilder::new(&shell);
-    }
-    cmd
-}
-
-#[cfg(not(windows))]
-fn detected_shell_override() -> Option<String> {
-    let path = std::env::var_os(crate::daemon::DETECTED_SHELL_ENV)?;
-    usable_shell_path(path)
-}
-
-#[cfg(not(windows))]
-fn usable_shell_path(path: std::ffi::OsString) -> Option<String> {
-    let path = PathBuf::from(path);
-    if path.as_os_str().is_empty() || !path.is_file() {
-        return None;
-    }
-    path.into_os_string().into_string().ok()
+    CommandBuilder::new_default_prog()
 }
 
 #[cfg(windows)]
@@ -62,10 +37,8 @@ fn default_shell_name(_cmd: &CommandBuilder) -> String {
     crate::core::shells::windows_default_shell().to_string()
 }
 
-/// The shell `cmd` will actually run. `get_shell` names the login shell
-/// whatever `cmd` holds, and the detected-shell override swaps the program
-/// for another one: tty7 launched from bash with zsh as the login shell ran
-/// bash with zsh's integration, which is none at all.
+/// The shell `cmd` will actually run: `get_shell` names the login shell
+/// whatever `cmd` holds.
 #[cfg(not(windows))]
 fn default_shell_name(cmd: &CommandBuilder) -> String {
     match cmd.get_argv().first() {
@@ -1051,7 +1024,7 @@ struct PtyBackend {
 }
 
 /// The pty half of a pane, before it is wired up: opened and spawned into by
-/// [`DaemonPane::spawn`], inherited across an `exec` by [`DaemonPane::adopt`].
+/// [`DaemonPane::spawn`].
 struct PtyParts {
     master: Box<dyn MasterPty + Send>,
     child: Arc<Mutex<Box<dyn Child + Send + Sync>>>,
@@ -1327,251 +1300,6 @@ fn lift_out_of_band<'a>(
             }
             std::borrow::Cow::Owned(pass)
         }
-    }
-}
-
-/// A live pane, reduced to what survives an `exec` plus what has to be written
-/// down because it does not.
-///
-/// The descriptor number and the child pid are the half the kernel keeps for
-/// us. Everything else here was in memory, and memory is exactly what `exec`
-/// replaces — so a pane's screen, its cwd and its prompt state are carried
-/// across by hand or not at all. See `daemon::handoff`.
-#[cfg(unix)]
-pub struct Carried {
-    pub id: u64,
-    pub owner: Option<String>,
-    pub master_fd: std::os::fd::RawFd,
-    pub child_pid: u32,
-    pub integration_dir: Option<PathBuf>,
-    pub size: WinSize,
-    pub ring: Vec<crate::daemon::scrollback::Segment>,
-    pub cwd: Option<PathBuf>,
-    pub osc_title: Option<String>,
-    /// What the pane is running. Nothing on the other side of the exec can work
-    /// it out again — the command line belongs to a child this image never
-    /// spawned — so a handoff that dropped it would leave the tree naming no
-    /// shell for a pane that plainly has one.
-    pub shell_spec: Option<ShellSpec>,
-    pub shell_active: bool,
-    pub at_prompt: bool,
-    pub last_exit: Option<i32>,
-    pub remote: Option<RemoteContext>,
-    /// The modes the ring dropped off its front, as bytes that switch them
-    /// back on. A program sets them once at startup, so after an `exec` a
-    /// long-running TUI would otherwise lose its alternate screen, mouse, 2031
-    /// and kitty keyboard flags for good.
-    pub head_modes: Option<Vec<u8>>,
-}
-
-/// A pty master this process inherited from its own previous image.
-///
-/// `portable-pty` can only hand out a master it opened, and after an `exec`
-/// there is nothing left of the one it opened except the descriptor number. The
-/// operations a pane actually performs on a master are few enough — resize, ask
-/// the size, clone a reader, take a writer, ask which process group is in the
-/// foreground — and all of them are ioctls on that descriptor.
-#[cfg(unix)]
-struct AdoptedMaster {
-    fd: std::os::fd::OwnedFd,
-}
-
-#[cfg(unix)]
-impl AdoptedMaster {
-    fn from_fd(fd: std::os::fd::RawFd) -> anyhow::Result<Self> {
-        use std::os::fd::FromRawFd as _;
-
-        // A descriptor that no longer refers to a terminal is one the previous
-        // image did not really hold — a number reused after a close, or a blob
-        // that named the wrong one. Adopting it would produce a pane whose
-        // every ioctl fails in a different way; refusing produces a pane that
-        // is simply gone, which is a thing the client already handles.
-        if unsafe { libc::isatty(fd) } != 1 {
-            anyhow::bail!("descriptor {fd} is not a terminal");
-        }
-        // Crossing the exec required stripping close-on-exec; being across is
-        // when it goes back on. Children this daemon spawns from here — shells,
-        // `lsof`, ssh transports — must not inherit another pane's master: a
-        // child holding one keeps the pty open after this pane closes it, and
-        // the hangup the shell should see never comes.
-        if let Err(e) = crate::daemon::handoff::close_on_exec_again(fd) {
-            log::warn!("could not restore close-on-exec on adopted pty {fd}: {e}");
-        }
-        Ok(Self {
-            fd: unsafe { std::os::fd::OwnedFd::from_raw_fd(fd) },
-        })
-    }
-
-    fn dup(&self) -> std::io::Result<std::fs::File> {
-        Ok(std::fs::File::from(self.fd.try_clone()?))
-    }
-}
-
-#[cfg(unix)]
-impl MasterPty for AdoptedMaster {
-    fn resize(&self, size: PtySize) -> anyhow::Result<()> {
-        use std::os::fd::AsRawFd as _;
-
-        let ws = libc::winsize {
-            ws_row: size.rows,
-            ws_col: size.cols,
-            ws_xpixel: size.pixel_width,
-            ws_ypixel: size.pixel_height,
-        };
-        if unsafe { libc::ioctl(self.fd.as_raw_fd(), libc::TIOCSWINSZ, &ws as *const _) } != 0 {
-            anyhow::bail!("TIOCSWINSZ failed: {}", std::io::Error::last_os_error());
-        }
-        Ok(())
-    }
-
-    fn get_size(&self) -> anyhow::Result<PtySize> {
-        use std::os::fd::AsRawFd as _;
-
-        let mut ws: libc::winsize = unsafe { std::mem::zeroed() };
-        if unsafe { libc::ioctl(self.fd.as_raw_fd(), libc::TIOCGWINSZ, &mut ws as *mut _) } != 0 {
-            anyhow::bail!("TIOCGWINSZ failed: {}", std::io::Error::last_os_error());
-        }
-        Ok(PtySize {
-            rows: ws.ws_row,
-            cols: ws.ws_col,
-            pixel_width: ws.ws_xpixel,
-            pixel_height: ws.ws_ypixel,
-        })
-    }
-
-    fn try_clone_reader(&self) -> anyhow::Result<Box<dyn Read + Send>> {
-        Ok(Box::new(self.dup()?))
-    }
-
-    /// Deliberately a plain `File`, unlike the writer `portable-pty` hands out:
-    /// that one sends EOF to the shell when it is dropped. Correct for a pty
-    /// whose pane is being closed, wrong for one whose pane is only changing
-    /// which program serves it.
-    fn take_writer(&self) -> anyhow::Result<Box<dyn Write + Send>> {
-        Ok(Box::new(self.dup()?))
-    }
-
-    fn as_raw_fd(&self) -> Option<std::os::fd::RawFd> {
-        use std::os::fd::AsRawFd as _;
-        Some(self.fd.as_raw_fd())
-    }
-
-    fn process_group_leader(&self) -> Option<libc::pid_t> {
-        use std::os::fd::AsRawFd as _;
-        match unsafe { libc::tcgetpgrp(self.fd.as_raw_fd()) } {
-            pid if pid > 0 => Some(pid),
-            _ => None,
-        }
-    }
-}
-
-/// A child this process inherited from its own previous image.
-///
-/// Still genuinely our child — `exec` keeps the process, so the kernel's
-/// parent-child bookkeeping is untouched and `waitpid` works. What was lost is
-/// the `Child` value that knew how to ask.
-#[cfg(unix)]
-#[derive(Debug)]
-struct AdoptedChild {
-    pid: libc::pid_t,
-    exited: Option<portable_pty::ExitStatus>,
-}
-
-#[cfg(unix)]
-impl AdoptedChild {
-    fn new(pid: u32) -> Self {
-        Self {
-            pid: pid as libc::pid_t,
-            exited: None,
-        }
-    }
-
-    fn reap(&mut self, flags: libc::c_int) -> std::io::Result<Option<portable_pty::ExitStatus>> {
-        if let Some(status) = &self.exited {
-            return Ok(Some(status.clone()));
-        }
-        let mut raw: libc::c_int = 0;
-        let seen = unsafe { libc::waitpid(self.pid, &mut raw, flags) };
-        if seen == 0 {
-            return Ok(None);
-        }
-        if seen < 0 {
-            let e = std::io::Error::last_os_error();
-            // ECHILD means someone already reaped it, or it was never ours.
-            // Either way there is no status left to collect and no point in
-            // asking again — reporting an exit of zero is what an unknown but
-            // finished child amounts to.
-            if e.raw_os_error() == Some(libc::ECHILD) {
-                let status = portable_pty::ExitStatus::with_exit_code(0);
-                self.exited = Some(status.clone());
-                return Ok(Some(status));
-            }
-            return Err(e);
-        }
-        let code = if libc::WIFEXITED(raw) {
-            libc::WEXITSTATUS(raw) as u32
-        } else if libc::WIFSIGNALED(raw) {
-            128 + libc::WTERMSIG(raw) as u32
-        } else {
-            0
-        };
-        let status = portable_pty::ExitStatus::with_exit_code(code);
-        self.exited = Some(status.clone());
-        Ok(Some(status))
-    }
-}
-
-#[cfg(unix)]
-impl portable_pty::Child for AdoptedChild {
-    fn try_wait(&mut self) -> std::io::Result<Option<portable_pty::ExitStatus>> {
-        self.reap(libc::WNOHANG)
-    }
-
-    fn wait(&mut self) -> std::io::Result<portable_pty::ExitStatus> {
-        loop {
-            if let Some(status) = self.reap(0)? {
-                return Ok(status);
-            }
-        }
-    }
-
-    fn process_id(&self) -> Option<u32> {
-        Some(self.pid as u32)
-    }
-}
-
-#[cfg(unix)]
-#[derive(Debug)]
-struct AdoptedKiller {
-    pid: libc::pid_t,
-}
-
-#[cfg(unix)]
-impl portable_pty::ChildKiller for AdoptedChild {
-    fn kill(&mut self) -> std::io::Result<()> {
-        AdoptedKiller { pid: self.pid }.kill()
-    }
-
-    fn clone_killer(&self) -> Box<dyn portable_pty::ChildKiller + Send + Sync> {
-        Box::new(AdoptedKiller { pid: self.pid })
-    }
-}
-
-#[cfg(unix)]
-impl portable_pty::ChildKiller for AdoptedKiller {
-    fn kill(&mut self) -> std::io::Result<()> {
-        if unsafe { libc::kill(self.pid, libc::SIGKILL) } != 0 {
-            let e = std::io::Error::last_os_error();
-            // Already gone is the outcome kill was asked for.
-            if e.raw_os_error() != Some(libc::ESRCH) {
-                return Err(e);
-            }
-        }
-        Ok(())
-    }
-
-    fn clone_killer(&self) -> Box<dyn portable_pty::ChildKiller + Send + Sync> {
-        Box::new(AdoptedKiller { pid: self.pid })
     }
 }
 
@@ -1903,131 +1631,6 @@ impl DaemonPane {
         *pane.reader.lock().unwrap() = Some(reader);
 
         pane
-    }
-
-    /// Reduce a live pane to what can be handed to another program image.
-    ///
-    /// Nothing is taken: the descriptor number is copied out, not the
-    /// descriptor, and the pane keeps serving exactly as before. That is what
-    /// lets the caller stage a whole handoff and then abandon it — an `exec`
-    /// that fails costs a log line, not a machine's worth of shells.
-    ///
-    /// `None` for a native-SSH pane. Its session lives in this process's
-    /// memory, not in a descriptor, and no amount of copying descriptor numbers
-    /// would let the new image speak on the wire the old one had encrypted.
-    #[cfg(unix)]
-    pub fn carry(&self) -> Option<crate::daemon::pane::Carried> {
-        let PaneBackend::Pty(pty) = &self.backend else {
-            return None;
-        };
-        let master_fd = pty
-            .master
-            .lock()
-            .ok()?
-            .as_ref()
-            .and_then(|master| master.as_raw_fd())?;
-        let st = self.state.lock().unwrap();
-        Some(Carried {
-            id: self.id,
-            owner: self.owner.clone(),
-            master_fd,
-            child_pid: pty.shell_pid?,
-            integration_dir: pty.integration_dir.clone(),
-            size: st.ring.tail_size(),
-            ring: st.ring.snapshot(),
-            cwd: st.cwd.clone(),
-            osc_title: st.osc_title.clone(),
-            shell_spec: st.shell_spec.clone(),
-            shell_active: st.shell.active,
-            at_prompt: st.shell.at_prompt,
-            last_exit: st.shell.last_exit_code,
-            remote: st.remote.clone(),
-            head_modes: st.ring.head_modes.restore_bytes(),
-        })
-    }
-
-    /// Rebuild a pane around a pty this process already holds.
-    ///
-    /// The descriptor and the child pid came through an `exec`, so both are
-    /// still ours in the only sense that matters: the kernel still has us down
-    /// as the pty's owner and the shell's parent. What is gone is everything
-    /// that was in memory, which is why the ring and the pane's status come
-    /// back from the handoff blob rather than from the shell.
-    #[cfg(unix)]
-    pub fn adopt(
-        carried: crate::daemon::pane::Carried,
-        on_dead: impl FnOnce() + Send + 'static,
-    ) -> anyhow::Result<Arc<Self>> {
-        let master = AdoptedMaster::from_fd(carried.master_fd)?;
-        let reader_handle = master.try_clone_reader()?;
-        let writer = Arc::new(Mutex::new(master.take_writer()?));
-        let shell_pid = carried.child_pid;
-        // The size the pty is actually at is the kernel's to answer, and it is
-        // the truth: nobody resized it while we were not running. The carried
-        // size only says where the ring's tail was cut.
-        let size = master
-            .get_size()
-            .map(|s| WinSize {
-                cols: s.cols,
-                rows: s.rows,
-                cell_w: carried.size.cell_w,
-                cell_h: carried.size.cell_h,
-            })
-            .unwrap_or(carried.size);
-
-        let (mut ring, modes) =
-            ReplayRing::adopted(carried.ring, size, carried.head_modes.as_deref());
-        // Not a restore banner: nothing was lost, so there is nothing to
-        // announce and nothing to reset. The shell below these bytes is the
-        // same shell that wrote them.
-        ring.resize(size);
-
-        Ok(Self::over_pty(
-            PtyParts {
-                master: Box::new(master),
-                child: Arc::new(Mutex::new(Box::new(AdoptedChild::new(shell_pid)))),
-                shell_pid: Some(shell_pid),
-                integration_dir: carried.integration_dir,
-                reader_handle,
-                writer,
-            },
-            PaneState {
-                id: carried.id,
-                ring,
-                subscriber: None,
-                subscriber_epoch: 0,
-                allow_remote_clipboard_write: false,
-                clipboard_write_from_spec: None,
-                observers: Vec::new(),
-                observer_seq: 0,
-                lease: None,
-                lease_watch: false,
-                cwd: carried.cwd,
-                osc_title: carried.osc_title,
-                shell_spec: carried.shell_spec,
-                shell: ShellState {
-                    active: carried.shell_active,
-                    at_prompt: carried.at_prompt,
-                    last_exit_code: carried.last_exit,
-                    command: None,
-                    // Not carried: the handoff record is a wire format shared
-                    // with older images, and a pane mid-`ssh` that comes back
-                    // claiming a prompt it cannot vouch for would be worse
-                    // than one that says it does not know. It re-latches on
-                    // the far side's next prompt.
-                    mark_at_prompt: false,
-                },
-                remote_prompt_seen: false,
-                ssh_phase: None,
-                modes,
-                remote: carried.remote,
-                alive: true,
-                exit_code: None,
-                last_redraw_nudge: None,
-            },
-            carried.owner,
-            on_dead,
-        ))
     }
 
     /// A pane bridged to a shell channel on `spec`'s host.
@@ -3001,23 +2604,6 @@ impl ReplayRing {
         // size, which is not necessarily the size the snapshot was taken at.
         ring.resize(size);
         ring
-    }
-
-    /// A ring carried across a handoff, with the pane's modes folded back
-    /// from it: `head` is the carried [`Self::head_modes`], and the pane's
-    /// modes are that plus every byte the ring still holds.
-    #[cfg(any(unix, test))]
-    fn adopted(
-        segments: Vec<crate::daemon::scrollback::Segment>,
-        size: WinSize,
-        head: Option<&[u8]>,
-    ) -> (Self, TerminalModes) {
-        let mut ring = Self::seeded(segments, size);
-        if let Some(bytes) = head {
-            ring.head_modes.feed(bytes);
-        }
-        let modes = ring.modes_from(ring.head_modes.clone());
-        (ring, modes)
     }
 
     /// The geometry new output would be recorded at.
@@ -4242,32 +3828,6 @@ mod tests {
         );
     }
 
-    #[cfg(not(windows))]
-    #[test]
-    fn detected_shell_override_uses_explicit_command_builder() {
-        let portable_shell = CommandBuilder::new_default_prog().get_shell();
-        let detected_shell = format!("{portable_shell}-detected");
-        let cmd = default_prog_with_override(Some(detected_shell.clone()));
-
-        assert!(!cmd.is_default_prog());
-        let argv: Vec<_> = cmd
-            .get_argv()
-            .iter()
-            .map(|arg| arg.to_string_lossy().into_owned())
-            .collect();
-        assert_eq!(argv, vec![detected_shell.clone()]);
-        assert_eq!(default_shell_name(&cmd), detected_shell);
-    }
-
-    #[cfg(not(windows))]
-    #[test]
-    fn no_detected_shell_keeps_portable_login_default() {
-        let cmd = default_prog_with_override(None);
-
-        assert!(cmd.is_default_prog());
-        assert!(!default_shell_name(&cmd).is_empty());
-    }
-
     #[test]
     fn join_bounded_returns_true_when_the_thread_finishes() {
         let handle = std::thread::spawn(|| {});
@@ -4562,33 +4122,6 @@ mod tests {
     }
 
     #[test]
-    fn a_handoff_keeps_the_modes_the_ring_dropped_off_its_front() {
-        use crate::daemon::scrollback::Segment;
-
-        let mut head = TerminalModes::new();
-        head.feed(b"\x1b[?1049h\x1b[?2031h\x1b[>1u");
-        let (ring, modes) = ReplayRing::adopted(
-            vec![Segment {
-                size: ws(80, 24),
-                bytes: b"long after startup".to_vec(),
-            }],
-            ws(80, 24),
-            head.restore_bytes().as_deref(),
-        );
-
-        assert!(modes.is_on(crate::core::term_modes::COLOR_SCHEME_UPDATES));
-        let prelude = modes
-            .replay_prelude(&ring.head_modes, &ring.modes())
-            .expect("a prelude");
-        let has = |needle: &[u8]| prelude.windows(needle.len()).any(|w| w == needle);
-        assert!(has(b"\x1b[?2031h"));
-        assert!(
-            has(b"\x1b[>1u"),
-            "the keyboard flags come back from the head fold, so it has to cross the exec too"
-        );
-    }
-
-    #[test]
     fn an_empty_seed_leaves_an_ordinary_ring() {
         let mut ring = ReplayRing::seeded(Vec::new(), ws(80, 24));
         ring.append(b"output");
@@ -4598,50 +4131,6 @@ mod tests {
             "the ring always has exactly one tail"
         );
         assert_eq!(ring.flatten(), b"output");
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_descriptor_that_is_not_a_terminal_is_refused_rather_than_adopted() {
-        use std::os::fd::AsRawFd as _;
-
-        let file = std::fs::File::open("/dev/null").expect("open /dev/null");
-        let err = AdoptedMaster::from_fd(file.as_raw_fd())
-            .err()
-            .expect("a plain file is not a pty");
-        assert!(
-            err.to_string().contains("not a terminal"),
-            "the refusal was {err}"
-        );
-        // Refused means not taken: the caller still owns what it passed, and
-        // dropping `file` here is what closes it. Adopting first and failing
-        // later would have closed a descriptor belonging to someone else.
-        drop(file);
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn an_adopted_master_goes_back_to_close_on_exec() {
-        let pair = native_pty_system()
-            .openpty(PtySize::default())
-            .expect("open a pty");
-        let fd = pair
-            .master
-            .as_raw_fd()
-            .expect("a fresh master has a descriptor");
-        // What crossing the exec leaves behind: `dup` hands out a descriptor
-        // with close-on-exec clear, exactly like one that was deliberately
-        // stripped to survive.
-        let inherited = unsafe { libc::dup(fd) };
-        assert!(inherited >= 0, "dup the master");
-        let master = AdoptedMaster::from_fd(inherited).expect("a pty is adoptable");
-        let flags = unsafe { libc::fcntl(inherited, libc::F_GETFD) };
-        assert!(
-            flags >= 0 && flags & libc::FD_CLOEXEC != 0,
-            "an adopted master left inheritable ends up in every child this daemon spawns, \
-             and a child holding it keeps the pty from ever hanging up"
-        );
-        drop(master);
     }
 
     #[test]

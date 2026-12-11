@@ -2924,13 +2924,13 @@ mod tests {
         assert!(err.to_string().contains(CONTROL_SOCK_ENV), "{err}");
     }
 
-    /// `run_daemon` keeps serving panes past a control listener it could not
-    /// open only when something else is answering there, and the errno cannot
-    /// make that call. `bind_control_socket` clears the leftovers it can, but a
-    /// path it cannot clear still comes back `AddrInUse` —indistinguishable
-    /// from a live server, with nothing listening behind it. A daemon that read
-    /// the error as "someone else is serving" stayed alive holding the
-    /// single-server lock, answering nothing, forever.
+    /// The server loop keeps serving panes past a control listener it could
+    /// not open only when something else is answering there, and the errno
+    /// cannot make that call. `bind_control_socket` clears the leftovers it
+    /// can, but a path it cannot clear still comes back `AddrInUse`
+    /// —indistinguishable from a live server, with nothing listening behind
+    /// it. A server that read the error as "someone else is serving" stayed
+    /// alive holding the single-server lock, answering nothing, forever.
     #[cfg(unix)]
     #[test]
     fn only_a_connect_tells_a_live_server_from_a_blocked_path() {

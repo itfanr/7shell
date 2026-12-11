@@ -1,12 +1,5 @@
 pub mod control;
 pub mod duplex;
-/// Upgrading the daemon in place, keeping the ptys and the shells on them.
-///
-/// Unix only, and not for want of trying: `execve` is what makes it possible,
-/// and Windows has neither that nor a way to hand a ConPTY to another process.
-/// There the daemon still stops and starts, and `scrollback` softens it.
-#[cfg(unix)]
-pub mod handoff;
 pub mod history;
 pub mod pane;
 pub mod pidfile;
@@ -24,18 +17,10 @@ pub mod spawn;
 pub mod ssh;
 pub mod transport;
 
-pub(crate) const DETECTED_SHELL_ENV: &str = "TTY7_DETECTED_SHELL";
-
 pub(crate) mod shell_integration;
 
 #[cfg(windows)]
 pub(crate) mod winproc;
-
-/// Windows-only like the updater flow that holds it: the macOS updater swaps
-/// the bundle by rename and never stops the daemon, so it has no window in
-/// which a fresh daemon could relock anything.
-#[cfg(windows)]
-pub mod update_guard;
 
 /// The Windows environment refresh new panes get (#333). Only the registry
 /// reader and the spawn wiring are Windows-only; the merge itself is a pure

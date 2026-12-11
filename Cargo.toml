@@ -291,14 +291,14 @@ members = ["crates/*"]
 # The root `tty7` package is a member implicitly; naming every crate here is
 # what makes a bare `cargo build` / `cargo test` at the root cover the whole
 # workspace, which is how CI invokes them.
-default-members = [".", "crates/tty7-core", "crates/tty7-server"]
+default-members = [".", "crates/tty7-core"]
 
 [workspace.package]
 edition = "2024"
-# The single version for all three crates — `tty7`, `tty7-core`, `tty7-server`
-# all inherit it with `version.workspace = true`. They ship together and a
-# client talking to a server of a different build has to be able to say so, so
-# they must never drift apart. This is the line a release bump edits (and the
+# The single version for both crates — `tty7` and `tty7-core` inherit it with
+# `version.workspace = true`. They ship together and a client talking to a
+# server of a different build has to be able to say so, so they must never
+# drift apart. This is the line a release bump edits (and the
 # one nightly's `awk '/^version = /'` stamps: it is the first such line in the
 # file, since the package entries above are all `version.workspace = true`).
 version = "26.10.0"

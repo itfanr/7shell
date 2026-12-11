@@ -1823,11 +1823,6 @@ mod windows {
             &plan.log,
             "stopping the tty7 daemon and clearing installed-file locks",
         );
-        // From here until the relaunch, a `tty7` CLI call or a manual launch
-        // must not spawn a daemon that relocks the files Setup is replacing.
-        // Every path out of this function releases the guard — `launch_app`
-        // on the relaunch-here paths, an explicit clear on the elevated ones.
-        tty7_core::daemon::update_guard::hold();
         if let Err(error) = tty7_core::daemon::spawn::stop_for_update(&plan.install_dir) {
             return recover_from_failed_update(plan, error, completion);
         }
@@ -1852,15 +1847,13 @@ mod windows {
                 &plan.log,
                 "the Windows update completed; the watcher relaunches tty7",
             );
-            // The watcher hands the outcome to the next GUI launch, so it is
-            // written before the guard comes off and anything can start.
+            // The watcher hands the outcome to the next GUI launch.
             report_outcome(
                 plan.result_file.as_deref(),
                 &plan.log,
                 &plan.expected_version,
                 &Ok(()),
             );
-            tty7_core::daemon::update_guard::clear();
             queue_cleanup(&plan.install_dir, &plan.stage);
             return Ok(());
         }
@@ -1892,19 +1885,15 @@ mod windows {
         if completion == Completion::ReportToWatcher {
             // The relaunch belongs to the watcher on this path — an elevated
             // process spawning the app is the one thing the chain must never
-            // do, failure recovery included. The guard still ends here: the
-            // installation is no longer being replaced.
+            // do, failure recovery included.
             log_line(&plan.log, &error);
             let result = Err(error);
-            // Before the guard comes off: the watcher hands this to the next
-            // GUI launch, and the guard is what holds that launch back.
             report_outcome(
                 plan.result_file.as_deref(),
                 &plan.log,
                 &plan.expected_version,
                 &result,
             );
-            tty7_core::daemon::update_guard::clear();
             queue_cleanup(&plan.install_dir, &plan.stage);
             return result;
         }
@@ -2594,10 +2583,6 @@ mod windows {
             &plan.log,
             "stopping the tty7 daemon before replacing portable files",
         );
-        // Held for the whole replacement, exactly as in `install`; the pid it
-        // records must be this process's — the payload child below exits
-        // immediately, and a guard naming a dead writer holds nothing.
-        tty7_core::daemon::update_guard::hold();
         if let Err(error) = stop_daemon_from_payload(&payload, &plan.install_dir) {
             return recover_without_replacement(
                 &plan.log,
@@ -3273,10 +3258,6 @@ mod windows {
     }
 
     fn launch_app(install_dir: &Path) -> Result<(), String> {
-        // Every relaunch — success, failure recovery, rollback — is a point
-        // where the installation is no longer being replaced, so the daemon
-        // spawn guard ends here, before the app comes up and asks for one.
-        tty7_core::daemon::update_guard::clear();
         let executable = install_dir.join("tty7-app.exe");
         let mut child = Command::new(&executable)
             .stdin(Stdio::null())

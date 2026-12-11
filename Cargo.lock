@@ -10186,15 +10186,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tty7-server"
-version = "26.10.0"
-dependencies = [
- "libc",
- "tempfile",
- "tty7-core",
-]
-
-[[package]]
 name = "typeid"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
