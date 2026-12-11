@@ -1723,16 +1723,6 @@ impl Tty7App {
     }
 
     fn render_settings_maintenance(&self, cx: &mut Context<Self>) -> AnyElement {
-        let stale_daemon = crate::daemon::spawn::local_daemon_stale_build();
-        // Whether picking up the new build costs the user their running panes
-        // decides what this offer is, so it decides what it says.
-        let stale_daemon_note = if crate::daemon::spawn::local_daemon_supports(
-            crate::daemon::protocol::FEATURE_HANDOFF,
-        ) {
-            L10nKey::SettingsDaemonStaleDescInPlace
-        } else {
-            L10nKey::SettingsDaemonStaleDesc
-        };
         let cfg = cx.global::<Config>();
         let check_for_updates = cfg.check_for_updates;
         let auto_download = cfg.auto_download_updates;
@@ -1779,24 +1769,6 @@ impl Tty7App {
             cx,
             |this, on, _, cx| this.set_auto_download_updates(on, cx),
         );
-        let restart = self
-            .settings_button(
-                "restart-daemon",
-                t(L10nKey::SettingsRestartServer),
-                cx,
-                |this, window, cx| this.restart_daemon(window, cx),
-            )
-            .into_any_element();
-        // A stale server has a more specific thing to say than the row's
-        // standing description, and it ends with the same button.
-        let server_desc = match stale_daemon.as_deref() {
-            Some(build) => format!(
-                "{} {}",
-                t_fmt(L10nKey::SettingsDaemonStale, &[("build", build)]),
-                t(stale_daemon_note)
-            ),
-            None => t(L10nKey::SettingsServerDesc).to_string(),
-        };
         self.settings_group(
             Some(t(L10nKey::SettingsUpdates)),
             None,
@@ -1825,7 +1797,6 @@ impl Tty7App {
                     http_proxy,
                     cx,
                 ),
-                self.settings_row(t(L10nKey::SettingsServer), server_desc, restart, cx),
             ]
             .map(IntoElement::into_any_element),
             cx,

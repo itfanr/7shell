@@ -21,7 +21,6 @@ use crate::core::shells::ShellInventory;
 use crate::core::ssh_config;
 use crate::core::window_state::{WindowGeometry as _, WindowState};
 use crate::daemon::protocol::{RemoteKind, ShellSpec, ssh_option_takes_value};
-use crate::daemon::spawn::DaemonMismatch;
 use crate::terminal::view::{ChildExited, TerminalView};
 use crate::ui::forwards::{ForwardFields, added_forward, rule_of};
 use crate::ui::host_registry::HostId;
@@ -1280,116 +1279,7 @@ impl Tty7App {
             crate::ui::tree_sync::mark_window_informed(cx, workspace);
             app.save_session(cx);
         }
-        Self::prompt_daemon_version_mismatch(window, cx);
-        Self::prompt_deferred_adoption(window, cx);
         app
-    }
-
-    /// Put a version-mismatched local server to the user, with no third way out.
-    ///
-    /// Both handshakes compare their version for equality and hang up on
-    /// anything else — the pane protocol in `daemon::spawn::ensure_running`, the
-    /// control dialect in `host::server`'s hello. So a server whose number
-    /// disagrees cannot be talked round, and carrying on beside it is not a
-    /// degraded mode but a broken one: panes still spawn while every
-    /// machine-tree call is refused, which is how a window comes to open with no
-    /// tabs and save none of the ones you make. This used to be offered as "Keep
-    /// Shells", and taking it was indistinguishable from the bug.
-    ///
-    /// Restart or quit, then. Quitting is the half that destroys nothing: the
-    /// server and every shell under it keep running, which is what makes it a
-    /// real answer for someone who would rather go install the matching build
-    /// than lose a session mid-flight.
-    fn prompt_daemon_version_mismatch(window: &mut Window, cx: &mut Context<Self>) {
-        let Some(mismatch) = crate::daemon::spawn::take_mismatched_daemon() else {
-            return;
-        };
-        let ours = crate::daemon::protocol::PROTOCOL_VERSION;
-        let detail = match &mismatch {
-            DaemonMismatch::Protocol(Some(v)) => t_fmt(
-                L10nKey::AppRestartDaemonMismatchDetail,
-                &[
-                    ("build", &v.build.to_string()),
-                    ("protocol", &v.protocol.to_string()),
-                    ("ours", &ours.to_string()),
-                ],
-            ),
-            DaemonMismatch::Protocol(None) => t(L10nKey::AppRestartServerOldDetail).to_string(),
-            // The handshake only reports disagreement, not direction, and a
-            // daemon left behind by a newer build is as much a mismatch as one
-            // left behind by an older. Calling that one "older" would be the
-            // same wrong guess the remote path stopped making.
-            DaemonMismatch::Dialect(refusal) => t_fmt(
-                if refusal.peer < refusal.ours {
-                    L10nKey::AppRestartServerDialectDetail
-                } else {
-                    L10nKey::AppRestartServerDialectNewerDetail
-                },
-                &[
-                    ("build", &refusal.peer_build),
-                    ("dialect", &refusal.peer.to_string()),
-                    ("ours", &refusal.ours.to_string()),
-                ],
-            ),
-        };
-        // The one prompt here that does not use `confirm_answers`, because
-        // neither answer is "leave it alone" — the app cannot carry on beside a
-        // server it cannot speak to. With nothing safe to give Escape, this
-        // keeps Quit at index 0 where Return lands: it arrives unasked at
-        // launch, the moment a stray Return is most likely, and quitting loses
-        // no sessions while restarting the server ends every one of them.
-        let answer = window.prompt(
-            PromptLevel::Warning,
-            t(L10nKey::AppRestartServerTitle),
-            Some(&detail),
-            &[t(L10nKey::CmdQuitTty7), t(L10nKey::RestartServer)],
-            cx,
-        );
-        cx.spawn(async move |this, cx| match answer.await {
-            Ok(1) => {
-                let _ = this.update_in(cx, |this, _window, cx| this.restart_daemon_confirmed(cx));
-            }
-            Ok(_) => {
-                let _ = cx.update(|cx| cx.quit());
-            }
-            // Dismissed without an answer: the window went away before the
-            // question was settled. Arm it again so the next window asks, rather
-            // than letting the state this prompt exists to prevent slip through
-            // the gap.
-            Err(_) => crate::daemon::spawn::note_daemon_mismatch(mismatch),
-        })
-        .detach();
-    }
-
-    /// The handoff `adopt_this_build` stepped back from at launch: the server
-    /// is on another build and holds native-SSH panes the swap would close.
-    /// The same dialog and the same action as Settings → Restart Server,
-    /// because it is the same thing; Cancel leaves the server as it is, and
-    /// Settings keeps offering it.
-    fn prompt_deferred_adoption(window: &mut Window, cx: &mut Context<Self>) {
-        let Some(build) = crate::daemon::spawn::take_deferred_adoption() else {
-            return;
-        };
-        let detail = t_fmt(
-            L10nKey::AppRestartServerAfterUpdateDetail,
-            &[("build", &build), ("ours", env!("CARGO_PKG_VERSION"))],
-        );
-        let answer = window.prompt(
-            PromptLevel::Warning,
-            t(L10nKey::AppRestartServerTitle),
-            Some(&detail),
-            &crate::ui::confirm_answers(
-                t(L10nKey::AppRestart),
-                t(crate::ui::i18n::L10nKey::Cancel),
-            ),
-            cx,
-        );
-        cx.spawn(async move |this, cx| {
-            if matches!(answer.await, Ok(0)) {
-                let _ = this.update_in(cx, |this, _window, cx| this.restart_daemon_confirmed(cx));
-            }
-        })
-        .detach();
     }
 
     #[cfg(test)]
@@ -2221,161 +2111,6 @@ impl Tty7App {
     /// The quit a question about unsaved files was holding up.
     pub(crate) fn quit_after_unsaved(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.quit_stop_sessions(window, cx);
-    }
-
-    pub(crate) fn restart_window_daemon(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.restart_daemon(window, cx);
-    }
-
-    /// The palette's "Update tty7 server" for this computer. The app bundle
-    /// already carries the new server, so updating it is restarting onto this
-    /// build — the same restart, with the same confirmation, as everywhere
-    /// else. Only when the running server is already this build is there
-    /// nothing to do, and then the user is told so rather than asked to end
-    /// their shells for no change.
-    fn update_local_server(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if crate::daemon::spawn::local_daemon_is_this_build() {
-            window.push_notification(
-                t_fmt(
-                    L10nKey::AppLocalServerAlreadyCurrent,
-                    &[("build", env!("CARGO_PKG_VERSION"))],
-                ),
-                cx,
-            );
-            return;
-        }
-        self.restart_daemon(window, cx);
-    }
-
-    pub(crate) fn restart_daemon(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        // Two different actions wearing one name. Where the service can rewrite
-        // itself in place, nothing in a pane is interrupted and promising the
-        // user a bloodbath would be a lie that costs them the feature; where it
-        // cannot, every running command really does end, and that is the one
-        // thing they need to be told before they agree.
-        let in_place =
-            crate::daemon::spawn::local_daemon_supports(crate::daemon::protocol::FEATURE_HANDOFF);
-        let answer = window.prompt(
-            PromptLevel::Warning,
-            t(L10nKey::AppRestartServerTitle),
-            Some(t(if in_place {
-                L10nKey::AppRestartServerBodyInPlace
-            } else {
-                L10nKey::AppRestartServerBody
-            })),
-            &crate::ui::confirm_answers(
-                t(L10nKey::AppRestart),
-                t(crate::ui::i18n::L10nKey::Cancel),
-            ),
-            cx,
-        );
-        cx.spawn(async move |this, cx| {
-            if !matches!(answer.await, Ok(0)) {
-                return;
-            }
-            let _ = this.update_in(cx, |this, _window, cx| this.restart_daemon_confirmed(cx));
-        })
-        .detach();
-    }
-
-    fn restart_daemon_confirmed(&mut self, cx: &mut Context<Self>) {
-        cx.spawn(async move |this, cx| {
-            if this
-                .update_in(cx, |this, _window, cx| {
-                    this.save_session(cx);
-                    this.maximized = None;
-                    this.tabs.clear();
-                    this.active = 0;
-                    cx.notify();
-                })
-                .is_err()
-            {
-                return;
-            }
-            let restarted = cx
-                .background_spawn(async move {
-                    // The same test that chose the dialog's copy chooses the
-                    // action, because the copy is a promise. A daemon that
-                    // advertises the handoff was described as replacing itself
-                    // with nothing interrupted — if that fails, the failure is
-                    // shown, not silently traded for the restart that kills
-                    // every pane the user was just told would live. The
-                    // stop-and-start path is only taken where its bloodbath is
-                    // what the dialog actually said.
-                    if crate::daemon::spawn::local_daemon_supports(
-                        crate::daemon::protocol::FEATURE_HANDOFF,
-                    ) {
-                        crate::daemon::spawn::hand_off()
-                    } else {
-                        crate::daemon::spawn::restart()
-                    }
-                })
-                .await;
-            Self::settle_after_restart(this, restarted, cx).await;
-        })
-        .detach();
-    }
-
-    /// Put the window back together once the restart has been attempted, either
-    /// way it went.
-    ///
-    /// Split into three steps because the middle one must not run with this
-    /// window's entity leased. `resync_after_local_daemon_change` takes the
-    /// whole `App` and rebuilds *every* local window from the tree, and the
-    /// first thing it asks each one is which tabs it is showing — which it gets
-    /// by reading that window's `Tty7App` back out of the registry. Called from
-    /// inside `update_in`, the window it reaches for first is the one already
-    /// leased to the closure, and gpui's answer to a double lease is a panic
-    /// that takes the process with it: clicking Restart Server made the whole
-    /// app vanish.
-    async fn settle_after_restart(
-        this: gpui::WeakEntity<Self>,
-        restarted: anyhow::Result<()>,
-        cx: &mut gpui::AsyncApp,
-    ) {
-        // A refused handoff leaves the daemon exactly as it was, still serving
-        // the panes this window just dropped. Leaving it at the error here
-        // strands them: every restore path is tree-driven, and the next sync of
-        // this emptied window would diff into "close every tab" against the
-        // mirror — deleting the pane records under the still-running shells, or
-        // the whole workspace if the user simply closes the window first (#554).
-        // So the resync below runs either way; this step only says so on screen.
-        if this
-            .update_in(cx, |this, window, cx| {
-                if let Err(e) = &restarted {
-                    log::error!("restart background service failed, resyncing from the tree: {e}");
-                    let text = t_fmt(
-                        L10nKey::AppRestartServerFailed,
-                        &[("error", &e.to_string())],
-                    );
-                    this.startup_error = Some(gpui::SharedString::from(text.clone()));
-                    window.push_notification(text, cx);
-                }
-            })
-            .is_err()
-        {
-            return;
-        }
-
-        // The link we held pointed at the server we just killed; the reconnect
-        // finds a new process whose registry knows nothing about these panes.
-        // The helper drops the dead link first — a pull sent down it dies on a
-        // dead socket before the reader notices — and rebuilds every local
-        // window from the tree. Where the restart failed and the daemon is
-        // really gone, the pull misses and the rehydration debt keeps the empty
-        // window from being pushed back up.
-        //
-        // The invalidating helper, not the one the reconnect uses: nothing here
-        // handshaked a link. Half of `hand_off`'s failures happen *after* the
-        // exec — a daemon that never started listening again is gone, and the
-        // client we still hold points at its socket, which `is_connected` keeps
-        // calling good until its reader sees the EOF.
-        let _ = cx.update(crate::ui::tree_sync::resync_after_local_daemon_change);
-
-        let _ = this.update_in(cx, |this, window, cx| {
-            this.focus_active(window, cx);
-            cx.notify();
-        });
     }
 
     fn set_font_size(&mut self, size: f32, cx: &mut Context<Self>) {
@@ -6057,8 +5792,6 @@ impl Tty7App {
             // app. A bare quit would leave the daemon orphaned behind a dead
             // tray icon.
             Quit => self.quit_stop_sessions(window, cx),
-            RestartDaemon => self.restart_window_daemon(window, cx),
-            UpdateLocalServer => self.update_local_server(window, cx),
             ToggleSftp => self.toggle_sftp(window, cx),
             ShowSshForwards => self.show_ssh_forwards(window, cx),
             ToggleCodePanel => self.toggle_code_panel(window, cx),
@@ -8692,9 +8425,6 @@ impl Render for Tty7App {
                 }))
                 .on_action(cx.listener(|this, _: &OpenSettings, window, cx| {
                     this.toggle_settings(window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &RestartDaemon, window, cx| {
-                    this.restart_window_daemon(window, cx)
                 }))
                 .on_action(
                     cx.listener(|this, _: &ToggleSftp, window, cx| this.toggle_sftp(window, cx)),
@@ -11364,69 +11094,6 @@ mod ui_font_gpui_tests {
                 "Default has to hand the interface back to the system face"
             );
         });
-    }
-}
-
-#[cfg(test)]
-mod restart_server_gpui_tests {
-    use crate::core::config::Config;
-    use crate::core::session::Session;
-    use crate::ui::app::Tty7App;
-    use gpui::{AppContext, TestAppContext};
-
-    /// Clicking Restart Server made the whole app disappear.
-    ///
-    /// The work that puts the window back together after the restart ends by
-    /// rebuilding every local window from the machine tree, and the first thing
-    /// that rebuild asks each window is which tabs it is showing — which it
-    /// reads back out of the window registry. Run from inside `update_in` on
-    /// this window's own entity, the first window it reaches for is the one the
-    /// closure already holds leased, and gpui answers a double lease by
-    /// panicking, which on the main thread is the process.
-    ///
-    /// Driven through `settle_after_restart` with a restart that "succeeded",
-    /// because the crash is in the part that runs either way, not in the
-    /// restart itself.
-    #[gpui::test]
-    async fn settling_after_a_restart_does_not_lease_the_window_twice(cx: &mut TestAppContext) {
-        crate::core::config::pin_test_config_dir();
-        cx.executor().allow_parking();
-        cx.update(|cx| {
-            gpui_component::init(cx);
-            cx.set_global(Config::default());
-            crate::ui::keymap::init(cx);
-            crate::ui::windows::WindowRegistry::init(cx);
-        });
-        let window = cx.add_window(|window, cx| {
-            let app =
-                cx.new(|cx| Tty7App::with_session(None, Some(Session::default()), window, cx));
-            gpui_component::Root::new(app, window, cx)
-        });
-        let app = window
-            .update(cx, |root, _, _| {
-                root.view()
-                    .clone()
-                    .downcast::<Tty7App>()
-                    .ok()
-                    .expect("window root wraps a Tty7App")
-            })
-            .unwrap();
-
-        // Registered the way an opened window registers itself: without this
-        // the rebuild finds no window to ask and never reaches for the entity,
-        // which is the whole thing under test.
-        let handle = window.into();
-        let weak = app.downgrade();
-        app.update(cx, |app, cx| {
-            crate::ui::windows::WindowRegistry::register(cx, app.workspace, handle, weak);
-        });
-
-        Tty7App::settle_after_restart(app.downgrade(), Ok(()), &mut cx.to_async()).await;
-
-        assert!(
-            app.update(cx, |app, _| app.startup_error.is_none()),
-            "a restart reported as successful must not leave an error banner"
-        );
     }
 }
 

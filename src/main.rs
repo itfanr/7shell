@@ -5,6 +5,7 @@
 
 mod core;
 mod daemon;
+mod embed;
 mod terminal;
 mod ui;
 
@@ -382,6 +383,23 @@ fn forward_open_path(open_path: Option<&std::path::Path>) -> bool {
     )
 }
 
+/// Offers a launch request to the instance that holds the server seat, with
+/// the patience to cover the moment between its claim and its endpoints
+/// coming up — a launch that loses the singleton race arrives exactly there.
+fn forward_to_running_instance(open_path: Option<&std::path::Path>) -> bool {
+    const PATIENCE: std::time::Duration = std::time::Duration::from_secs(3);
+    let deadline = std::time::Instant::now() + PATIENCE;
+    loop {
+        if forward_open_path(open_path) {
+            return true;
+        }
+        if std::time::Instant::now() >= deadline {
+            return false;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+}
+
 #[cfg(unix)]
 fn merge_paths(primary: &str, secondary: &str) -> String {
     let mut seen = std::collections::HashSet::new();
@@ -694,28 +712,26 @@ fn main() {
     #[cfg(target_os = "windows")]
     crate::core::aumid::init();
 
-    let restore_session = config.restore_session;
-    let daemon_result = if restore_session {
-        crate::daemon::spawn::ensure_running()
-    } else {
-        crate::daemon::spawn::restart()
-    };
-    // A pathless launch that found a GUI already registered hands the request
-    // to it — the GUI may be sitting in the tray with no window — and exits.
-    // The forward above cannot do this: it runs before the daemon exists, and
-    // routing through a daemon that is not up yet would fail on every cold
-    // start. Here the daemon is known to be running, so the probe is cheap and
-    // a `Bool(true)` means a GUI actually received the request.
-    if open_path.is_none() && daemon_result.is_ok() && forward_open_path(None) {
-        return;
-    }
-    match &daemon_result {
-        Ok(()) => {
-            if let Err(e) = crate::daemon::spawn::adopt_this_build() {
-                log::warn!("the daemon stays on its old build: {e}");
+    // The seat decides everything. Whoever holds it serves the panes, and the
+    // server now lives inside the GUI process — so losing the claim means
+    // another live instance owns this config directory. Hand the launch to
+    // that instance and exit rather than start a second, seatless app whose
+    // endpoint bind would fail against the holder's.
+    match crate::daemon::singleton::claim() {
+        crate::daemon::singleton::Claim::Taken => {
+            if forward_to_running_instance(open_path.as_deref()) {
+                return;
+            }
+            log::error!(
+                "another tty7 instance holds the server seat and did not answer; exiting"
+            );
+            std::process::exit(1);
+        }
+        claim => {
+            if let Err(e) = crate::embed::start(claim) {
+                log::error!("failed to start the embedded server: {e}");
             }
         }
-        Err(e) => log::error!("failed to ensure daemon is running: {e}"),
     }
 
     // `Application`, not the in-loop `App`, owns the native delegate. Register

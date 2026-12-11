@@ -1,12 +1,10 @@
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use crate::core::config;
-use crate::daemon::control::DialectRefusal;
-use crate::daemon::protocol::{ClientMsg, DaemonMsg, DaemonVersion, PROTOCOL_VERSION};
+use crate::daemon::protocol::{ClientMsg, DaemonMsg, DaemonVersion};
 use crate::daemon::{pidfile, transport};
 
 #[cfg(windows)]
@@ -19,13 +17,6 @@ const POLL_INTERVAL: Duration = Duration::from_millis(50);
 // stall that much longer before the bounded reap below takes over.
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(1);
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(6);
-/// How long to wait for a refusal before assuming a handoff went through.
-///
-/// The daemon either execs — in which case this socket dies and the read fails
-/// at once — or writes back why it did not. Neither takes long; the timeout is
-/// only here so a daemon that hangs mid-handoff does not hang the window with
-/// it.
-const HANDOFF_TIMEOUT: Duration = Duration::from_secs(5);
 /// How long after the endpoint disappears the daemon process itself gets to
 /// finish exiting. Under a graceful shutdown this is milliseconds; the margin
 /// covers the Windows descendant reap that runs before `exit`.
@@ -34,86 +25,6 @@ const PROCESS_EXIT_TIMEOUT: Duration = Duration::from_secs(5);
 const REAP_TERM_TIMEOUT: Duration = Duration::from_secs(6);
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 const REAP_KILL_TIMEOUT: Duration = Duration::from_secs(2);
-
-/// Why the daemon that answered is not the one this build expects.
-///
-/// One process carries two version numbers — the pane protocol on `daemon.sock`
-/// and the control dialect on the control socket — and a release can move one
-/// without the other. They also fail differently, so a mismatch has to say
-/// which it is: the first garbles pane traffic, the second leaves panes working
-/// while every machine-tree call is refused, which costs the window its tabs.
-pub enum DaemonMismatch {
-    /// The pane protocol differs, or predates versioning entirely.
-    Protocol(Option<DaemonVersion>),
-    /// The pane protocol agrees but the control dialect does not.
-    Dialect(DialectRefusal),
-}
-
-static MISMATCHED_DAEMON: std::sync::Mutex<Option<DaemonMismatch>> = std::sync::Mutex::new(None);
-
-pub fn take_mismatched_daemon() -> Option<DaemonMismatch> {
-    MISMATCHED_DAEMON.lock().ok()?.take()
-}
-
-/// Arms the launch prompt for the next window built.
-///
-/// Callers that meet the mismatch later than [`ensure_running`] — a control
-/// link that comes back refused, say — record it here so the next window still
-/// offers the restart rather than opening empty with no explanation.
-pub fn note_daemon_mismatch(mismatch: DaemonMismatch) {
-    settle_daemon_mismatch(Some(mismatch));
-}
-
-/// Record what a fresh probe found, overturning whatever the last one left.
-///
-/// The difference from [`note_daemon_mismatch`] is the `None`, and that is the
-/// whole point of having it: a probe that finds the daemon ours is evidence,
-/// and the record has to be able to *lose* a mismatch as much as gain one.
-///
-/// Until it could, the record only ever accumulated. The GUI arms the prompt
-/// from [`ensure_running`], which is the first thing every control-link
-/// reconnect attempt runs, and a mismatched daemon is one no connect succeeds
-/// against — so the link backed off and retried, arming the prompt again each
-/// time round, including in the seconds the user spent reading the dialog it
-/// had already opened. Restarting the daemon then fixed the daemon and not the
-/// record, and the next window built took that last arming and asked a second
-/// time about a server that no longer existed.
-fn settle_daemon_mismatch(found: Option<DaemonMismatch>) {
-    if let Ok(mut slot) = MISMATCHED_DAEMON.lock() {
-        *slot = found;
-    }
-}
-
-/// Which daemon the records above are allowed to be about.
-///
-/// A probe is not one instant: it connects, asks two sockets, and only then
-/// writes down what it found. In between, this build can stop the daemon, hand
-/// it off, or spawn a new one — and the verdict landing afterwards describes a
-/// process that no longer exists. Against a mismatched daemon that is not a
-/// remote possibility but the normal case, because the control link retries on
-/// a backoff and every one of those retries runs a probe: `land_handoff_return`
-/// clears the record, and a probe that connected before the exec re-arms the
-/// prompt about the daemon the user just replaced.
-///
-/// So the counter moves whenever this build deliberately changes which process
-/// serves, a verdict carries the value it was taken under, and a landing whose
-/// value is stale is dropped rather than written.
-///
-/// It does not order two probes against the *same* daemon — the last one wins,
-/// which is what a record of "what is running now" should do.
-static DAEMON_GENERATION: AtomicU64 = AtomicU64::new(0);
-
-/// The stamp for a verdict about to be gathered. Read it before the probe's
-/// first connect: reading it afterwards would defeat the point.
-fn daemon_generation() -> u64 {
-    DAEMON_GENERATION.load(Ordering::SeqCst)
-}
-
-/// This build is about to change which process is the daemon. Everything a
-/// probe already in flight is going to report describes the outgoing one.
-fn daemon_generation_moved() {
-    DAEMON_GENERATION.fetch_add(1, Ordering::SeqCst);
-}
 
 static LOCAL_DAEMON: std::sync::Mutex<Option<DaemonVersion>> = std::sync::Mutex::new(None);
 
@@ -138,61 +49,6 @@ fn note_local_daemon(version: Option<DaemonVersion>) {
 /// would ever run the probe that writes the record, so they stage it here.
 pub fn note_local_daemon_for_tests(version: Option<DaemonVersion>) {
     note_local_daemon(version);
-}
-
-/// The build string of a running daemon that speaks our protocol but was
-/// compiled from different sources — the state an in-place upgrade leaves
-/// behind, since the GUI is replaced while the daemon keeps serving every pane
-/// from the old binary.
-///
-/// `PROTOCOL_VERSION` moves only when the wire format does, and it has not
-/// moved since July, so this is the *common* case after an update, not a rare
-/// one: the user sees a new version number while `pane.rs`,
-/// `shell_integration.rs` and the whole ssh stack still run last release's
-/// code.
-///
-/// Deliberately not a prompt and not an automatic restart. Restarting the
-/// daemon ends every process it owns — the shells, the agents, the SSH
-/// sessions — which is exactly what a user who just accepted an app update did
-/// not ask for. Where the daemon can hand itself over in place with nothing
-/// lost, the GUI does that on launch ([`adopt_this_build`]); otherwise
-/// Settings surfaces it and lets them pick the moment.
-///
-/// A protocol mismatch is a different problem with its own prompt, so it is
-/// excluded here rather than reported twice.
-pub fn local_daemon_stale_build() -> Option<String> {
-    let guard = LOCAL_DAEMON.lock().ok()?;
-    let version = guard.as_ref()?;
-    let ours = env!("CARGO_PKG_VERSION");
-    (version.protocol == PROTOCOL_VERSION && !version.build.is_empty() && version.build != ours)
-        .then(|| version.build.clone())
-}
-
-/// Whether the local daemon is known to be this build on both handshakes: the
-/// pane protocol and build string it last reported match ours, and no dialect
-/// or protocol mismatch is waiting to be put to the user.
-///
-/// "Known" is the point. A daemon nobody has probed yet, or one whose probe
-/// never finished, is not proven current, and the answer for it is `false` —
-/// the caller offers the restart rather than telling the user there is nothing
-/// to do on the strength of a question never asked.
-///
-/// The build string is the crate version, so two nightlies of one version look
-/// the same here. That is the same blind spot [`local_daemon_stale_build`] has,
-/// and the one Settings already lives with.
-pub fn local_daemon_is_this_build() -> bool {
-    let pending = MISMATCHED_DAEMON
-        .lock()
-        .map(|slot| slot.is_some())
-        .unwrap_or(true);
-    if pending {
-        return false;
-    }
-    LOCAL_DAEMON.lock().ok().is_some_and(|guard| {
-        guard
-            .as_ref()
-            .is_some_and(|v| v.protocol == PROTOCOL_VERSION && v.build == env!("CARGO_PKG_VERSION"))
-    })
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -278,139 +134,6 @@ fn daemon_process_alive(_pid: u32) -> bool {
     true
 }
 
-/// What one version probe means, apart from the sockets it took to get it.
-struct ProbeVerdict {
-    /// The daemon to remember for feature checks, where it named a version.
-    version: Option<DaemonVersion>,
-    /// What the restart prompt should be holding afterwards.
-    mismatch: MismatchVerdict,
-}
-
-/// What a probe leaves the restart prompt holding.
-///
-/// Three outcomes rather than an `Option`, because "the daemon is ours" and
-/// "the handshake never finished" are different answers that an `Option` spells
-/// the same way. Only the first is evidence, and only evidence may wipe what an
-/// earlier probe recorded.
-enum MismatchVerdict {
-    /// Ours on both handshakes. Wipe whatever an earlier probe left.
-    Clear,
-    /// Put this to the user.
-    Found(DaemonMismatch),
-    /// Nothing conclusive came back — leave the record exactly as it stands.
-    ///
-    /// The asymmetry is deliberate. Leaving a stale record standing costs one
-    /// prompt about a daemon that turned out to be fine, and the next probe a
-    /// backoff later takes it away; clearing a live one costs a window that
-    /// opens with no tabs and nothing on screen to explain why, which is the
-    /// whole reason the record exists.
-    Unchanged,
-}
-
-/// Read a probe's answer.
-///
-/// `None` means the daemon never answered, which is not a mismatch to put to
-/// anyone: there is nothing to describe and nothing to decide. The caller
-/// treats the endpoint as stale and reaps it.
-///
-/// The dialect is asked for through a closure because asking costs a second
-/// connect, and it is only worth spending once the pane protocol has agreed —
-/// a daemon that already fails on protocol is going to be restarted whatever
-/// the other socket says.
-fn judge_probe(
-    probe: VersionProbe,
-    control_dialect: impl FnOnce() -> DialectAnswer,
-) -> Option<ProbeVerdict> {
-    match probe {
-        // Agreeing here is only half the handshake: the control dialect is
-        // versioned apart and moves on its own, so a daemon from before a
-        // dialect bump passes this check and then refuses every machine-tree
-        // call. Ask the other socket before calling the daemon ours, or the
-        // window opens with no tabs and nothing to explain why.
-        VersionProbe::Speaks(v) if v.protocol == PROTOCOL_VERSION => Some(ProbeVerdict {
-            version: Some(v),
-            mismatch: match control_dialect() {
-                DialectAnswer::Agrees => MismatchVerdict::Clear,
-                DialectAnswer::Refuses(refusal) => {
-                    MismatchVerdict::Found(DaemonMismatch::Dialect(refusal))
-                }
-                // Half an answer decides nothing. The pane protocol agreeing
-                // says nothing about the socket that stayed silent, and a
-                // refusal recorded from a control link that already met this
-                // daemon is worth more than our failure to ask it again.
-                DialectAnswer::Silent => MismatchVerdict::Unchanged,
-            },
-        }),
-        VersionProbe::Speaks(v) => Some(ProbeVerdict {
-            version: Some(v.clone()),
-            mismatch: MismatchVerdict::Found(DaemonMismatch::Protocol(Some(v))),
-        }),
-        VersionProbe::Legacy => Some(ProbeVerdict {
-            version: None,
-            mismatch: MismatchVerdict::Found(DaemonMismatch::Protocol(None)),
-        }),
-        VersionProbe::Unresponsive => None,
-    }
-}
-
-/// Write a probe's verdict down: the daemon to remember for feature checks, and
-/// what the restart prompt is left holding.
-///
-/// `generation` is the stamp taken before the probe started. A verdict whose
-/// stamp is stale is about a daemon this build has since replaced, and writing
-/// it would re-arm the prompt about a process that is already gone.
-fn land_probe(generation: u64, verdict: ProbeVerdict) {
-    if generation != daemon_generation() {
-        log::debug!(
-            "dropping a version verdict taken before the daemon was replaced underneath it"
-        );
-        return;
-    }
-    let ProbeVerdict { version, mismatch } = verdict;
-    match &mismatch {
-        MismatchVerdict::Found(DaemonMismatch::Protocol(Some(v))) => log::warn!(
-            "daemon (build {}) speaks protocol {}, this build needs {}; \
-             keeping it and deferring to the user",
-            v.build,
-            v.protocol,
-            PROTOCOL_VERSION
-        ),
-        MismatchVerdict::Found(DaemonMismatch::Protocol(None)) => {
-            log::warn!("daemon predates protocol versioning; keeping it and deferring to the user")
-        }
-        MismatchVerdict::Found(DaemonMismatch::Dialect(refusal)) => log::warn!(
-            "daemon (build {}) speaks control v{}, this build speaks v{}; \
-             its machine tree is out of reach until it restarts",
-            refusal.peer_build,
-            refusal.peer,
-            refusal.ours
-        ),
-        MismatchVerdict::Clear | MismatchVerdict::Unchanged => {
-            if let Some(v) = &version
-                && !v.build.is_empty()
-                && v.build != env!("CARGO_PKG_VERSION")
-            {
-                log::info!(
-                    "daemon build {} differs from this build {}; keeping it so its panes \
-                     survive the upgrade — the GUI hands it over on launch where it can, \
-                     and Settings offers the restart",
-                    v.build,
-                    env!("CARGO_PKG_VERSION")
-                );
-            }
-        }
-    }
-    note_local_daemon(version);
-    // Settled, not merely noted: this probe is the current word on the daemon,
-    // so a clean one has to clear what a mismatched one left behind. See
-    // `settle_daemon_mismatch`.
-    match mismatch {
-        MismatchVerdict::Clear => settle_daemon_mismatch(None),
-        MismatchVerdict::Found(found) => settle_daemon_mismatch(Some(found)),
-        MismatchVerdict::Unchanged => {}
-    }
-}
-
 pub fn ensure_running() -> anyhow::Result<()> {
     // Skip a probe of a dead recorded process. The replacement owns endpoint
     // cleanup only after it acquires the singleton lock.
@@ -422,17 +145,16 @@ pub fn ensure_running() -> anyhow::Result<()> {
         );
     }
     if !stale {
-        // Stamped before the connect, so a daemon replaced while the two
-        // handshakes are in flight takes this verdict down with it.
-        let generation = daemon_generation();
         let connection = transport::connect();
         if let Ok(mut stream) = connection {
-            match judge_probe(query_daemon_version(&mut stream), control_dialect_answer) {
-                Some(verdict) => {
-                    land_probe(generation, verdict);
+            match query_daemon_version(&mut stream) {
+                // Ours enough to serve: remember the version for the pane-side
+                // feature gates and go.
+                VersionProbe::Speaks(version) => {
+                    note_local_daemon(Some(version));
                     return Ok(());
                 }
-                None => {
+                _ => {
                     log::warn!(
                         "daemon version handshake failed; recorded_pid={:?} timeout={HANDSHAKE_TIMEOUT:?}",
                         pidfile::read()
@@ -500,27 +222,16 @@ pub fn ensure_running() -> anyhow::Result<()> {
 
     spawn_detached()?;
 
-    // After the spawn, because the spawn is itself a generation move.
-    let generation = daemon_generation();
     let deadline = Instant::now() + STARTUP_TIMEOUT;
     loop {
         if let Ok(mut stream) = transport::connect() {
-            // Judged by the same rules as a daemon found already running, and
-            // for the same reason. `restart()` is `stop()` + this function, so
-            // on that path the branch above never runs and this is the only
-            // place a verdict can land. Without one the mismatch the user just
-            // clicked Restart about outlives the daemon it described, and a
-            // window opened before the control link's next probe asks all over
-            // again about a server that is already gone — the gap
-            // `land_handoff_return` closes on the other path.
-            //
-            // The dialect really can be asked this early: `run_daemon` spawns
-            // the control listener before it binds the pane endpoint, so a
-            // daemon answering this connect is already answering that one.
-            match judge_probe(query_daemon_version(&mut stream), control_dialect_answer) {
-                Some(verdict) => land_probe(generation, verdict),
+            match query_daemon_version(&mut stream) {
+                VersionProbe::Speaks(version) => {
+                    note_local_daemon(Some(version));
+                    return Ok(());
+                }
                 // A listening socket alone is not a successful startup.
-                None => {
+                _ => {
                     note_local_daemon(None);
                     log::warn!(
                         "spawned daemon is listening but its handshake failed; recorded_pid={:?}",
@@ -531,7 +242,6 @@ pub fn ensure_running() -> anyhow::Result<()> {
                     );
                 }
             }
-            return Ok(());
         }
         if Instant::now() >= deadline {
             log::error!(
@@ -557,8 +267,6 @@ pub fn ensure_running() -> anyhow::Result<()> {
 /// A healthy server is the caller's to detect first — everything here acts on
 /// the premise that nobody answered.
 pub fn reap_stranded() {
-    daemon_generation_moved();
-
     // A seat holder mid-handoff or mid-startup — claimed, not yet listening —
     // looks exactly like a stranded one from out here, and it may be carrying
     // every live session across an exec. Give it a moment to open its
@@ -678,82 +386,39 @@ fn query_daemon_version(stream: &mut transport::Stream) -> VersionProbe {
     }
 }
 
-/// What the control socket said when asked which dialect it speaks.
+/// Connect to the local pane endpoint once and record the version it reports.
 ///
-/// Three answers, not two. `Option<DialectRefusal>` spelled "it agrees" and "it
-/// never answered" the same way, which was harmless while silence only meant
-/// "record nothing" — and wrong the moment an agreeing probe started *clearing*
-/// the record, because a control socket that timed out would then wipe a
-/// refusal an earlier probe had recorded.
-enum DialectAnswer {
-    /// It answered, with our own dialect number.
-    Agrees,
-    /// It answered, with a number that is not ours.
-    Refuses(DialectRefusal),
-    /// It did not answer: still coming up, unreachable, or gone before the
-    /// hello came back. Nothing was learned.
-    Silent,
-}
-
-/// The control dialect the running daemon speaks.
-///
-/// A control link would find this out on its own, but only after the first
-/// window is already on screen and already empty. Asking here — one handshake
-/// on a socket the daemon answers before it touches any state — is what lets
-/// launch put the question to the user instead of a log line nobody reads.
-///
-/// Silence is not agreement: a daemon that is still coming up, or one whose
-/// control socket is unreachable, answers nothing and is left alone.
-fn control_dialect_answer() -> DialectAnswer {
-    #[cfg(unix)]
-    let sock = match crate::host::server::control_socket_path()
-        .ok()
-        .and_then(|path| std::os::unix::net::UnixStream::connect(path).ok())
-    {
-        Some(sock) => sock,
-        None => return DialectAnswer::Silent,
+/// The embedded server's startup wait polls this until the loopback endpoint
+/// answers, and the record is what the pane-side feature gates
+/// ([`local_daemon_supports`]) read. Returns whether a version was recorded.
+pub fn probe_local_daemon_version() -> bool {
+    let Ok(mut stream) = transport::connect() else {
+        return false;
     };
-    #[cfg(windows)]
-    let sock = match crate::host::server::connect_control() {
-        Ok(sock) => sock,
-        Err(_) => return DialectAnswer::Silent,
-    };
-
-    if sock.set_read_timeout(Some(HANDSHAKE_TIMEOUT)).is_err() {
-        return DialectAnswer::Silent;
-    }
-    dialect_of(&sock)
-}
-
-/// The dialect half of a control handshake, over a link already open.
-fn dialect_of<S: io::Read + io::Write>(mut link: S) -> DialectAnswer {
-    use crate::daemon::control::{
-        CONTROL_VERSION, ControlClientMsg, ControlHello, ControlServerMsg,
-    };
-
-    // Not `gui()`: this connection asks one question and hangs up, and a GUI
-    // hello is a claim on a workspace.
-    let hello =
-        ControlHello::host_rpc(crate::daemon::protocol::process_instance(), "this computer");
-    if ControlClientMsg::Hello(hello)
-        .encode(&mut link)
-        .and_then(|()| link.flush())
-        .is_err()
-    {
-        return DialectAnswer::Silent;
-    }
-    match ControlServerMsg::read(&mut link) {
-        Ok(ControlServerMsg::HelloOk(ok)) if ok.control_version != CONTROL_VERSION => {
-            DialectAnswer::Refuses(DialectRefusal {
-                peer_build: ok.build,
-                peer: ok.control_version,
-                ours: CONTROL_VERSION,
-            })
+    match query_daemon_version(&mut stream) {
+        VersionProbe::Speaks(version) => {
+            note_local_daemon(Some(version));
+            true
         }
-        Ok(ControlServerMsg::HelloOk(_)) => DialectAnswer::Agrees,
-        // Anything else is a link that did not complete the handshake: a peer
-        // that hung up, a reply we cannot parse, the read timing out.
-        _ => DialectAnswer::Silent,
+        _ => false,
+    }
+}
+
+/// Poll the local pane endpoint until it answers, within a short budget.
+///
+/// The server runs on a startup thread of its own, so a client that races the
+/// bind — a pane spawning while the process is still coming up — lands here.
+/// Returns whether the endpoint answered in time.
+pub fn wait_for_local_daemon() -> bool {
+    let deadline = Instant::now() + STARTUP_TIMEOUT;
+    loop {
+        if probe_local_daemon_version() {
+            return true;
+        }
+        if Instant::now() >= deadline {
+            return false;
+        }
+        std::thread::sleep(POLL_INTERVAL);
     }
 }
 
@@ -832,236 +497,8 @@ fn automatic_recovery_preserves_a_live_unresponsive_daemon() {
     assert!(preserve_live_daemon(None).is_ok());
 }
 
-#[track_caller]
-pub fn restart() -> anyhow::Result<()> {
-    let caller = std::panic::Location::caller();
-    log::warn!(
-        "daemon restart requested; recorded_pid={:?} caller={caller}; sessions will end",
-        pidfile::read()
-    );
-    stop();
-    let result = ensure_running();
-    match &result {
-        Ok(()) => log::info!(
-            "daemon restart completed; recorded_pid={:?}",
-            pidfile::read()
-        ),
-        Err(e) => log::error!("daemon restart failed: {e:#}"),
-    }
-    result
-}
-
-/// What the daemon listening again after a handoff turned out to be.
-enum HandoffReturn {
-    /// This build: the exec took.
-    Replaced(DaemonVersion),
-    /// It answers, but it is still the image we asked to go away.
-    CarriedOn(DaemonVersion),
-    /// It does not answer the version handshake at all, so there is no telling
-    /// what came back.
-    Mute,
-}
-
-/// Land what the handoff returned: the daemon to remember for feature checks,
-/// and what the restart prompt is left holding.
-///
-/// A replacement clears the record, and that is the step this function exists
-/// to make testable. The daemon the user was asked about is gone, so the reason
-/// to ask is gone with it — but the control link re-arms the prompt on every
-/// failed reconnect, and against a mismatched daemon every reconnect fails. By
-/// the time the dialog is answered the record has usually been set again behind
-/// it. Left standing, that arming outlives the restart it asked for, and the
-/// next window built asks all over again about a server that is already gone.
-///
-/// The reconnect that follows would eventually settle the record clean by
-/// itself, through `ensure_running`. Doing it here closes the gap in between,
-/// which is exactly wide enough for a window to open in.
-fn land_handoff_return(generation: u64, outcome: HandoffReturn) -> anyhow::Result<()> {
-    if generation != daemon_generation() {
-        anyhow::bail!("the daemon was replaced again while this handoff was landing");
-    }
-    match outcome {
-        HandoffReturn::Replaced(v) => {
-            note_local_daemon(Some(v));
-            settle_daemon_mismatch(None);
-            Ok(())
-        }
-        HandoffReturn::CarriedOn(v) => {
-            note_local_daemon(Some(v));
-            anyhow::bail!("the daemon is still running its old build")
-        }
-        HandoffReturn::Mute => {
-            note_local_daemon(None);
-            anyhow::bail!("the daemon that came back does not answer the version handshake")
-        }
-    }
-}
-
-fn judge_handoff_return(probe: VersionProbe) -> HandoffReturn {
-    match probe {
-        VersionProbe::Speaks(v) if v.build == env!("CARGO_PKG_VERSION") => {
-            HandoffReturn::Replaced(v)
-        }
-        VersionProbe::Speaks(v) => HandoffReturn::CarriedOn(v),
-        VersionProbe::Legacy | VersionProbe::Unresponsive => HandoffReturn::Mute,
-    }
-}
-
-/// Bring a daemon left behind by an in-place update onto this build, where
-/// that costs nothing the user would notice — and ask first where it would.
-///
-/// An update replaces the app and relaunches the GUI; the daemon keeps running
-/// from the old binary, by design, so the panes survive. On macOS that leaves
-/// more than stale code behind: the daemon is its own responsible process (see
-/// `responsibility`), and once the executable it started from has been
-/// replaced on disk, the system stops attributing its shells to tty7. Every
-/// Homebrew `node` or `python` in a pane gets `EHOSTUNREACH` on the local
-/// network until the daemon starts again from the installed binary.
-///
-/// A handoff is that start without the cost: same pid, same ptys, same shells,
-/// and the far side disclaims its responsibility afresh. So where the daemon
-/// advertises one, it is asked for as a matter of course rather than left to
-/// Settings — unless the daemon holds a pane the handoff would close, which is
-/// a native-SSH pane (see `handoff`). Ending someone's session unasked at
-/// launch is the one thing an update must not do, so that case is recorded
-/// for the next window to put to the user ([`take_deferred_adoption`]), with
-/// the same dialog Settings → Restart Server shows.
-///
-/// Everything else is left exactly as before — a daemon on this build already,
-/// one that predates the handoff, Windows, or a handoff that was refused — and
-/// that fallback is what Settings still offers the restart for. A protocol
-/// mismatch is excluded like [`local_daemon_stale_build`] excludes it: that
-/// one has its own prompt.
-pub fn adopt_this_build() -> anyhow::Result<()> {
-    // A debug build is someone's checkout, not an update: started against the
-    // live config it would re-exec the daemon serving their real sessions
-    // into `target/debug`, a binary the next build or worktree removal deletes.
-    if cfg!(debug_assertions) {
-        return Ok(());
-    }
-    let Some(build) = local_daemon_stale_build() else {
-        return Ok(());
-    };
-    if !local_daemon_supports(crate::daemon::protocol::FEATURE_HANDOFF) {
-        return Ok(());
-    }
-    if handoff_closes_panes() {
-        log::info!(
-            "daemon build {build} is not this build {}; it holds panes a handoff would close, \
-             so the window asks first",
-            env!("CARGO_PKG_VERSION")
-        );
-        if let Ok(mut slot) = DEFERRED_ADOPTION.lock() {
-            *slot = Some(build);
-        }
-        return Ok(());
-    }
-    log::info!(
-        "daemon build {build} is not this build {}; asking it to hand over in place",
-        env!("CARGO_PKG_VERSION")
-    );
-    hand_off()
-}
-
-static DEFERRED_ADOPTION: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
-
-/// The daemon build [`adopt_this_build`] stepped back from, for the next window
-/// to put to the user. Taken once: a dismissed dialog is an answer, and
-/// Settings keeps offering the restart.
-pub fn take_deferred_adoption() -> Option<String> {
-    DEFERRED_ADOPTION.lock().ok()?.take()
-}
-
-/// Whether the running daemon holds a live pane a handoff cannot carry.
-///
-/// The daemon decides that at the exec (`hand_over`), by whether the pane has a
-/// pty here; the client can see the same thing through `QueryProcs`, whose
-/// context says so (`local_pty`). "Yes" when the daemon cannot be asked or
-/// cannot say — a build from before the context existed — because a wrong
-/// "no" costs a session, and a wrong "yes" costs a dialog.
-fn handoff_closes_panes() -> bool {
-    let client = crate::client::PaneClient::local();
-    let Ok(panes) = client.list() else {
-        return true;
-    };
-    panes.iter().filter(|pane| pane.alive).any(|pane| {
-        client
-            .procs(pane.pane_id)
-            .ok()
-            .and_then(|procs| procs.context)
-            .is_none_or(|context| !context.local_pty)
-    })
-}
-
-/// Ask the running daemon to become this build without stopping.
-///
-/// It keeps its pid, its ptys and everything running on them; what it loses is
-/// this connection, which its new image has never heard of. So the reply to a
-/// handoff that worked is the socket closing, and an actual message back means
-/// it did not happen.
-///
-/// Callers that only want the daemon to be on the current build should treat a
-/// failure here as "fall back to [`restart`]": every reason this can fail — an
-/// older daemon that does not know the message, a platform with no `execve`, an
-/// exec that was refused — leaves the daemon exactly as it was, still serving.
-pub fn hand_off() -> anyhow::Result<()> {
-    use std::io::Write as _;
-
-    if !local_daemon_supports(crate::daemon::protocol::FEATURE_HANDOFF) {
-        anyhow::bail!("the running daemon cannot replace itself in place");
-    }
-    let exe = std::env::current_exe()
-        .map_err(|e| anyhow::anyhow!("could not locate own executable: {e}"))?;
-
-    let mut stream = transport::connect()?;
-    // Past this point the daemon may be replaced at any moment, so every probe
-    // already in flight is describing the image being retired. Moving the
-    // generation here rather than after the exec is what makes those verdicts
-    // land before this one does harmless.
-    daemon_generation_moved();
-    let generation = daemon_generation();
-    ClientMsg::Handoff { exe: exe.clone() }.encode(&mut stream)?;
-    stream.flush()?;
-
-    let _ = stream.set_read_timeout(Some(HANDOFF_TIMEOUT));
-    match crate::daemon::protocol::DaemonMsg::read(&mut stream) {
-        // The far end is the new image, which never had this socket.
-        Err(_) => {}
-        Ok(crate::daemon::protocol::DaemonMsg::Error(why)) => {
-            anyhow::bail!("the daemon refused to hand over: {why}")
-        }
-        Ok(other) => anyhow::bail!("unexpected daemon reply to Handoff: {other:?}"),
-    }
-    drop(stream);
-
-    // The socket is rebound by the new image a moment after the exec. Until it
-    // is, connecting fails the same way it would against no daemon at all —
-    // which is exactly what `ensure_running` would misread as "start another
-    // one", so the wait belongs here rather than there.
-    let deadline = Instant::now() + STARTUP_TIMEOUT;
-    loop {
-        if let Ok(mut stream) = transport::connect() {
-            return land_handoff_return(
-                generation,
-                judge_handoff_return(query_daemon_version(&mut stream)),
-            );
-        }
-        if Instant::now() >= deadline {
-            anyhow::bail!(
-                "the daemon did not start listening again at {} within {:?}{}",
-                transport::endpoint_display(),
-                STARTUP_TIMEOUT,
-                seat_holder_note()
-            );
-        }
-        std::thread::sleep(POLL_INTERVAL);
-    }
-}
-
 pub fn stop() {
     use std::io::Write as _;
-
-    daemon_generation_moved();
 
     // Read the pid before asking the daemon to die: the endpoint disappearing
     // is not the same event as the process releasing its image — the gap
@@ -1436,7 +873,6 @@ fn wait_until_images_unlocked(dir: &Path, deadline: Instant) -> Result<(), Strin
 fn reap_recorded_daemon(_recorded: Option<u32>) {}
 
 fn spawn_detached() -> anyhow::Result<()> {
-    daemon_generation_moved();
     let exe = std::env::current_exe()
         .map_err(|e| anyhow::anyhow!("could not locate own executable: {e}"))?;
 
@@ -1965,7 +1401,6 @@ mod exe_name_tests {
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
-    use crate::daemon::control::CONTROL_VERSION;
     use std::io::ErrorKind;
     use std::os::unix::net::UnixStream;
 
@@ -2130,84 +1565,6 @@ mod tests {
         drop(daemon);
     }
 
-    /// A control server on one end of a pair, answering the handshake with
-    /// `control_version` and nothing else.
-    fn control_peer_speaking(
-        version: u32,
-        build: &'static str,
-    ) -> (UnixStream, std::thread::JoinHandle<()>) {
-        use crate::daemon::control::{ControlClientMsg, ControlHelloOk, ControlServerMsg};
-
-        let (client, mut server) = UnixStream::pair().unwrap();
-        let joined = std::thread::spawn(move || {
-            let _ = ControlClientMsg::read(&mut server);
-            let _ = ControlServerMsg::HelloOk(ControlHelloOk {
-                control_version: version,
-                protocol_version: PROTOCOL_VERSION,
-                build: build.to_string(),
-                separator: '/',
-                home: "/home/test".into(),
-                features: Vec::new(),
-                instance: "test".into(),
-            })
-            .encode(&mut server);
-        });
-        (client, joined)
-    }
-
-    #[test]
-    fn an_older_control_dialect_is_named_even_though_the_pane_protocol_agrees() {
-        let (client, peer) = control_peer_speaking(CONTROL_VERSION - 1, "26.7.7-nightly");
-        let DialectAnswer::Refuses(refusal) = dialect_of(&client) else {
-            panic!("a dialect a version behind is a mismatch")
-        };
-        assert_eq!(refusal.peer, CONTROL_VERSION - 1);
-        assert_eq!(refusal.ours, CONTROL_VERSION);
-        assert_eq!(
-            refusal.peer_build, "26.7.7-nightly",
-            "the prompt names the build the user has to restart"
-        );
-        peer.join().unwrap();
-    }
-
-    /// A daemon left behind by a *newer* build is just as unreachable, and the
-    /// refusal has to carry which side is ahead — the prompt reads the two
-    /// numbers to decide whether to tell the user to restart or to update.
-    #[test]
-    fn a_newer_control_dialect_is_a_mismatch_too_and_says_which_side_is_ahead() {
-        let (client, peer) = control_peer_speaking(CONTROL_VERSION + 1, "26.9.0-nightly");
-        let DialectAnswer::Refuses(refusal) = dialect_of(&client) else {
-            panic!("a dialect a version ahead is a mismatch")
-        };
-        assert!(
-            refusal.peer > refusal.ours,
-            "the peer is ahead and the refusal must show it: {refusal:?}"
-        );
-        peer.join().unwrap();
-    }
-
-    #[test]
-    fn a_server_of_our_own_dialect_is_not_a_mismatch() {
-        let (client, peer) = control_peer_speaking(CONTROL_VERSION, "26.8.2-nightly");
-        assert!(
-            matches!(dialect_of(&client), DialectAnswer::Agrees),
-            "a server that answered with our own number is the one answer that clears the record"
-        );
-        peer.join().unwrap();
-    }
-
-    #[test]
-    fn a_control_socket_that_says_nothing_is_left_alone() {
-        let (client, peer) = UnixStream::pair().unwrap();
-        client.set_read_timeout(Some(HANDSHAKE_TIMEOUT)).unwrap();
-        assert!(
-            matches!(dialect_of(&client), DialectAnswer::Silent),
-            "a server still coming up must be reported as neither the wrong version nor \
-             the right one — reading it as agreement is what wipes a live refusal"
-        );
-        drop(peer);
-    }
-
     #[test]
     fn connect_to_stale_socket_path_fails() {
         let dir = std::env::temp_dir().join(format!("tty7-spawn-test-{}", std::process::id()));
@@ -2222,329 +1579,4 @@ mod tests {
     }
 }
 
-#[cfg(test)]
-mod mismatch_record_tests {
-    use super::*;
-    use crate::daemon::control::DialectRefusal;
 
-    fn answering(protocol: u32, build: &str) -> VersionProbe {
-        VersionProbe::Speaks(DaemonVersion {
-            protocol,
-            build: build.to_string(),
-            features: Vec::new(),
-            instance: "test-instance".to_string(),
-        })
-    }
-
-    fn agrees() -> DialectAnswer {
-        DialectAnswer::Agrees
-    }
-
-    fn refuses() -> DialectAnswer {
-        DialectAnswer::Refuses(DialectRefusal {
-            peer_build: "26.8.4-nightly.202608251825".to_string(),
-            peer: 7,
-            ours: 8,
-        })
-    }
-
-    fn says_nothing() -> DialectAnswer {
-        DialectAnswer::Silent
-    }
-
-    /// The record says what the daemon running *now* is, so a clean probe has
-    /// to be able to overturn it — not merely decline to add to it.
-    ///
-    /// The prompt is armed from `ensure_running`, and `ensure_running` is the
-    /// first thing every control-link reconnect attempt does. A mismatched
-    /// daemon fails that connect, so the link backs off and retries, arming the
-    /// prompt again each time round — including in the seconds the user spends
-    /// reading the dialog it already opened. Restart the daemon and it is fine,
-    /// but that last arming outlived the restart, and the next window built
-    /// took it and asked a second time about a server that no longer exists.
-    #[test]
-    fn a_probe_that_finds_the_daemon_ours_overturns_an_earlier_mismatch() {
-        let verdict = judge_probe(answering(PROTOCOL_VERSION, "1.0.0"), agrees)
-            .expect("a daemon that answers the handshake is not a stale endpoint");
-        assert!(
-            matches!(verdict.mismatch, MismatchVerdict::Clear),
-            "a daemon that agrees on both versions must wipe the record, not leave \
-             an earlier probe's verdict standing"
-        );
-    }
-
-    /// The half of the handshake that lives on the other socket. Panes work,
-    /// every machine-tree call is refused, and the window opens with no tabs.
-    #[test]
-    fn a_refused_control_dialect_is_a_mismatch_even_when_the_protocol_agrees() {
-        let verdict = judge_probe(answering(PROTOCOL_VERSION, "old"), refuses)
-            .expect("the daemon answered; it is not stale");
-        assert!(
-            matches!(verdict.mismatch, MismatchVerdict::Found(DaemonMismatch::Dialect(r)) if r.peer == 7),
-            "the dialect refusal has to reach the prompt, carrying the peer's number"
-        );
-    }
-
-    /// The other half of the same socket: it did not answer at all.
-    ///
-    /// Not a mismatch and not a clean bill either. Reading silence as agreement
-    /// is how a dialect refusal that a control link had already met gets wiped
-    /// by a probe that merely failed to ask, leaving the next window to open
-    /// empty with nothing on screen to explain it.
-    #[test]
-    fn a_silent_control_socket_leaves_an_earlier_verdict_standing() {
-        let verdict = judge_probe(answering(PROTOCOL_VERSION, "old"), says_nothing)
-            .expect("the pane endpoint answered; it is not stale");
-        assert!(
-            matches!(verdict.mismatch, MismatchVerdict::Unchanged),
-            "a control socket that never answered has agreed to nothing"
-        );
-        assert!(
-            verdict.version.is_some(),
-            "the pane protocol still answered, so the daemon is still the one to \
-             remember for feature checks"
-        );
-    }
-
-    /// A build that differs is not by itself a mismatch: its panes still speak
-    /// this protocol, and killing them to even up a version string is the
-    /// upgrade that costs the user their session for nothing.
-    #[test]
-    fn a_different_build_on_the_agreed_protocol_is_not_a_mismatch() {
-        let verdict = judge_probe(
-            answering(PROTOCOL_VERSION, "26.8.4-nightly.202608251825"),
-            agrees,
-        )
-        .expect("the daemon answered; it is not stale");
-        assert!(
-            matches!(verdict.mismatch, MismatchVerdict::Clear),
-            "only the version numbers decide; a build string that differs is left alone"
-        );
-    }
-
-    #[test]
-    fn a_disagreeing_pane_protocol_is_a_mismatch() {
-        let verdict = judge_probe(answering(PROTOCOL_VERSION + 1, "newer"), agrees)
-            .expect("the daemon answered; it is not stale");
-        assert!(
-            matches!(&verdict.mismatch, MismatchVerdict::Found(DaemonMismatch::Protocol(Some(v))) if v.protocol == PROTOCOL_VERSION + 1),
-            "the prompt needs the peer's protocol number to say what it found"
-        );
-        assert!(
-            verdict.version.is_some(),
-            "a mismatched daemon is still the daemon to remember for feature checks"
-        );
-    }
-
-    #[test]
-    fn a_daemon_from_before_versioning_is_a_mismatch_with_nothing_to_report() {
-        let verdict = judge_probe(VersionProbe::Legacy, agrees)
-            .expect("it answered, just not with a version");
-        assert!(matches!(
-            verdict.mismatch,
-            MismatchVerdict::Found(DaemonMismatch::Protocol(None))
-        ));
-        assert!(
-            verdict.version.is_none(),
-            "there is no version to remember from a daemon that reports none"
-        );
-    }
-
-    /// Not a mismatch — nothing to put to the user. The endpoint is stale and
-    /// the caller reaps it.
-    #[test]
-    fn a_daemon_that_does_not_answer_is_stale_rather_than_mismatched() {
-        assert!(judge_probe(VersionProbe::Unresponsive, agrees).is_none());
-    }
-
-    /// The dialect costs a second connect, so it is only worth asking once the
-    /// pane protocol has agreed — on a protocol mismatch the restart is already
-    /// decided.
-    #[test]
-    fn the_control_dialect_is_only_asked_once_the_pane_protocol_agrees() {
-        let asked = std::cell::Cell::new(false);
-        let _ = judge_probe(answering(PROTOCOL_VERSION + 1, "newer"), || {
-            asked.set(true);
-            DialectAnswer::Agrees
-        });
-        assert!(
-            !asked.get(),
-            "a daemon already known to be mismatched must not be probed a second time"
-        );
-    }
-
-    #[test]
-    fn a_handoff_that_returns_this_build_is_a_replacement() {
-        let outcome = judge_handoff_return(answering(PROTOCOL_VERSION, env!("CARGO_PKG_VERSION")));
-        assert!(matches!(outcome, HandoffReturn::Replaced(_)));
-    }
-
-    /// The exec did not take. Same process, same old image — and the caller
-    /// reports the failure rather than pretending the upgrade happened.
-    #[test]
-    fn a_handoff_that_returns_the_old_build_is_not_a_replacement() {
-        let outcome =
-            judge_handoff_return(answering(PROTOCOL_VERSION, "26.8.4-nightly.202608251825"));
-        assert!(matches!(outcome, HandoffReturn::CarriedOn(_)));
-    }
-
-    #[test]
-    fn a_handoff_that_returns_something_mute_is_neither() {
-        assert!(matches!(
-            judge_handoff_return(VersionProbe::Legacy),
-            HandoffReturn::Mute
-        ));
-        assert!(matches!(
-            judge_handoff_return(VersionProbe::Unresponsive),
-            HandoffReturn::Mute
-        ));
-    }
-
-    /// The verdict actually reaching the global record, which is the step the
-    /// pure judgement above cannot cover.
-    ///
-    /// One test for the whole sequence on purpose: the record is process-global
-    /// and Rust runs tests in this binary side by side, so splitting these into
-    /// separate `#[test]`s would let them overwrite each other's state.
-    #[test]
-    fn a_clean_verdict_wipes_what_an_earlier_one_recorded() {
-        settle_daemon_mismatch(Some(DaemonMismatch::Protocol(None)));
-        assert!(
-            take_mismatched_daemon().is_some(),
-            "a recorded mismatch is there for the next window to take"
-        );
-
-        settle_daemon_mismatch(Some(DaemonMismatch::Protocol(None)));
-        settle_daemon_mismatch(None);
-        assert!(
-            take_mismatched_daemon().is_none(),
-            "a clean probe after a mismatched one must leave nothing for a window to \
-             prompt about — this is the second, bogus dialog"
-        );
-
-        // The restart the user actually asked for. The record here is the one
-        // the reconnect loop set again while the dialog was on screen; landing
-        // the handoff has to take it away, or it outlives the daemon it
-        // describes and the next window opened prompts about a dead server.
-        note_daemon_mismatch(DaemonMismatch::Protocol(None));
-        land_handoff_return(
-            daemon_generation(),
-            HandoffReturn::Replaced(DaemonVersion {
-                protocol: PROTOCOL_VERSION,
-                build: env!("CARGO_PKG_VERSION").to_string(),
-                features: Vec::new(),
-                instance: "replacement".to_string(),
-            }),
-        )
-        .expect("a daemon that came back as this build is a successful handoff");
-        assert!(
-            take_mismatched_daemon().is_none(),
-            "the daemon the prompt described has been replaced; nothing is left to ask"
-        );
-
-        // The other restart, the one for a daemon too old to hand off: `stop()`
-        // and a fresh spawn, landed through the same verdict the
-        // already-running branch uses. Nothing else on that path touches the
-        // record, so without this the prompt the user just answered comes back
-        // about the daemon they killed.
-        note_daemon_mismatch(DaemonMismatch::Protocol(None));
-        land_probe(
-            daemon_generation(),
-            judge_probe(
-                answering(PROTOCOL_VERSION, env!("CARGO_PKG_VERSION")),
-                agrees,
-            )
-            .expect("the freshly spawned daemon answered its own handshake"),
-        );
-        assert!(
-            take_mismatched_daemon().is_none(),
-            "the daemon the prompt described was stopped and replaced; nothing is left to ask"
-        );
-
-        // A verdict about a daemon that has since been replaced is not written
-        // at all. This is the reconnect that connected before the handoff and
-        // came back after it: without the stamp it re-arms the prompt about a
-        // process the user has already replaced, and the fix above closes only
-        // the gap it can see.
-        let taken_before = daemon_generation();
-        daemon_generation_moved();
-        land_probe(
-            taken_before,
-            judge_probe(
-                answering(PROTOCOL_VERSION + 1, "the daemon that was"),
-                agrees,
-            )
-            .expect("the outgoing daemon answered, late"),
-        );
-        assert!(
-            take_mismatched_daemon().is_none(),
-            "a verdict about a replaced daemon must not reach the prompt"
-        );
-
-        // And the same both ways round: a late *clean* verdict about a daemon
-        // that has since been replaced must not wipe what the current one left.
-        note_daemon_mismatch(DaemonMismatch::Protocol(None));
-        let taken_before = daemon_generation();
-        daemon_generation_moved();
-        land_probe(
-            taken_before,
-            judge_probe(
-                answering(PROTOCOL_VERSION, env!("CARGO_PKG_VERSION")),
-                agrees,
-            )
-            .expect("the outgoing daemon answered, late"),
-        );
-        assert!(
-            take_mismatched_daemon().is_some(),
-            "a stale clean verdict says nothing about the daemon running now"
-        );
-
-        // A handoff that did not take leaves the daemon exactly as it was, so
-        // the record describing it stays — the user still needs the offer.
-        note_daemon_mismatch(DaemonMismatch::Protocol(None));
-        assert!(
-            land_handoff_return(
-                daemon_generation(),
-                HandoffReturn::CarriedOn(DaemonVersion {
-                    protocol: PROTOCOL_VERSION,
-                    build: "26.8.4-nightly.202608251825".to_string(),
-                    features: Vec::new(),
-                    instance: "survivor".to_string(),
-                })
-            )
-            .is_err(),
-            "a daemon still on its old build is a handoff that failed"
-        );
-        assert!(
-            take_mismatched_daemon().is_some(),
-            "the mismatched daemon is still running, so the prompt still has something to say"
-        );
-
-        // The palette's "already up to date" reads both records, and only a
-        // daemon known to be this build — with nothing waiting to be put to
-        // the user — counts.
-        let this_build = |build: &str| DaemonVersion {
-            protocol: PROTOCOL_VERSION,
-            build: build.to_string(),
-            features: Vec::new(),
-            instance: "current".to_string(),
-        };
-        note_local_daemon(Some(this_build(env!("CARGO_PKG_VERSION"))));
-        assert!(local_daemon_is_this_build());
-
-        note_daemon_mismatch(DaemonMismatch::Protocol(None));
-        assert!(
-            !local_daemon_is_this_build(),
-            "a mismatch waiting for the user is not a current daemon, whatever build it named"
-        );
-        take_mismatched_daemon();
-
-        note_local_daemon(Some(this_build("26.1.0")));
-        assert!(!local_daemon_is_this_build(), "the in-place update case");
-        note_local_daemon(None);
-        assert!(
-            !local_daemon_is_this_build(),
-            "a daemon never probed is not proven current"
-        );
-    }
-}

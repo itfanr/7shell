@@ -332,11 +332,24 @@ macro_rules! startup_note {
 }
 
 pub fn run_daemon() -> anyhow::Result<()> {
-    #[cfg(unix)]
-    raise_open_file_limit();
-    let result = run_daemon_inner();
+    let result = run_server(None, false);
     if let Err(e) = &result {
         log::error!("daemon exited with error: {e:#}");
+    }
+    result
+}
+
+/// Serve panes from a thread inside the GUI process.
+///
+/// `seat` is the singleton claim the GUI took on its main thread, before any
+/// window existed, so a racing second launch sees the seat as taken and hands
+/// its open request to this process instead of starting beside it. The loop is
+/// the ordinary daemon loop — same endpoints, same protocol, same sweeps —
+/// with only the pieces that existed for a separate process left out.
+pub fn run_embedded(seat: Option<crate::daemon::singleton::Singleton>) -> anyhow::Result<()> {
+    let result = run_server(seat, true);
+    if let Err(e) = &result {
+        log::error!("embedded server exited with error: {e:#}");
     }
     result
 }
@@ -387,20 +400,36 @@ fn raise_open_file_limit() {
     }
 }
 
-fn run_daemon_inner() -> anyhow::Result<()> {
+/// `embedded` leaves out the two startup pieces that only existed for a
+/// daemon another process would launch: the unix handoff check (a GUI process
+/// has no handoff parent) and the stderr capture (the GUI already installed
+/// its own logging before this runs).
+fn run_server(
+    seat: Option<crate::daemon::singleton::Singleton>,
+    embedded: bool,
+) -> anyhow::Result<()> {
+    #[cfg(unix)]
+    raise_open_file_limit();
     // First, before a handoff is adopted: the re-exec keeps every inherited
     // descriptor open, and adopting one marks it close-on-exec again.
     #[cfg(target_os = "macos")]
     crate::daemon::responsibility::disclaim_inherited();
 
-    if let Err(e) = crate::core::logfile::capture_stderr() {
-        log::warn!("could not capture daemon stderr: {e}");
-    }
-    log::info!("daemon starting; version={}", env!("CARGO_PKG_VERSION"));
+    if embedded {
+        log::info!(
+            "embedded server starting; version={}",
+            env!("CARGO_PKG_VERSION")
+        );
+    } else {
+        if let Err(e) = crate::core::logfile::capture_stderr() {
+            log::warn!("could not capture daemon stderr: {e}");
+        }
+        log::info!("daemon starting; version={}", env!("CARGO_PKG_VERSION"));
 
-    #[cfg(unix)]
-    if let Some(inheritance) = crate::daemon::handoff::requested() {
-        return run_adopting(inheritance);
+        #[cfg(unix)]
+        if let Some(inheritance) = crate::daemon::handoff::requested() {
+            return run_adopting(inheritance);
+        }
     }
 
     // Before either endpoint, and before the machine tree is opened. Whoever
@@ -412,18 +441,21 @@ fn run_daemon_inner() -> anyhow::Result<()> {
     // panes on one socket, an empty pane registry answering the machine tree on
     // the other. That is how a workspace switch came to rebuild live sessions:
     // no error anywhere, just every pane reading as dead. See `singleton`.
-    let _seat = match crate::daemon::singleton::claim() {
-        crate::daemon::singleton::Claim::Held(seat) => Some(seat),
-        crate::daemon::singleton::Claim::Taken => {
-            log::info!("another server already serves this config dir; exiting");
-            startup_note!("tty7-server: another server already serves this config dir; exiting");
-            return Ok(());
-        }
-        crate::daemon::singleton::Claim::Unavailable(why) => {
-            log::warn!("starting without the single-server lock: {why}");
-            startup_note!("tty7-server: starting without the single-server lock ({why})");
-            None
-        }
+    let _seat = match seat {
+        Some(seat) => Some(seat),
+        None => match crate::daemon::singleton::claim() {
+            crate::daemon::singleton::Claim::Held(seat) => Some(seat),
+            crate::daemon::singleton::Claim::Taken => {
+                log::info!("another server already serves this config dir; exiting");
+                startup_note!("tty7-server: another server already serves this config dir; exiting");
+                return Ok(());
+            }
+            crate::daemon::singleton::Claim::Unavailable(why) => {
+                log::warn!("starting without the single-server lock: {why}");
+                startup_note!("tty7-server: starting without the single-server lock ({why})");
+                None
+            }
+        },
     };
 
     let registry = Arc::new(Registry::new());

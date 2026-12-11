@@ -557,17 +557,17 @@ impl RemoteTerminal {
             Ok(term) => Ok(term),
             Err(first_err) if daemon_not_listening(&first_err) => {
                 log::warn!(
-                    "local daemon unavailable during spawn; attempting recovery: {first_err:#}"
+                    "local daemon unavailable during spawn; waiting for the embedded server: {first_err:#}"
                 );
-                if let Err(start_err) = crate::daemon::spawn::ensure_running() {
+                if !crate::daemon::spawn::wait_for_local_daemon() {
                     return Err(anyhow::anyhow!(
-                        "daemon not running ({first_err}); starting one failed: {start_err}"
+                        "daemon not running ({first_err}); it never started answering"
                     ));
                 }
                 Self::spawn_once(route, size, cell_w, cell_h, retry_cwd, retry_shell, retry_owner, retry_restore)
                     .map_err(|second_err| {
                         anyhow::anyhow!(
-                            "daemon not running ({first_err}); started one but Spawn still failed: {second_err}"
+                            "daemon not running ({first_err}); server answering but Spawn still failed: {second_err}"
                         )
                     })
             }
@@ -577,9 +577,9 @@ impl RemoteTerminal {
                 log::warn!(
                     "spawn connection ended before reply; probing daemon without forcing a restart: {first_err:#}"
                 );
-                if let Err(restart_err) = crate::daemon::spawn::ensure_running() {
+                if !crate::daemon::spawn::wait_for_local_daemon() {
                     return Err(anyhow::anyhow!(
-                        "daemon disconnected before Spawn reply ({first_err}); recovery failed: {restart_err}"
+                        "daemon disconnected before Spawn reply ({first_err}); it never answered again"
                     ));
                 }
                 Self::spawn_once(route, size, cell_w, cell_h, retry_cwd, retry_shell, retry_owner, retry_restore).map_err(|second_err| {
@@ -1891,9 +1891,9 @@ impl RemoteTerminal {
                 log::warn!(
                     "spawn connection ended before reply; probing daemon without forcing a restart: {first_err:#}"
                 );
-                if let Err(restart_err) = crate::daemon::spawn::ensure_running() {
+                if !crate::daemon::spawn::wait_for_local_daemon() {
                     return Err(anyhow::anyhow!(
-                        "daemon disconnected before SpawnNativeSsh reply ({first_err}); recovery failed: {restart_err}"
+                        "daemon disconnected before SpawnNativeSsh reply ({first_err}); it never answered again"
                     ));
                 }
                 Self::spawn_native_ssh_once(size, cell_w, cell_h, remote_start_dir, spec).map_err(|second_err| {
