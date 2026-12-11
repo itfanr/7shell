@@ -238,13 +238,6 @@ pub enum ControlRequest {
         id: u64,
     },
 
-    WorkspaceAttach {
-        id: String,
-    },
-    WorkspaceDetach {
-        id: String,
-    },
-
     GuiOpen {
         path: Option<String>,
         /// A workspace that already exists on this machine, for the GUI to
@@ -441,7 +434,6 @@ impl ControlRequest {
             // so a search that ran long still gets to say what it found.
             SearchContent { .. } => Duration::from_secs(30),
             Shells => Duration::from_secs(20),
-            WorkspaceAttach { .. } | WorkspaceDetach { .. } => Duration::from_secs(10),
             GuiOpen { .. } => Duration::from_secs(5),
             MachineGet
             | WorkspaceTree { .. }
@@ -511,9 +503,6 @@ pub enum ReplyOk {
     ContentHits(ContentResults),
     WatchId(u64),
     Shells(ShellInventory),
-    Attached {
-        took_over_from: Option<String>,
-    },
     MachineTree(Box<Machine>),
     WorkspaceTree(Box<crate::core::machine::Workspace>),
     TabTree(Box<Tab>),
@@ -615,10 +604,6 @@ pub enum ControlEvent {
     PaneExited {
         pane_id: u64,
         code: Option<i32>,
-    },
-    Preempted {
-        workspace: String,
-        by: String,
     },
     GuiOpen {
         path: Option<String>,
@@ -1739,10 +1724,6 @@ mod tests {
                 pane_id: 9,
                 code: None,
             },
-            ControlEvent::Preempted {
-                workspace: "w1".into(),
-                by: "other-laptop".into(),
-            },
             ControlEvent::GuiOpen {
                 path: Some("/home/me/proj".into()),
                 workspace: Some(WorkspaceId::new()),
@@ -2712,9 +2693,9 @@ mod tests {
                 }
                 other => panic!("unexpected message {other:?}"),
             }
-            ControlServerMsg::Event(ControlEvent::Preempted {
-                workspace: "w1".into(),
-                by: "other".into(),
+            ControlServerMsg::Event(ControlEvent::PaneExited {
+                pane_id: 9,
+                code: None,
             })
             .encode(&mut sock)
             .unwrap();
@@ -2734,9 +2715,9 @@ mod tests {
                     paths: vec!["/a".into()]
                 },
                 ControlEvent::WatchOverflow { id: 1 },
-                ControlEvent::Preempted {
-                    workspace: "w1".into(),
-                    by: "other".into()
+                ControlEvent::PaneExited {
+                    pane_id: 9,
+                    code: None
                 },
             ]
         );

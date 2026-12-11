@@ -269,7 +269,6 @@ impl Tty7App {
             );
         }
 
-        let status = self.render_takeover_strip(cx);
         let failure = self.startup_error.clone().map(|text| {
             div()
                 .max_w(px(420.))
@@ -296,7 +295,6 @@ impl Tty7App {
             }))
             .child(logo)
             .children(failure)
-            .children(status)
             .child(list)
             .with_animation(
                 "home-fade-in",
