@@ -1281,9 +1281,6 @@ pub(crate) fn sync_window(app: &Tty7App, cx: &mut App) {
     if !cx.has_global::<crate::core::session::WorkspaceStore>() {
         return;
     }
-    if crate::ui::local_link::LocalLink::is_preempted(cx, client_ws) {
-        return;
-    }
     let showing: Vec<TabId> = app.tabs.iter().map(|t| t.tree_id.get()).collect();
     if let Some(adopt) = take_rehydrate(cx, client_ws, &showing) {
         // The app is mid-update here, so the tabs it knows it is showing come
@@ -1471,19 +1468,6 @@ fn adopt_tab_ids(app: &Tty7App, cx: &App) {
         };
         tab.tree_id.set(matched.id);
     }
-}
-
-pub(crate) fn on_preempted(cx: &mut App, client_ws: WorkspaceId) {
-    clear_queue(cx, client_ws);
-    let Some(state) = cx.default_global::<TreeSync>().windows.get_mut(&client_ws) else {
-        return;
-    };
-    state.sync = SyncPhase::Unprimed {
-        dirty: false,
-        priming: false,
-    };
-    state.informed = false;
-    state.epoch += 1;
 }
 
 pub(crate) fn forget(cx: &mut App, client_ws: WorkspaceId) {
@@ -2311,9 +2295,8 @@ fn hydrate_with(cx: &mut App, client_ws: WorkspaceId, adopt: Adopt, showing: Vec
         state.owed_over = showing;
         if adopt == Adopt::Replace {
             // A `Replace` is the statement that this window no longer speaks
-            // for its workspace, so the licence to prune goes with it — the
-            // same move `on_preempted` makes, for the same reason. Only a pull
-            // that lands hands it back (`settle_hydration`).
+            // for its workspace, so the licence to prune goes with it. Only a
+            // pull that lands hands it back (`settle_hydration`).
             //
             // Without this, a `Replace` that failed and was then abandoned left
             // a window that had never seen the layout still authorised to diff
@@ -2682,29 +2665,6 @@ fn settle_hydration(
     };
     let host = WorkspaceStore::host_of(cx, client_ws);
     let machine_ws = tree_workspace_id(cx, client_ws);
-    // A workspace on this computer that another client is driving keeps its
-    // panes to that client: attaching to them here, even for the moment before
-    // the takeover is noticed, would resize them under it. A window restored or
-    // reconnected onto one opens taken over instead, with Take Back.
-    if host.is_local() {
-        let holder = machine
-            .workspaces
-            .iter()
-            .find(|w| w.id == machine_ws)
-            .and_then(|w| w.attachment.as_ref())
-            .map(|a| a.hostname.clone());
-        if !crate::ui::local_link::LocalLink::hydration_may_proceed(
-            cx,
-            client_ws,
-            holder.as_deref(),
-        ) {
-            crate::ui::machine_mirror::MachineMirrors::install(cx, host, machine);
-            // Unprimed and not priming: the window speaks for nothing until a
-            // Take Back rebuilds it from the tree.
-            on_preempted(cx, client_ws);
-            return false;
-        }
-    }
     // What the tree that is about to be installed calls this workspace, which
     // for a pull that had to create it is the name that create proposed.
     let answered = machine
@@ -2913,11 +2873,6 @@ pub(crate) fn on_layout_delta(cx: &mut App, host: HostId, key: &str, delta: Layo
         return;
     };
 
-    if crate::ui::local_link::LocalLink::is_preempted(cx, client_ws) {
-        on_preempted(cx, client_ws);
-        return;
-    }
-
     if matches!(delta, LayoutDelta::WorkspaceDeleted) {
         on_workspace_deleted(cx, client_ws);
         return;
@@ -3083,11 +3038,6 @@ pub(crate) fn note_instance(seen: &mut String, instance: &str) -> bool {
 pub(crate) fn resync_local_windows_from_tree(cx: &mut App) {
     for (workspace, _) in crate::ui::windows::WindowRegistry::open_windows(cx) {
         if WorkspaceStore::host_of(cx, workspace) != HostId::LOCAL {
-            continue;
-        }
-        // Taken over: its panes belong to another client, and only a Take
-        // Back rebuilds it.
-        if crate::ui::local_link::LocalLink::is_preempted(cx, workspace) {
             continue;
         }
         resync_window_from_tree(cx, workspace);
@@ -3916,42 +3866,6 @@ mod tests {
                 .unwrap()
                 .sync = SyncPhase::Primed(WsMirror::default());
             assert!(!park_command_while_pulling(cx, ws, &path, "./build.sh"));
-        });
-    }
-
-    #[gpui::test]
-    fn preemption_drops_the_mirror_the_queue_and_the_informed_licence(
-        cx: &mut gpui::TestAppContext,
-    ) {
-        cx.update(|cx| {
-            let ws = WorkspaceId::new();
-            {
-                let state = cx
-                    .default_global::<TreeSync>()
-                    .windows
-                    .entry(ws)
-                    .or_default();
-                state.sync = SyncPhase::Primed(WsMirror::default());
-                state.informed = true;
-                state.queue.push_back(ControlRequest::Ping);
-            }
-            on_preempted(cx, ws);
-            let state = &cx.default_global::<TreeSync>().windows[&ws];
-            assert!(matches!(
-                state.sync,
-                SyncPhase::Unprimed {
-                    dirty: false,
-                    priming: false,
-                }
-            ));
-            assert!(
-                state.queue.is_empty(),
-                "queued ops belong to the lost session"
-            );
-            assert!(
-                !state.informed,
-                "the licence to prune must not survive a takeover"
-            );
         });
     }
 

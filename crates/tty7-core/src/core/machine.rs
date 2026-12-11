@@ -105,30 +105,6 @@ pub struct Machine {
     pub panes: Vec<PaneRecord>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Attachment {
-    /// Proof that a connection is the one holding the workspace, so it stays
-    /// between that connection and the server: it goes over no wire and onto
-    /// no disk. A peer asking who holds a workspace gets the name and the
-    /// time, never the means to pose as them.
-    #[serde(skip)]
-    pub token: String,
-    #[serde(default)]
-    pub hostname: String,
-    #[serde(default)]
-    pub since: u64,
-}
-
-impl Attachment {
-    pub fn new(token: impl Into<String>, hostname: impl Into<String>) -> Attachment {
-        Attachment {
-            token: token.into(),
-            hostname: hostname.into(),
-            since: unix_now(),
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Workspace {
     #[serde(default)]
@@ -141,12 +117,6 @@ pub struct Workspace {
     pub tabs: Vec<Tab>,
     #[serde(default)]
     pub active_tab: Option<TabId>,
-    /// Who is holding this workspace right now. Answered over the wire so a
-    /// peer can see the workspace is spoken for, but stripped before the
-    /// document is written: an attachment belongs to a live connection, and
-    /// one read back at boot would name a holder that no longer exists.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub attachment: Option<Attachment>,
     /// The workspace's pinned sidebar groups and which groups are folded.
     /// Kept here, beside the tabs that point into it, so every window onto
     /// the workspace draws the same groups in the same order.
@@ -216,7 +186,6 @@ impl Default for Workspace {
             last_active: unix_now(),
             tabs: Vec::new(),
             active_tab: None,
-            attachment: None,
             groups: WorkspaceGroups::default(),
             closed: Vec::new(),
         }
@@ -1324,33 +1293,6 @@ impl MachineStore {
         }
     }
 
-    pub fn attach(&self, workspace: WorkspaceId, who: Attachment) -> Option<Attachment> {
-        let mut m = self.locked();
-        let ws = m.workspaces.iter_mut().find(|w| w.id == workspace)?;
-        ws.attachment.replace(who)
-    }
-
-    pub fn attachment(&self, workspace: WorkspaceId) -> Option<Attachment> {
-        self.locked()
-            .workspaces
-            .iter()
-            .find(|w| w.id == workspace)
-            .and_then(|w| w.attachment.clone())
-    }
-
-    pub fn detach(&self, workspace: WorkspaceId, token: &str) -> bool {
-        let mut m = self.locked();
-        let Some(ws) = m.workspaces.iter_mut().find(|w| w.id == workspace) else {
-            return false;
-        };
-        if ws.attachment.as_ref().is_some_and(|a| a.token == token) {
-            ws.attachment = None;
-            true
-        } else {
-            false
-        }
-    }
-
     pub fn subscribe(self: &Arc<Self>, f: Notify) -> Subscription {
         let id = SubscriberId(self.next_subscriber.fetch_add(1, Ordering::Relaxed));
         self.subscribers
@@ -1454,11 +1396,7 @@ impl MachineStore {
     }
 
     fn persist(&self, m: &Machine) -> io::Result<()> {
-        let mut doc = m.clone();
-        for ws in &mut doc.workspaces {
-            ws.attachment = None;
-        }
-        let bytes = serde_json::to_vec_pretty(&doc).map_err(io::Error::other)?;
+        let bytes = serde_json::to_vec_pretty(m).map_err(io::Error::other)?;
         if let Some(parent) = self.path.parent() {
             std::fs::create_dir_all(parent)?;
         }
@@ -2711,59 +2649,6 @@ mod tests {
             Some("/observed/here")
         );
         withdraw_observations();
-    }
-
-    #[test]
-    fn attachments_takeover_and_are_never_persisted() {
-        let (store, dir, ws, _tab) = store_with_tab();
-        assert_eq!(store.attachment(ws), None);
-
-        let laptop = Attachment::new("tok-1", "laptop");
-        assert_eq!(store.attach(ws, laptop.clone()), None);
-        let desktop = Attachment::new("tok-2", "desktop");
-        assert_eq!(store.attach(ws, desktop.clone()), Some(laptop.clone()));
-
-        assert!(!store.detach(ws, &laptop.token));
-        assert_eq!(store.attachment(ws).unwrap().hostname, "desktop");
-        assert!(store.detach(ws, &desktop.token));
-        assert_eq!(store.attachment(ws), None);
-
-        store.attach(ws, Attachment::new("secret-token", "laptop"));
-        store
-            .workspace_rename(ws, Some("web".into()), None)
-            .unwrap();
-        let text = std::fs::read_to_string(dir.path().join(MACHINE_FILE)).unwrap();
-        assert!(!text.contains("secret-token"), "{text}");
-        assert_eq!(
-            MachineStore::open(dir.path().join(MACHINE_FILE)).attachment(ws),
-            None
-        );
-    }
-
-    #[test]
-    fn an_attachment_travels_by_name_and_never_by_token() {
-        let (store, _dir, ws, _tab) = store_with_tab();
-        store.attach(ws, Attachment::new("secret-token", "laptop"));
-
-        // What `MachineGet` hands a peer: `tty7 ls` reads its ATTACHED column
-        // out of this, so a held workspace has to say so here.
-        let wire = serde_json::to_string(&store.machine()).unwrap();
-        assert!(wire.contains("laptop"), "{wire}");
-        assert!(!wire.contains("secret-token"), "{wire}");
-
-        let seen: Machine = serde_json::from_str(&wire).unwrap();
-        let held = seen.workspaces.iter().find(|w| w.id == ws).unwrap();
-        assert_eq!(held.attachment.as_ref().unwrap().hostname, "laptop");
-        assert!(held.attachment.as_ref().unwrap().token.is_empty());
-    }
-
-    #[test]
-    fn an_attachment_dies_with_its_workspace() {
-        let (store, _dir, ws, _tab) = store_with_tab();
-        store.attach(ws, Attachment::new("tok", "laptop"));
-        assert!(store.attachment(ws).is_some());
-        store.workspace_delete(ws, None).unwrap();
-        assert_eq!(store.attachment(ws), None);
     }
 
     #[test]

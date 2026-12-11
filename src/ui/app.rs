@@ -1796,9 +1796,6 @@ impl Tty7App {
 
         let claimed = WorkspaceStore::claim(cx, id);
         crate::ui::windows::WindowRegistry::rebind(cx, previous, claimed);
-        // Switching to a workspace is asking for it: if a remote client is
-        // driving it, this window takes it over (a no-op for a remote one).
-        crate::ui::local_link::LocalLink::open_explicitly(cx, claimed);
         // Forgotten on the way in as well as on the way out. `adopt_workspace`
         // puts the empty session up before the pull below orders the real one,
         // and it saves what it put up: a window showing nothing, syncing
@@ -7558,55 +7555,6 @@ pub(crate) mod render_probe {
 }
 
 impl Tty7App {
-    /// The pill a taken-over workspace wears: who is driving its panes, and,
-    /// on a taken-over one, the one Take Back button there is.
-    pub(crate) fn render_takeover_strip(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
-        if self.tabs.is_empty() {
-            return None;
-        }
-        let status = crate::ui::local_link::LocalLink::status_of(cx, self.workspace)?;
-        let machine = crate::ui::remote_connect::client_hostname();
-        let message = status.strip_message(&machine)?;
-        let theme = cx.theme();
-        let bar = crate::ui::notice::status_card(cx)
-            .occlude()
-            .shadow_md()
-            .child(
-                crate::ui::notice::status_row()
-                    .child(gpui_component::Icon::new(gpui_component::IconName::Globe))
-                    .child(
-                        crate::ui::notice::status_message(message)
-                            .font_weight(gpui::FontWeight::MEDIUM)
-                            .text_color(theme.foreground),
-                    )
-                    .when_some(status.action_label(), |this, label| {
-                        use gpui_component::Sizable as _;
-                        use gpui_component::button::ButtonVariants as _;
-                        this.child(
-                            gpui_component::button::Button::new("takeover-status-action")
-                                .flex_shrink_0()
-                                .label(label)
-                                .primary()
-                                .small()
-                                .on_click(cx.listener(|this, _, _window, cx| {
-                                    crate::ui::local_link::LocalLink::take_back(cx, this.workspace);
-                                })),
-                        )
-                    }),
-            );
-        Some(
-            div()
-                .absolute()
-                .top_2()
-                .left_0()
-                .right_0()
-                .flex()
-                .justify_center()
-                .child(bar)
-                .into_any_element(),
-        )
-    }
-
     /// One pill per pane in the active tab that a phone is running at its own
     /// size. The window keeps its grid meanwhile and shows the pane's output
     /// laid out for the phone, so it says why, and offers the pane back.
@@ -7650,21 +7598,6 @@ impl Tty7App {
                 )
             })
             .collect()
-    }
-
-    fn render_remote_input_notice(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
-        if self.tabs.is_empty() {
-            return None;
-        }
-        let status = crate::ui::local_link::LocalLink::status_of(cx, self.workspace)?;
-        let notice = status.input_notice()?;
-        // The pill only. `body_area` anchors it, together with whatever else
-        // is floating down there — see `ui::notice`.
-        Some(
-            crate::ui::notice::pill(cx.theme().warning, cx)
-                .child(notice)
-                .into_any_element(),
-        )
     }
 }
 
@@ -7799,13 +7732,6 @@ impl Tty7App {
                 cx.notify();
             },
         );
-    }
-
-    pub(crate) fn panes(&self) -> Vec<gpui::Entity<crate::terminal::view::TerminalView>> {
-        self.tabs
-            .iter()
-            .flat_map(|tab| tab.pane.terminals())
-            .collect()
     }
 }
 
@@ -7999,9 +7925,6 @@ impl Render for Tty7App {
             .child(body)
             .when_some(self.pane_landing(window, cx), |this, el| this.child(el))
             .when_some(tab_landing, |this, el| this.child(el))
-            .when_some(self.render_takeover_strip(cx), |this, el| {
-                this.child(el)
-            })
             // Both of these used to anchor themselves at `bottom_4` and centre
             // themselves, as siblings here — so a remote workspace whose ssh
             // link had also dropped drew them one on top of the other. One
@@ -8009,7 +7932,7 @@ impl Render for Tty7App {
             // the one carrying buttons.
             .when_some(
                 crate::ui::notice::anchor(
-                    [self.render_remote_input_notice(cx), ssh_status]
+                    [ssh_status]
                         .into_iter()
                         .flatten()
                         .chain(self.render_lease_notices(cx))

@@ -2001,18 +2001,8 @@ impl TerminalView {
         crate::terminal::PaneRoute::Local
     }
 
-    fn accepts_input(&self, cx: &gpui::App) -> bool {
-        // A pane claims no takeover of its own; the window that owns it can
-        // still have been taken over by a remote client.
-        let Some(ws) = self.owner_workspace else {
-            return true;
-        };
-        crate::ui::local_link::workspace_accepts_input(cx, ws)
-    }
-
-    pub fn detach_link(&mut self, cx: &mut Context<Self>) {
-        self.terminal.detach_link();
-        cx.notify();
+    fn accepts_input(&self, _cx: &gpui::App) -> bool {
+        true
     }
 
     pub fn host_cwd(&self) -> Option<std::path::PathBuf> {
