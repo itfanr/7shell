@@ -1856,10 +1856,10 @@ fn adopt_into(current: Option<&Path>, legacy: Option<&Path>, machines_instance: 
 /// Deciding by start order instead would let a second instance rename the tree
 /// out from under the first — this bug wearing a different hat, the primary
 /// coming up owning nothing and every workspace with no window on it gone. It
-/// would also fire in our own test suite, where `routed_pane` and friends
-/// launch a real `tty7-server --config-dir <TempDir>` under the developer's own
-/// `HOME`: a start-order rule moves the developer's real `machine.json` into a
-/// scratch directory and deletes it with the `TempDir`.
+/// would also fire under any test suite that runs tty7 with an explicit
+/// `--config-dir` under the developer's own `HOME`: a start-order rule moves
+/// the developer's real `machine.json` into a scratch directory and deletes it
+/// with the `TempDir`.
 ///
 /// Counting `$TTY7_CONFIG_DIR` as the machine's is what keeps remote hosts
 /// upgrading: a remote `tty7-server` is launched with no `--config-dir` and

@@ -10744,9 +10744,8 @@ mod ssh_rebuild_gpui_tests {
             .collect()
     }
 
-    /// Restart Server empties the window and waits out the handoff, and every
-    /// delta that lands meanwhile syncs the emptied window. A window missing
-    /// its tabs is not a user closing them.
+    /// A window emptied in one step makes every delta that lands meanwhile sync
+    /// the emptied window. A window missing its tabs is not a user closing them.
     #[gpui::test]
     fn emptying_the_window_closes_nothing_on_the_machine(cx: &mut TestAppContext) {
         let (app, mut vcx, _streams) = primed_two_tab_window(cx);

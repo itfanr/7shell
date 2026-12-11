@@ -88,11 +88,11 @@ fn is_reapable_daemon_name(name: &str) -> bool {
 /// would only pay the OS's refusal delay (seconds on some machines) for
 /// information the pidfile already has.
 ///
-/// The GUI's GuiOpen handoff probe relies on the same signal: the probe
-/// connects to the daemon's control listener, so a dead recorded daemon
-/// guarantees no GUI is registered there — running the probe would only wait
-/// out the refusal delay on the stale `control.port` that `ensure_running`
-/// clears later. The probe skips itself instead.
+/// The GUI's GuiOpen probe relies on the same signal: the probe connects to
+/// the daemon's control listener, so a dead recorded daemon guarantees no GUI
+/// is registered there — running the probe would only wait out the refusal
+/// delay on the stale `control.port` that the server's startup clears. The
+/// probe skips itself instead.
 pub fn recorded_daemon_is_dead() -> bool {
     recorded_daemon_is_dead_with(pidfile::read(), daemon_process_alive)
 }
@@ -103,8 +103,7 @@ pub fn recorded_daemon_is_dead() -> bool {
 ///
 /// Note what a missing pidfile answers: **not dead**, because nothing here
 /// knows otherwise. Callers must not read that as "alive" — a refused connect
-/// is still the authority, and `ensure_running` keeps its own stale branch for
-/// exactly that.
+/// is still the authority for exactly that.
 fn recorded_daemon_is_dead_with(recorded: Option<u32>, alive: impl Fn(u32) -> bool) -> bool {
     let Some(pid) = recorded else {
         return false;

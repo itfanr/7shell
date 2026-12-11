@@ -6,11 +6,10 @@
 //! reboot takes the panes and their scrollback together, and the window comes
 //! back to a row of blank shells with no trace of what was in them.
 //!
-//! The planned upgrade path does not lose anything — see `daemon::handoff`,
-//! which carries the live ptys and their rings into the new binary without the
-//! shells ever noticing. This module is for the paths a handoff cannot cover,
-//! where the process does not get to run any code on its way out. It cannot
-//! keep the *processes*; nothing written to a file can. It keeps the picture.
+//! No upgrade path can save it: when the process goes, so do the live ptys.
+//! This module is for exactly that — the exits where the process does not get
+//! to run any code on its way out. It cannot keep the *processes*; nothing
+//! written to a file can. It keeps the picture.
 //!
 //! Consequences of that being the goal:
 //!

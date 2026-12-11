@@ -2444,9 +2444,7 @@ impl Drop for DaemonPane {
         }
         // The pane is over — by a kill, by the shell exiting, or by the daemon
         // shutting down — so whatever it typed goes back to the history file it
-        // was seeded from. A handoff does not come through here: nothing is
-        // dropped across an `exec`, which is exactly right, because the pane on
-        // the other side is the same pane and still owns its file.
+        // was seeded from.
         crate::daemon::history::retire(self.id);
     }
 }
@@ -5119,7 +5117,7 @@ mod tests {
         );
         assert!(
             st.ring.modes().take_queries().is_empty(),
-            "a handoff refolding the ring does not ask again"
+            "the ring keeps no pending queries"
         );
     }
 

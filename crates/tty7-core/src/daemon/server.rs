@@ -340,7 +340,7 @@ pub fn run_embedded(seat: Option<crate::daemon::singleton::Singleton>) -> anyhow
 /// limit. Each pane and desktop/phone connection owns several descriptors;
 /// around fifty tabs can leave accept() enough room for a socket but not
 /// try_clone(), so existing screens work while new input connections get EOF.
-/// Do this before opening services, including when adopting a live handoff.
+/// Do this before opening services.
 #[cfg(unix)]
 fn raise_open_file_limit() {
     const TARGET: libc::rlim_t = 4096;
