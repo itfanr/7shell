@@ -794,14 +794,6 @@ fn handle_conn(stream: Stream, registry: Arc<Registry>) -> anyhow::Result<()> {
     let write_stream = read_stream.try_clone()?;
 
     let (first_kind, first_payload) = crate::daemon::protocol::read_frame(&mut read_stream)?;
-    if first_kind == crate::daemon::router::ROUTE_KIND {
-        drop(write_stream);
-        let header = crate::daemon::router::RouteHeader::decode(&first_payload)?;
-        return Ok(crate::daemon::router::RemoteRouter::route(
-            read_stream,
-            &header,
-        )?);
-    }
 
     let first = ClientMsg::from_frame(first_kind, first_payload)?;
     match first {

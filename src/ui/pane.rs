@@ -6,7 +6,6 @@ use gpui::{Axis, Entity, InteractiveElement as _, prelude::*, px};
 use gpui_component::ActiveTheme as _;
 
 use crate::terminal::view::TerminalView;
-use crate::ui::pending_pane::PendingPane;
 
 const MIN_RATIO: f32 = 0.1;
 const MAX_RATIO: f32 = 0.9;
@@ -24,7 +23,6 @@ pub(crate) const INACTIVE_DIM: f32 = 0.55;
 #[derive(Clone)]
 pub enum PaneSlot {
     Ready(Entity<TerminalView>),
-    Connecting(Entity<PendingPane>),
 }
 
 /// Two slots are the same pane when they hold the same view. The payload is a
@@ -40,28 +38,24 @@ impl PaneSlot {
     pub fn entity_id(&self) -> gpui::EntityId {
         match self {
             PaneSlot::Ready(v) => v.entity_id(),
-            PaneSlot::Connecting(v) => v.entity_id(),
         }
     }
 
     pub fn terminal(&self) -> Option<&Entity<TerminalView>> {
         match self {
             PaneSlot::Ready(v) => Some(v),
-            PaneSlot::Connecting(_) => None,
         }
     }
 
     pub fn contains_focused(&self, window: &Window, cx: &App) -> bool {
         match self {
             PaneSlot::Ready(v) => v.read(cx).focus_handle.contains_focused(window, cx),
-            PaneSlot::Connecting(v) => v.read(cx).focus_handle.contains_focused(window, cx),
         }
     }
 
     pub fn focus_handle(&self, cx: &App) -> gpui::FocusHandle {
         match self {
             PaneSlot::Ready(v) => v.read(cx).focus_handle.clone(),
-            PaneSlot::Connecting(v) => v.read(cx).focus_handle.clone(),
         }
     }
 }
@@ -1054,9 +1048,6 @@ impl Pane<PaneSlot> {
                         PaneSlot::Ready(t) => {
                             t.update(cx, |v, _cx| v.set_dim(dim));
                             d.child(t.clone())
-                        }
-                        PaneSlot::Connecting(p) => {
-                            d.when(dim < 1., |d| d.opacity(dim)).child(p.clone())
                         }
                     })
                     .when(grip, |d| {

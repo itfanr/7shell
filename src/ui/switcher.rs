@@ -10,25 +10,19 @@ use gpui_component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenuItem
 use gpui_component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex, v_flex};
 
 use tty7_core::core::machine::TabId;
-use tty7_core::core::session::{RemoteTarget, RouteSnapshot, WorkspaceId};
+use tty7_core::core::session::{RemoteTarget, WorkspaceId};
 
 use crate::core::actions::{SwitcherAcross, SwitcherAcrossBack};
 use crate::core::session::WorkspaceStore;
-use crate::daemon::install::InstallPhase;
 use crate::terminal::pane_liveness::Liveness;
 use crate::ui::app::Tty7App;
 use crate::ui::i18n::{L10nKey, t, t_fmt};
-use crate::ui::remote_connect::{self, HostChoice, RemoteWorkspaceRow};
-use crate::ui::remote_workspace::{ConnectFlow, MachineStatus, RemoteLinks};
 
 const CARD_W: f32 = 760.0;
 
 /// The create form's card. Narrower than the list — it is a form, not a
 /// browser.
 const FORM_W: f32 = 480.0;
-
-/// The host dropdown shows about eight rows before it scrolls.
-const FORM_LIST_H: f32 = 8.5 * (ROW_H + 8.0);
 
 const LEFT_W: f32 = 340.0;
 
@@ -54,7 +48,6 @@ const COLUMN_PAD: f32 = 8.0;
 /// beside a disc carrying the machine's link state.
 const WS_ROW_H: f32 = 52.0;
 const WS_AVATAR: f32 = 26.0;
-const WS_DOT: f32 = 8.0;
 
 /// A tab in the preview column, with the same brand disc the sidebar uses.
 const TAB_ROW_H: f32 = 44.0;
@@ -63,90 +56,12 @@ const TAB_AVATAR: f32 = 18.0;
 /// The list rows' corner.
 const LIST_RADIUS: f32 = 8.0;
 
-/// The create form's rows and the rename field keep the compact height.
-const ROW_H: f32 = 34.0;
 const HOST_H: f32 = 28.0;
-
-const ICON: f32 = 14.0;
 
 const ROW_PAD: f32 = 10.0;
 
-/// `Failed` stays a unit variant so `Link` can be `Copy` and travel by value in
-/// `GroupRef`; what went wrong rides in `Group::error` instead.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Link {
-    Local,
-    Connected,
-    Connecting,
-    /// The supervisor is retrying this machine on its backoff. Distinct from
-    /// `Offline` because the group still has rows worth showing and Disconnect
-    /// still has something to call off.
-    Reconnecting {
-        attempt: u32,
-    },
-    Failed,
-    Offline,
-}
-
-/// Whether Disconnect has anything to stop. A machine the supervisor is still
-/// retrying has no live link, but calling the retry off is exactly what the
-/// verb is for, so it has to stay enabled.
-fn link_is_engaged(link: Link) -> bool {
-    matches!(link, Link::Connected | Link::Reconnecting { .. })
-}
-
-/// How one machine's row is drawn, from the two things that know.
-///
-/// This window's own `connect` still comes first — it is the attempt the user
-/// is watching, and it is the only one that can be Failed with a reason on
-/// screen. Everything after it is the supervisor's, which is the only view that
-/// survives the window that started the connect. Reading the `HostLinks` table
-/// alone, as this used to, cannot tell a machine that is being retried right
-/// now from one nobody has ever connected to: the pump drops the entry the
-/// moment the link dies, and the group then collapses as if it were empty.
-fn link_from(
-    connect: Option<&ConnectFlow>,
-    target: &RemoteTarget,
-    supervised: Option<&MachineStatus>,
-    has_link: bool,
-) -> Link {
-    match connect {
-        Some(ConnectFlow::Connecting { choice }) if &choice.target == target => {
-            return Link::Connecting;
-        }
-        Some(ConnectFlow::Failed { choice, .. }) if &choice.target == target => {
-            return Link::Failed;
-        }
-        _ => {}
-    }
-    match supervised {
-        Some(MachineStatus::Connecting) => Link::Connecting,
-        Some(MachineStatus::Attached) => Link::Connected,
-        Some(MachineStatus::Reconnecting { attempt, .. }) => {
-            Link::Reconnecting { attempt: *attempt }
-        }
-        Some(MachineStatus::Failed(_)) => Link::Failed,
-        None if has_link => Link::Connected,
-        None => Link::Offline,
-    }
-}
-
 struct Group {
     key: String,
-    label: String,
-    endpoint: String,
-    target: Option<RemoteTarget>,
-    link: Link,
-    error: Option<String>,
-    installing: Option<InstallPhase>,
-    /// Another client is holding at least one workspace of this machine. The
-    /// link itself is fine, so nothing in `link` would ever say so.
-    preempted: bool,
-    /// The route behind this group no longer resolves — its profile was
-    /// deleted or its alias left the ssh config (#485). Parked groups are
-    /// not retried; the group shows the snapshot label and offers to forget
-    /// its entries instead of a retry button that could never succeed.
-    parked: bool,
     rows: Vec<Row>,
 }
 
@@ -160,9 +75,6 @@ struct Row {
     live: Liveness,
     open: bool,
     current: bool,
-    preempted: bool,
-    adopt: Option<Box<RemoteWorkspaceRow>>,
-    remote_id: Option<WorkspaceId>,
     /// Which `SelectWorkspaceN` reaches this workspace, zero-based — the
     /// stable number the Workspaces menu shows too (#760). The list itself
     /// stays most-recently-used first; the number is what does not move.
@@ -200,11 +112,6 @@ pub(crate) enum Column {
 /// on the row itself — and rendering and keyboard navigation walk the same
 /// list so an arrow key can never land somewhere the eye cannot see.
 type Nav = (usize, usize);
-
-pub(crate) struct HostSnapshot {
-    pub target: RemoteTarget,
-    pub rows: Vec<RemoteWorkspaceRow>,
-}
 
 /// A pane the daemon runs that no workspace holds — what an interrupted
 /// `tty7 run` leaves behind, and what `tty7 pane ls --all` points the CLI's
@@ -287,19 +194,11 @@ pub(crate) enum Page {
     Create(CreateForm),
 }
 
-/// The "New Workspace" form: a name the user has to give, and a host picked
-/// from a combobox that folds however many machines are configured into one
-/// row.
+/// The "New Workspace" form: a name the user has to give. The workspace it
+/// makes lives on this computer; connecting to other machines opens their
+/// shells as tabs, and happens elsewhere.
 pub(crate) struct CreateForm {
     name: Entity<InputState>,
-    /// The combobox's filter text. Only meaningful while `open`.
-    host: Entity<InputState>,
-    /// Whether the host dropdown is unfolded.
-    open: bool,
-    /// Cursor into the dropdown's item list.
-    sel: usize,
-    /// The picked host. `None` is this computer.
-    chosen: Option<HostChoice>,
 }
 
 impl CreateForm {
@@ -309,14 +208,6 @@ impl CreateForm {
         let name = self.name.read(cx).value().trim().to_string();
         (!name.is_empty()).then_some(name)
     }
-}
-
-/// A create the user asked for on a machine that was not connected yet: the
-/// connect has to land first, because only a live link knows the home
-/// directory a fresh workspace is rooted at. `finish_connect` consumes it.
-pub(crate) struct PendingCreate {
-    pub target: RemoteTarget,
-    pub name: Option<String>,
 }
 
 pub(crate) struct Switcher {
@@ -393,14 +284,12 @@ impl Layout {
 
 /// The flat left column: every row the query leaves visible, one line per
 /// workspace, most recently used first with this window's own workspace on
-/// top. A query matching a machine's name keeps all of that machine's rows —
-/// searching "devbox" is how the old per-machine grouping is asked for now.
+/// top.
 fn flatten(groups: &[Group], query: &str) -> Vec<Nav> {
     let mut nav: Vec<Nav> = Vec::new();
     for (g, group) in groups.iter().enumerate() {
-        let matched_host = group.label.to_lowercase().contains(query);
         for (r, row) in group.rows.iter().enumerate() {
-            if query.is_empty() || matched_host || row.matches(query) {
+            if query.is_empty() || row.matches(query) {
                 nav.push((g, r));
             }
         }
@@ -417,31 +306,6 @@ fn flatten(groups: &[Group], query: &str) -> Vec<Nav> {
             .then_with(|| a.name.cmp(&b.name))
     });
     nav
-}
-
-/// One line of the create form's host dropdown.
-enum HostItem {
-    /// This computer — first, while it matches the filter.
-    Local,
-    Host(HostChoice),
-    /// Pinned last, filter or no filter: the way out when the machine wanted
-    /// is not configured yet.
-    AddHost,
-}
-
-fn host_items(hosts: Vec<HostChoice>, query: &str, local_label: &str) -> Vec<HostItem> {
-    let query = query.trim();
-    let mut items: Vec<HostItem> = Vec::new();
-    if query.is_empty() || crate::ui::search::fuzzy_score(query, local_label).is_some() {
-        items.push(HostItem::Local);
-    }
-    items.extend(
-        remote_connect::filter_hosts(&hosts, query)
-            .into_iter()
-            .map(HostItem::Host),
-    );
-    items.push(HostItem::AddHost);
-    items
 }
 
 impl Tty7App {
@@ -465,8 +329,6 @@ impl Tty7App {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        remote_connect::register(cx);
-        remote_connect::sweep_wsl(cx);
         let query = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder(crate::ui::i18n::t(
@@ -694,70 +556,33 @@ impl Tty7App {
 
     pub(crate) fn close_switcher(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.switcher.take().is_some() {
-            if matches!(self.connect, Some(ConnectFlow::Failed { .. })) {
-                self.connect = None;
-            }
             self.focus_active(window, cx);
             cx.notify();
         }
     }
 
+    /// One group, this computer's: the workspaces the store knows about.
+    /// Machines enter no more — their shells are tabs of local workspaces now,
+    /// and connecting to one happens through the SSH entry points.
     fn switcher_groups(&self, cx: &mut Context<Self>) -> Vec<Group> {
         let now = crate::ui::home::now_secs();
         let current = self.workspace;
         crate::terminal::pane_liveness::sweep(cx);
 
-        let mut groups: Vec<Group> = Vec::new();
-        let mut index: HashMap<String, usize> = HashMap::new();
+        let mut groups: Vec<Group> = vec![Group {
+            key: String::new(),
+            rows: Vec::new(),
+        }];
         let slots = crate::ui::windows::menu_order(cx);
         let slot_of = |id: WorkspaceId| slots.iter().position(|(slot, _)| *slot == id);
         {
             let app: &App = cx;
             let store = WorkspaceStore::all(app);
             for w in &store.views {
-                let (key, label, endpoint, target) = match w.host.as_ref() {
-                    None => (
-                        String::new(),
-                        t(L10nKey::SwitcherThisComputer).to_string(),
-                        String::new(),
-                        None,
-                    ),
-                    Some(r) => {
-                        let key = r.target.to_string();
-                        // The live profile's own name overwrites this below
-                        // while the route still resolves; when it does not,
-                        // the snapshot — or, for entries saved before
-                        // snapshots existed, a placeholder — is all the entry
-                        // has. Never the bare profile UUID (#485).
-                        let label = r.route_label(t(L10nKey::RemoteProfileGone));
-                        let endpoint = r
-                            .via
-                            .as_ref()
-                            .map(RouteSnapshot::endpoint)
-                            .filter(|e| e != &label)
-                            .unwrap_or_default();
-                        (key, label, endpoint, Some(r.target.clone()))
-                    }
-                };
-                let slot = *index.entry(key.clone()).or_insert_with(|| {
-                    groups.push(Group {
-                        key,
-                        label,
-                        endpoint,
-                        target,
-                        link: Link::Offline,
-                        error: None,
-                        installing: None,
-                        preempted: false,
-                        parked: false,
-                        rows: Vec::new(),
-                    });
-                    groups.len() - 1
-                });
-                // A row's path is on the workspace's own machine, so that is
-                // the machine whose home may shorten it (#580).
-                let home = crate::ui::path_display::home_for_host(app, w.host_id());
-                groups[slot].rows.push(Row {
+                // A row's path is on this machine, so this machine's home is
+                // what may shorten it (#580).
+                let home = crate::ui::path_display::local_home();
+                groups[0].rows.push(Row {
                     id: w.id,
                     name: crate::ui::machine_mirror::display_name(app, w)
                         .unwrap_or_else(|| t(L10nKey::WindowUntitled).to_string()),
@@ -771,61 +596,10 @@ impl Tty7App {
                     live: crate::terminal::pane_liveness::liveness_of(app, w),
                     open: w.open,
                     current: w.id == current,
-                    preempted: false,
-                    adopt: None,
-                    remote_id: w.host.as_ref().map(|r| r.workspace),
                     slot: slot_of(w.id),
                     tabs: self.tab_rows_for(w.id, self.switcher_mru(), app),
                 });
             }
-        }
-
-        // Listed once for the whole frame: the pending groups below name
-        // themselves from it, and so does the pass that settles every group's
-        // link state further down.
-        let configured = remote_connect::available_hosts(cx);
-
-        for target in self.pending_machines() {
-            let key = target.to_string();
-            if index.contains_key(&key) {
-                continue;
-            }
-            index.insert(key.clone(), groups.len());
-            groups.push(Group {
-                // Not `key`: a `Profile` target spells itself as its config
-                // UUID, so a machine whose profile has been deleted would
-                // announce itself to the banners below by a raw UUID (#485).
-                // The pass below overwrites this while the profile is still
-                // configured; this is what is left when it is not.
-                label: remote_connect::label_from_hosts(&configured, &target),
-                key,
-                endpoint: String::new(),
-                target: Some(target),
-                link: Link::Offline,
-                error: None,
-                installing: None,
-                preempted: false,
-                parked: false,
-                rows: Vec::new(),
-            });
-        }
-
-        if !index.contains_key("") {
-            groups.insert(
-                0,
-                Group {
-                    key: String::new(),
-                    label: t(L10nKey::SwitcherThisComputer).to_string(),
-                    endpoint: String::new(),
-                    target: None,
-                    link: Link::Offline,
-                    error: None,
-                    installing: None,
-                    preempted: false,
-                    parked: false,
-                    rows: Vec::new(),
-                },
-            );
         }
 
         // This window's own workspace has to be in the list even when the store
@@ -850,9 +624,6 @@ impl Tty7App {
                     live: Liveness::Alive,
                     open: true,
                     current: true,
-                    preempted: false,
-                    adopt: None,
-                    remote_id: None,
                     slot: slot_of(current),
                     tabs: self.tab_rows_for(current, self.switcher_mru(), app),
                 },
@@ -899,9 +670,6 @@ impl Tty7App {
                     },
                     open: false,
                     current: false,
-                    preempted: false,
-                    adopt: None,
-                    remote_id: None,
                     slot: None,
                     tabs: self.tab_rows_for(ws.id, self.switcher_mru(), app),
                 })
@@ -909,82 +677,6 @@ impl Tty7App {
             groups[slot].rows.extend(rows);
         }
 
-        // Row order is `flatten`'s business now — the left column is one flat
-        // most-recently-used list. Groups keep local-first order only so the
-        // trouble banners under the list come out in a stable order.
-        groups.sort_by(|a, b| a.key.is_empty().cmp(&b.key.is_empty()).reverse());
-
-        for group in &mut groups {
-            let Some(target) = group.target.clone() else {
-                group.link = Link::Local;
-                // A remote client can take one of this computer's workspaces
-                // too, and the row says so the same way.
-                let taken: HashSet<WorkspaceId> =
-                    RemoteLinks::preempted_on(cx, crate::core::session::HostId::LOCAL)
-                        .into_iter()
-                        .collect();
-                for row in &mut group.rows {
-                    row.preempted = taken.contains(&row.id);
-                }
-                continue;
-            };
-            if let Some(known) = configured.iter().find(|h| h.target == target) {
-                group.label = known.label.clone();
-                if known.detail != known.label {
-                    group.endpoint = known.detail.clone();
-                }
-            }
-            let id = target.host_id();
-            let supervised = RemoteLinks::machine_status(cx, id);
-            group.link = self.link_state(&target, supervised.as_ref(), cx);
-            // A route that no longer resolves parks the whole group (#485):
-            // not retried, labeled from the snapshot, forget-not-retry for
-            // actions. A live link is exempt — its panes keep working
-            // regardless of what happened to the profile that made them.
-            group.parked =
-                group.link != Link::Connected && !remote_connect::route_resolvable(cx, &target);
-            if let Some(ConnectFlow::Failed { choice, error }) = &self.connect
-                && choice.target == target
-            {
-                group.error = Some(error.clone());
-            }
-            if group.error.is_none() {
-                if let Some(error) = self.remote_host_errors.get(&target.to_string()) {
-                    group.error = Some(error.clone());
-                }
-            }
-            // The supervisor's own attempts never touch this window's `connect`,
-            // so without this last fallback the route it could not build, and
-            // the reconnect that has been failing for an hour, have nowhere at
-            // all to be said.
-            if group.error.is_none() {
-                group.error = RemoteLinks::machine_error(cx, id);
-            }
-            // A connect of this window's own is on the wire: whatever failed
-            // before it is the question it is answering, and the band has to
-            // say Connecting — an old reason left up reads as a button that
-            // did nothing.
-            if matches!(group.link, Link::Connecting) {
-                group.error = None;
-            }
-            let taken: HashSet<WorkspaceId> =
-                RemoteLinks::preempted_on(cx, id).into_iter().collect();
-            group.preempted = !taken.is_empty();
-            for row in &mut group.rows {
-                row.preempted = taken.contains(&row.id);
-            }
-            let reported = remote_connect::install_progress_for(id);
-            if group.link == Link::Connecting
-                || matches!(group.link, Link::Reconnecting { .. })
-                || group.error.is_some()
-                || matches!(reported, Some(InstallPhase::Restarting))
-            {
-                group.installing = reported;
-            }
-            if let Some(snapshot) = self.host_snapshots.get(&id) {
-                group.merge(&snapshot.rows, now);
-            }
-        }
         groups
     }
 
@@ -1036,10 +728,9 @@ impl Tty7App {
         let Some((views, active)) = crate::ui::machine_mirror::tab_views_for(cx, id) else {
             return Vec::new();
         };
-        let host = WorkspaceStore::all(cx).get(id).map(|w| w.host_id());
-        // These rows describe a workspace on `host`, and the cwds they carry
-        // are that machine's. Only its home may shorten them (#580).
-        let home = host.and_then(|host| crate::ui::path_display::home_for_host(cx, host));
+        // These rows describe a workspace on this computer, and the cwds they
+        // carry are its. Only its home may shorten them (#580).
+        let home = crate::ui::path_display::home_for_host(crate::core::session::HostId::LOCAL);
         views
             .into_iter()
             .enumerate()
@@ -1076,28 +767,6 @@ impl Tty7App {
         Layout { groups, nav }
     }
 
-    fn pending_machines(&self) -> Vec<RemoteTarget> {
-        let mut out: Vec<RemoteTarget> = self
-            .host_snapshots
-            .values()
-            .map(|s| s.target.clone())
-            .collect();
-        if let Some(choice) = self.connect.as_ref().and_then(ConnectFlow::choice) {
-            out.push(choice.target.clone());
-        }
-        out
-    }
-
-    fn link_state(
-        &self,
-        target: &RemoteTarget,
-        supervised: Option<&MachineStatus>,
-        cx: &mut Context<Self>,
-    ) -> Link {
-        let has_link = remote_connect::HostLinks::get(cx, target.host_id()).is_some();
-        link_from(self.connect.as_ref(), target, supervised, has_link)
-    }
-
     fn switcher_open(
         &mut self,
         row: RowRef,
@@ -1106,10 +775,10 @@ impl Tty7App {
         cx: &mut Context<Self>,
     ) {
         self.close_switcher(window, cx);
-        match row.adopt {
-            Some((target, remote)) => self.open_remote_workspace(target, *remote, window, cx),
-            None if new_window => crate::ui::windows::open(cx, Some(row.id)),
-            None => self.reveal_workspace(row.id, window, cx),
+        if new_window {
+            crate::ui::windows::open(cx, Some(row.id));
+        } else {
+            self.reveal_workspace(row.id, window, cx);
         }
     }
 
@@ -1149,60 +818,17 @@ impl Tty7App {
         cx.notify();
     }
 
-    fn switcher_disconnect(&mut self, target: &RemoteTarget, cx: &mut Context<Self>) {
-        // Deferred: the disconnect detaches the panes of every window on that
-        // machine, and reads each window's app to find them — this one among
-        // them, which is mid-update right here. Reading it now panics inside
-        // the menu's mouse-up handler, and that panic cannot unwind out of
-        // the platform callback, so the whole process aborts.
-        let host = target.host_id();
-        cx.defer(move |cx| crate::ui::remote_workspace::RemoteLinks::disconnect(cx, host));
-        if self
-            .connect
-            .as_ref()
-            .and_then(ConnectFlow::choice)
-            .is_some_and(|c| &c.target == target)
-        {
-            self.connect = None;
-        }
-        // A create still waiting on this machine's link dies with the link:
-        // calling the connect off is calling the create off, or the next
-        // successful connect would grow a workspace nobody asked it for.
-        // One parked on a dialect refusal is waiting all the same, so it
-        // dies here too.
-        if self
-            .pending_create
-            .as_ref()
-            .is_some_and(|p| &p.target == target)
-        {
-            self.pending_create = None;
-        }
-        if self
-            .parked_create
-            .as_ref()
-            .is_some_and(|p| &p.target == target)
-        {
-            self.parked_create = None;
-        }
-        cx.notify();
-    }
-
     /// `⌘⇧N` and the footer button. Raises the switcher if it is down and
-    /// flips the card to the create form, host defaulting to this computer —
-    /// so `⌘⇧N`, a name, then Enter is a fresh local workspace.
+    /// flips the card to the create form — so `⌘⇧N`, a name, then Enter is a
+    /// fresh local workspace.
     pub(crate) fn open_workspace_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.switcher.is_none() {
             self.open_switcher(window, cx);
         }
-        self.switcher_to_form(None, window, cx);
+        self.switcher_to_form(window, cx);
     }
 
-    fn switcher_to_form(
-        &mut self,
-        chosen: Option<HostChoice>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    fn switcher_to_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let name = cx.new(|cx| {
             InputState::new(window, cx).placeholder(t(L10nKey::SwitcherFormNamePlaceholder))
         });
@@ -1217,31 +843,9 @@ impl Tty7App {
                 }
             },
         );
-        let host = cx.new(|cx| InputState::new(window, cx).placeholder(t(L10nKey::FilterHosts)));
-        // Retyping the filter moves the dropdown cursor back onto the first hit.
-        let sub = cx.subscribe_in(
-            &host,
-            window,
-            |this, _input, ev: &InputEvent, _window, cx| {
-                if matches!(ev, InputEvent::Change)
-                    && let Some(sw) = this.switcher.as_mut()
-                    && let Page::Create(form) = &mut sw.page
-                {
-                    form.sel = 0;
-                    cx.notify();
-                }
-            },
-        );
         name.update(cx, |state, cx| state.focus(window, cx));
         if let Some(sw) = self.switcher.as_mut() {
-            sw.page = Page::Create(CreateForm {
-                name,
-                host,
-                open: false,
-                sel: 0,
-                chosen,
-            });
-            sw._subs.push(sub);
+            sw.page = Page::Create(CreateForm { name });
             sw._subs.push(name_sub);
         }
         cx.notify();
@@ -1256,127 +860,24 @@ impl Tty7App {
         cx.notify();
     }
 
-    /// The host dropdown's lines for the filter text currently in the box.
-    fn form_items(&self, form: &CreateForm, cx: &App) -> Vec<HostItem> {
-        let query = form.host.read(cx).value().trim().to_string();
-        host_items(
-            remote_connect::available_hosts(cx),
-            &query,
-            t(L10nKey::SwitcherThisComputer),
-        )
-    }
-
-    fn switcher_form_open_hosts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(sw) = self.switcher.as_mut()
-            && let Page::Create(form) = &mut sw.page
-        {
-            form.open = true;
-            form.sel = 0;
-            let host = form.host.clone();
-            host.update(cx, |state, cx| {
-                state.set_value("", window, cx);
-                state.focus(window, cx);
-            });
-        }
-        cx.notify();
-    }
-
-    fn switcher_form_close_hosts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(sw) = self.switcher.as_mut()
-            && let Page::Create(form) = &mut sw.page
-        {
-            form.open = false;
-            let name = form.name.clone();
-            name.update(cx, |state, cx| state.focus(window, cx));
-        }
-        cx.notify();
-    }
-
-    fn switcher_form_pick(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let item = {
-            let Some(sw) = self.switcher.as_ref() else {
-                return;
-            };
-            let Page::Create(form) = &sw.page else {
-                return;
-            };
-            let mut items = self.form_items(form, cx);
-            if at >= items.len() {
-                return;
-            }
-            items.swap_remove(at)
-        };
-        match item {
-            HostItem::Local => self.switcher_form_choose(None, window, cx),
-            HostItem::Host(choice) => self.switcher_form_choose(Some(choice), window, cx),
-            HostItem::AddHost => {
-                self.close_switcher(window, cx);
-                self.open_new_ssh_host(window, cx);
-            }
-        }
-    }
-
-    fn switcher_form_choose(
-        &mut self,
-        chosen: Option<HostChoice>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if let Some(sw) = self.switcher.as_mut()
-            && let Page::Create(form) = &mut sw.page
-        {
-            form.chosen = chosen;
-            form.open = false;
-            form.sel = 0;
-            let (host, name) = (form.host.clone(), form.name.clone());
-            host.update(cx, |state, cx| state.set_value("", window, cx));
-            name.update(cx, |state, cx| state.focus(window, cx));
-        }
-        cx.notify();
-    }
-
     /// Enter or Create on the form. Nothing happens until the name box says
-    /// something. Local and already-connected machines create on the spot; a
-    /// machine with no live link has to connect first — the create is parked
-    /// on the app and `finish_connect` completes it, because only a live link
-    /// knows the home directory a fresh workspace is rooted at.
+    /// something; the workspace it makes is this computer's.
     fn switcher_form_create(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let (name, chosen) = {
+        let name = {
             let Some(sw) = self.switcher.as_ref() else {
                 return;
             };
             let Page::Create(form) = &sw.page else {
                 return;
             };
-            let Some(name) = form.name(cx) else {
-                return;
-            };
-            (Some(name), form.chosen.clone())
+            form.name(cx)
         };
-        match chosen {
-            None => {
-                self.close_switcher(window, cx);
-                self.switch_workspace(None, window, cx);
-                self.name_fresh_workspace(name, window, cx);
-            }
-            Some(choice) => match remote_connect::HostLinks::home(cx, choice.target.host_id()) {
-                Some(home) => {
-                    self.close_switcher(window, cx);
-                    self.create_remote_workspace(choice.target.clone(), home, window, cx);
-                    self.name_fresh_workspace(name, window, cx);
-                }
-                None => {
-                    self.pending_create = Some(PendingCreate {
-                        target: choice.target.clone(),
-                        name,
-                    });
-                    // Back to the list, where the connect has somewhere to be
-                    // seen while it works.
-                    self.switcher_back_to_list(window, cx);
-                    self.connect_to_host(choice, cx);
-                }
-            },
-        }
+        let Some(name) = name else {
+            return;
+        };
+        self.close_switcher(window, cx);
+        self.switch_workspace(None, window, cx);
+        self.name_fresh_workspace(Some(name), window, cx);
     }
 
     /// Names the workspace this window just created and switched to.
@@ -1471,64 +972,27 @@ impl Tty7App {
         }
     }
 
-    /// The create form's keys. Characters fall through to whichever input is
-    /// focused; everything structural is decided here, ahead of the inputs'
-    /// own bindings, so it has to stop propagating whatever it handles.
+    /// The create form's keys. Characters fall through to the name input;
+    /// everything structural is decided here, ahead of the input's own
+    /// bindings, so it has to stop propagating whatever it handles.
     fn on_form_key(
         &mut self,
         ev: &gpui::KeyDownEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let (open, sel, n) = {
-            let Some(sw) = self.switcher.as_ref() else {
-                return;
-            };
-            let Page::Create(form) = &sw.page else {
-                return;
-            };
-            (form.open, form.sel, self.form_items(form, cx).len())
-        };
         let (key, mods) = (ev.keystroke.key.as_str(), ev.keystroke.modifiers);
         let bare = !mods.alt && !mods.function && !mods.control && !mods.secondary();
         match key {
-            // The dropdown is the smaller thing to back out of; the form only
-            // folds back into the list on a second press.
+            // Escape backs out one step: the form folds back into the list,
+            // and a second press closes the panel.
             "escape" => {
                 cx.stop_propagation();
-                match open {
-                    true => self.switcher_form_close_hosts(window, cx),
-                    false => self.switcher_back_to_list(window, cx),
-                }
-            }
-            "tab" if bare || mods.shift => {
-                cx.stop_propagation();
-                match open {
-                    true => self.switcher_form_close_hosts(window, cx),
-                    false => self.switcher_form_open_hosts(window, cx),
-                }
-            }
-            "up" | "down" if bare => {
-                cx.stop_propagation();
-                match open {
-                    true if n > 0 => {
-                        if let Some(sw) = self.switcher.as_mut()
-                            && let Page::Create(form) = &mut sw.page
-                        {
-                            form.sel = step(sel.min(n - 1), n, key == "down");
-                        }
-                        cx.notify();
-                    }
-                    false if key == "down" => self.switcher_form_open_hosts(window, cx),
-                    _ => {}
-                }
+                self.switcher_back_to_list(window, cx);
             }
             "enter" if bare => {
                 cx.stop_propagation();
-                match open {
-                    true => self.switcher_form_pick(sel, window, cx),
-                    false => self.switcher_form_create(window, cx),
-                }
+                self.switcher_form_create(window, cx);
             }
             _ => {}
         }
@@ -1657,7 +1121,7 @@ impl Tty7App {
         }
         if let Some(&(g, r)) = layout.nav.get(sel) {
             let group = &layout.groups[g];
-            let row = RowRef::of(group, &group.rows[r]);
+            let row = RowRef::of(&group.rows[r]);
             self.switcher_open(row, new_window, window, cx);
         }
     }
@@ -1773,7 +1237,7 @@ impl Tty7App {
         for (at, &(g, r)) in layout.nav.iter().enumerate() {
             let picked = sel == at && column == Column::Left;
             let group = &layout.groups[g];
-            list = list.child(self.render_row(group, &group.rows[r], picked, Some(at), cx));
+            list = list.child(self.render_row(&group.rows[r], picked, Some(at), cx));
         }
         if layout.nav.is_empty() {
             list = list.child(
@@ -1863,7 +1327,6 @@ impl Tty7App {
             .overflow_hidden()
             .child(self.render_search(cx))
             .child(body)
-            .children(self.render_banners(&layout, cx))
             .child(self.render_footer(cx))
             .into_any_element()
     }
@@ -1966,7 +1429,7 @@ impl Tty7App {
                     .child(Icon::new(IconName::Plus).size(px(10.)).text_color(muted))
                     .child(t(L10nKey::AppMenuNewWorkspace))
                     .on_click(cx.listener(|this, _, window, cx| {
-                        this.switcher_to_form(None, window, cx);
+                        this.switcher_to_form(window, cx);
                     })),
             )
             .child(
@@ -1979,227 +1442,6 @@ impl Tty7App {
                     .text_color(muted)
                     .children(hints),
             )
-    }
-
-    /// The machine-trouble bands between the list and the footer: install
-    /// progress, a failed connect with its retry, a parked route (#485), or a
-    /// connect still in flight. With the per-machine headers gone this is
-    /// where a machine's state gets to speak; a healthy machine says nothing
-    /// here — its state dot rides on its workspace rows.
-    fn render_banners(&self, layout: &Layout, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let mut out: Vec<AnyElement> = Vec::new();
-        for group in &layout.groups {
-            if group.target.is_none() {
-                continue;
-            }
-            if let Some(phase) = group.installing {
-                out.push(
-                    self.render_install_progress(&group.label, phase, cx)
-                        .into_any_element(),
-                );
-            } else if group.parked && !group.rows.is_empty() {
-                // Dismissed means quiet. Falling through would put the
-                // failure that came with the parking straight back up as the
-                // error band, under a route nothing can retry.
-                if !self.parked_dismissed.contains(&group.key) {
-                    out.push(self.render_parked_notice(group, cx).into_any_element());
-                }
-            } else if let Some(error) = group.error.clone() {
-                out.push(self.render_error_band(group, &error, cx));
-            } else if matches!(group.link, Link::Connecting | Link::Reconnecting { .. }) {
-                let theme = cx.theme();
-                out.push(
-                    h_flex()
-                        .items_center()
-                        .gap(px(6.))
-                        .px(px(12.))
-                        .py(px(6.))
-                        .border_t_1()
-                        .border_color(theme.border)
-                        .child(
-                            div()
-                                .flex_shrink_0()
-                                .size(px(6.))
-                                .rounded_full()
-                                .bg(theme.warning),
-                        )
-                        .child(
-                            div()
-                                .text_size(gpui::rems(11. / 16.))
-                                .text_color(theme.muted_foreground)
-                                .truncate()
-                                .child(t_fmt(
-                                    L10nKey::SwitcherConnectingTo,
-                                    &[("machine", &group.label)],
-                                )),
-                        )
-                        .into_any_element(),
-                );
-            }
-        }
-        out
-    }
-
-    fn render_error_band(&self, group: &Group, error: &str, cx: &mut Context<Self>) -> AnyElement {
-        let retry = GroupRef::of(group);
-        let replace = retry.clone();
-        let retry_key = group.key.clone();
-        let replace_key = group.key.clone();
-        let dismiss_key = group.key.clone();
-        let dismiss_target = group.target.clone();
-        let dismiss_error = error.to_string();
-        // The band no longer sits under a machine header, so plain errors
-        // carry the machine's name themselves; the dialect restatement
-        // already names it.
-        let shown = remote_connect::dialect_complaint(error, &group.label)
-            .unwrap_or_else(|| format!("{}: {error}", group.label));
-        let replace_action = crate::ui::remote_workspace::mismatch_action_key(error);
-        let theme = cx.theme();
-        v_flex()
-            .gap(px(4.))
-            .px(px(12.))
-            .py(px(8.))
-            .border_t_1()
-            .border_color(theme.danger.opacity(0.4))
-            .child(
-                div()
-                    .text_size(gpui::rems(11. / 16.))
-                    .text_color(theme.muted_foreground)
-                    .child(shown),
-            )
-            .child(
-                h_flex()
-                    .gap(px(4.))
-                    // A route that no longer resolves cannot be retried into
-                    // working (#485); a button that can only fail again is
-                    // worse than none.
-                    .when(!group.parked, |row| {
-                        row.child(
-                            Button::new(gpui::SharedString::from(format!(
-                                "switcher-retry:{}",
-                                group.key
-                            )))
-                            .label(t(L10nKey::TryAgain))
-                            .ghost()
-                            .xsmall()
-                            .on_click(cx.listener(
-                                move |this, _, _window, cx| {
-                                    let ours = this.remote_host_errors.remove(&retry_key).is_some()
-                                        || matches!(
-                                            &this.connect,
-                                            Some(ConnectFlow::Failed { choice, .. })
-                                                if Some(&choice.target) == retry.target.as_ref()
-                                        );
-                                    if let Some(target) = retry.target.clone() {
-                                        let host = target.host_id();
-                                        if !ours && RemoteLinks::machine_error(cx, host).is_some() {
-                                            RemoteLinks::retry_machine_now(cx, host);
-                                            cx.notify();
-                                            return;
-                                        }
-                                        this.connect_to_host(
-                                            HostChoice {
-                                                target,
-                                                label: retry.label.clone(),
-                                                detail: String::new(),
-                                            },
-                                            cx,
-                                        );
-                                    }
-                                },
-                            )),
-                        )
-                    })
-                    .when(
-                        crate::daemon::control::is_dialect_refusal(error)
-                            // Same gate as the workspace strip's: a machine
-                            // whose server is not ours to install cannot be
-                            // helped by this button, and a click that can only
-                            // fail is worse than no button.
-                            && replace
-                                .target
-                                .as_ref()
-                                .is_some_and(|t| t.hosts_our_server()),
-                        |row| {
-                            row.child(
-                                Button::new(gpui::SharedString::from(format!(
-                                    "switcher-replace:{}",
-                                    group.key
-                                )))
-                                .label(t(replace_action))
-                                .ghost()
-                                .xsmall()
-                                .on_click(cx.listener(
-                                    move |this, _, window, cx| {
-                                        this.remote_host_errors.remove(&replace_key);
-                                        if let Some(target) = replace.target.clone() {
-                                            this.confirm_replace_remote_server(
-                                                target,
-                                                replace.label.clone(),
-                                                replace_action,
-                                                window,
-                                                cx,
-                                            );
-                                        }
-                                    },
-                                )),
-                            )
-                        },
-                    )
-                    .child(
-                        Button::new(gpui::SharedString::from(format!(
-                            "switcher-dismiss:{}",
-                            group.key
-                        )))
-                        .label(t(L10nKey::Dismiss))
-                        .ghost()
-                        .xsmall()
-                        .on_click(cx.listener(
-                            move |this, _, _window, cx| {
-                                this.remote_host_errors.remove(&dismiss_key);
-                                // The supervisor keeps its own copy of the
-                                // reason, and it is the one that outlives every
-                                // other source: without this the band is back
-                                // on the very next frame.
-                                if let Some(target) = &dismiss_target {
-                                    let host = target.host_id();
-                                    if RemoteLinks::machine_error(cx, host).as_ref()
-                                        == Some(&dismiss_error)
-                                    {
-                                        RemoteLinks::dismiss_machine_error(
-                                            cx,
-                                            host,
-                                            &dismiss_error,
-                                        );
-                                    }
-                                }
-                                // The other half of this block can come from a
-                                // failed connect. Retire that too, but only when
-                                // it is this host's failure — a connect to
-                                // anywhere else is still in flight.
-                                if let Some(ConnectFlow::Failed { choice, .. }) = &this.connect
-                                    && Some(&choice.target) == dismiss_target.as_ref()
-                                {
-                                    this.connect = None;
-                                }
-                                // Dismissing the refusal is giving up on the
-                                // machine, and the create parked on it goes
-                                // with it — an update run weeks later must
-                                // not revive a workspace nobody remembers
-                                // asking for.
-                                if this
-                                    .parked_create
-                                    .as_ref()
-                                    .is_some_and(|p| Some(&p.target) == dismiss_target.as_ref())
-                                {
-                                    this.parked_create = None;
-                                }
-                                cx.notify();
-                            },
-                        )),
-                    ),
-            )
-            .into_any_element()
     }
 
     /// The orphan block under the local group (#596): one line per pane no
@@ -2291,110 +1533,8 @@ impl Tty7App {
             .child(list)
     }
 
-    /// The parked group's notice (#485): no retry button — nothing it could
-    /// try would succeed — just the way back (a fresh profile rediscovers
-    /// the session) and the two honest actions.
-    fn render_parked_notice(&self, group: &Group, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        let forget_key = group.key.clone();
-        let dismiss_key = group.key.clone();
-        let dismiss_target = group.target.clone();
-        let entries: Vec<WorkspaceId> = group.rows.iter().map(|r| r.id).collect();
-        v_flex()
-            .gap(px(4.))
-            .px(px(12.))
-            .py(px(8.))
-            .border_t_1()
-            .border_color(theme.border)
-            .child(
-                div()
-                    .text_size(gpui::rems(11. / 16.))
-                    .text_color(theme.muted_foreground)
-                    .child(format!(
-                        "{} — {}",
-                        group.label,
-                        t(L10nKey::RemoteRouteParkedHint)
-                    )),
-            )
-            .child(
-                h_flex()
-                    .gap(px(4.))
-                    .child(
-                        Button::new(gpui::SharedString::from(format!(
-                            "switcher-forget:{}",
-                            group.key
-                        )))
-                        .label(t(L10nKey::RemoteActionRemoveEntry))
-                        .ghost()
-                        .xsmall()
-                        .on_click(cx.listener(
-                            move |this, _, _window, cx| {
-                                // Forget, never delete: nothing is sent to the
-                                // machine, so the remote sessions keep running
-                                // (#485). Adopt rows name no local entry and are
-                                // skipped by the store.
-                                for id in &entries {
-                                    crate::ui::windows::forget_workspace(cx, *id);
-                                }
-                                this.remote_host_errors.remove(&forget_key);
-                                this.parked_dismissed.remove(&forget_key);
-                                cx.notify();
-                            },
-                        )),
-                    )
-                    .child(
-                        Button::new(gpui::SharedString::from(format!(
-                            "switcher-parked-dismiss:{}",
-                            group.key
-                        )))
-                        .label(t(L10nKey::Dismiss))
-                        .ghost()
-                        .xsmall()
-                        .on_click(cx.listener(
-                            move |this, _, _window, cx| {
-                                this.parked_dismissed.insert(dismiss_key.clone());
-                                // A parked group can still carry the deterministic
-                                // failure that predated the parking — retire it
-                                // too, or it pops right back as the error block.
-                                this.remote_host_errors.remove(&dismiss_key);
-                                if let Some(ConnectFlow::Failed { choice, .. }) = &this.connect
-                                    && Some(&choice.target) == dismiss_target.as_ref()
-                                {
-                                    this.connect = None;
-                                }
-                                cx.notify();
-                            },
-                        )),
-                    ),
-            )
-    }
-
-    fn render_install_progress(
-        &self,
-        label: &str,
-        phase: InstallPhase,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement + use<> {
-        let theme = cx.theme();
-        let caption = crate::ui::remote_workspace::install_phase_caption(phase);
-
-        v_flex()
-            .gap(px(6.))
-            .px(px(12.))
-            .py(px(8.))
-            .border_t_1()
-            .border_color(theme.border)
-            .child(
-                div()
-                    .text_size(gpui::rems(11. / 16.))
-                    .text_color(theme.muted_foreground)
-                    .child(format!("{label} — {caption}")),
-            )
-            .child(crate::ui::remote_workspace::install_progress_bar(phase, cx))
-    }
     fn render_row(
         &self,
-        group: &Group,
         row: &Row,
         picked: bool,
         nav_at: Option<usize>,
@@ -2417,41 +1557,26 @@ impl Tty7App {
         }
 
         let theme = cx.theme();
-        let (fg, muted, warn) = (theme.foreground, theme.muted_foreground, theme.warning);
+        let (fg, muted) = (theme.foreground, theme.muted_foreground);
         // The picked row is a neutral step of the popover's own ladder, not
         // a solid accent slab: it is where the cursor is, not an action, and
         // a saturated block with white text was the loudest thing on screen.
         // The row keeps its own inks, so a warning still reads as one.
         let sf = rungs(cx);
         let (hover, picked_bg) = (gpui::rgb(sf.hover), gpui::rgb(sf.selected));
-        let rref = RowRef::of(group, row);
+        let rref = RowRef::of(row);
         let click_ref = rref.clone();
         let menu_ref = rref.clone();
         let ctx_ref = rref.clone();
-        let gref = GroupRef::of(group);
-        let menu_host = gref.clone();
-        let ctx_host = gref;
         let app = cx.entity().downgrade();
         let app2 = app.clone();
         let key = row.id.element_key() as usize;
         let holding = self.switcher.as_ref().is_some_and(|sw| sw.hold.is_some());
-        // A machine with no link cannot show this row's panes right now; the
-        // row stays, muted, and opening it is what asks for the connection.
-        let unlit = group.target.is_some() && matches!(group.link, Link::Offline | Link::Failed);
 
-        // "Open" is what this workspace would say either way, and it is the
-        // wrong word for one another client is driving.
-        let badge = if row.preempted {
-            Some((t(L10nKey::SwitcherStatusTakenOver), false))
-        } else if row.current {
-            Some((t(L10nKey::SwitcherThisWindow), true))
+        let badge = if row.current {
+            Some(t(L10nKey::SwitcherThisWindow))
         } else if row.open {
-            Some((t(L10nKey::SwitcherOpen), false))
-        } else if group.target.is_some() && group.link == Link::Offline {
-            // Said in words where the other states go, not as a dot: the
-            // normal case carries nothing extra, so the exception is the
-            // only thing that speaks.
-            Some((t(L10nKey::SwitcherOffline), false))
+            Some(t(L10nKey::SwitcherOpen))
         } else {
             None
         };
@@ -2460,29 +1585,11 @@ impl Tty7App {
         // workspace name plus path plus badge plus timestamp on one row pushes
         // the trailing pieces straight out over the divider. The second line
         // leads with the machine the workspace lives on — the flat list's only
-        // grouping. A reachable workspace carries nothing extra; an offline
-        // one says so in the state column and dims its disc. Only the states
-        // that want attention — a connect in flight, a failure, a machine
-        // another client took over — keep a dot on the disc.
-        let state_dot = match group.link {
-            Link::Connected if group.preempted => Some(warn),
-            Link::Connecting | Link::Reconnecting { .. } => Some(warn),
-            Link::Failed => Some(theme.danger),
-            Link::Local | Link::Connected | Link::Offline => None,
-        };
-        let host_label = match group.target.is_some() {
-            true => group.label.clone(),
-            false => t(L10nKey::SwitcherLocalHost).to_string(),
-        };
-        let mut meta = vec![host_label];
+        // grouping.
+        let mut meta = vec![t(L10nKey::SwitcherLocalHost).to_string()];
         if !row.path.is_empty() {
             meta.push(row.path.clone());
         }
-        let row_fill = if picked {
-            picked_bg
-        } else {
-            gpui::rgb(sf.base)
-        };
         let initial: String = row
             .name
             .chars()
@@ -2496,7 +1603,6 @@ impl Tty7App {
             .child(
                 div()
                     .size(px(WS_AVATAR))
-                    .when(unlit, |d| d.opacity(0.5))
                     .rounded_full()
                     .bg(theme.secondary)
                     .flex()
@@ -2506,23 +1612,7 @@ impl Tty7App {
                     .font_weight(gpui::FontWeight::SEMIBOLD)
                     .text_color(fg.opacity(0.6))
                     .child(initial),
-            )
-            .children(state_dot.map(|state_dot| {
-                // The ring is the row's own fill, so the dot reads as cut
-                // out of the disc whichever state the row is in.
-                div()
-                    .absolute()
-                    .right(px(-3.))
-                    .bottom(px(-3.))
-                    .size(px(WS_DOT + 4.))
-                    .rounded_full()
-                    .border_2()
-                    .border_color(row_fill)
-                    .when(!picked, |d| {
-                        d.group_hover("switcher-row", move |d| d.border_color(hover))
-                    })
-                    .bg(state_dot)
-            }));
+            );
 
         let line = h_flex()
             .id(("switcher-row", key))
@@ -2555,10 +1645,7 @@ impl Tty7App {
                                     .truncate()
                                     .text_size(gpui::rems(13. / 16.))
                                     .font_weight(gpui::FontWeight::MEDIUM)
-                                    .text_color(match unlit {
-                                        true => muted,
-                                        false => fg,
-                                    })
+                                    .text_color(fg)
                                     .child(row.name.clone()),
                             )
                             // The workspace's number — what Go to Workspace N
@@ -2595,8 +1682,7 @@ impl Tty7App {
                     ),
             )
             // Tab count over state, both words rather than chips: a filled
-            // pill reads as a button, and these are states. Only "taken over"
-            // keeps a colour — it is the one that warns.
+            // pill reads as a button, and these are states.
             .child(
                 v_flex()
                     .flex_shrink_0()
@@ -2608,13 +1694,10 @@ impl Tty7App {
                     // bare `1` here sat a few pixels from the slot number after
                     // the name, and the two read as the same thing twice.
                     .when(!row.tabs.is_empty(), |c| c.child(tab_count(row.tabs.len())))
-                    .children(badge.map(|(label, _here)| {
+                    .children(badge.map(|label| {
                         div()
                             .text_size(gpui::rems(11. / 16.))
-                            .text_color(match row.preempted {
-                                true => warn,
-                                false => muted,
-                            })
+                            .text_color(muted)
                             .child(label)
                     })),
             )
@@ -2633,7 +1716,7 @@ impl Tty7App {
                         )
                         .tooltip(t(L10nKey::TabTooltipMore))
                         .dropdown_menu(move |menu, _window, _cx| {
-                            row_menu(menu, &menu_ref, &menu_host, app.clone())
+                            row_menu(menu, &menu_ref, app.clone())
                         }),
                     ),
             )
@@ -2666,14 +1749,13 @@ impl Tty7App {
                 .into_any_element(),
             false => line
                 .context_menu(move |menu, _window, _cx| {
-                    row_menu(menu, &ctx_ref, &ctx_host, app2.clone())
+                    row_menu(menu, &ctx_ref, app2.clone())
                 })
                 .into_any_element(),
         }
     }
 
-    /// The "New Workspace" form: a name, and one combobox row that folds
-    /// however many machines are configured into a searchable dropdown.
+    /// The "New Workspace" form: a name for a workspace on this computer.
     fn render_create_card(
         &self,
         form: &CreateForm,
@@ -2684,24 +1766,10 @@ impl Tty7App {
         let border = theme.border;
         let (fg, muted) = (theme.foreground, theme.muted_foreground);
         let sf = rungs(cx);
-        let (hover, picked_bg) = (gpui::rgb(sf.hover), gpui::rgb(sf.selected));
         let viewport = window.viewport_size();
         let card_w = FORM_W
             .min(viewport.width.as_f32() - 2. * CARD_MARGIN)
             .max(320.);
-
-        let chosen_label = form
-            .chosen
-            .as_ref()
-            .map(|h| h.label.clone())
-            .unwrap_or_else(|| t(L10nKey::SwitcherThisComputer).to_string());
-        let chosen_local = form.chosen.is_none();
-        let chosen_dot: Option<gpui::Hsla> = form.chosen.as_ref().map(|h| {
-            match remote_connect::HostLinks::get(cx, h.target.host_id()).is_some() {
-                true => gpui::rgb(crate::ui::tab_strip::LIVE_DOT).into(),
-                false => gpui::rgb(crate::ui::tab_strip::UNKNOWN_DOT).into(),
-            }
-        });
 
         let header = h_flex()
             .items_center()
@@ -2763,178 +1831,8 @@ impl Tty7App {
             .child(label_col(t(L10nKey::SwitcherFormName)))
             .child(field(h_flex()).child(Input::new(&form.name).appearance(false).small()));
 
-        // The trigger: the picked host while folded, the filter box while
-        // open. One row either way, so the form does not jump.
-        let host_glyph = |local: bool, dot: Option<gpui::Hsla>| match dot {
-            Some(color) => div()
-                .flex_shrink_0()
-                .size(px(6.))
-                .rounded_full()
-                .bg(color)
-                .into_any_element(),
-            None if local => gpui::svg()
-                .path("icons/machine-local.svg")
-                .flex_shrink_0()
-                .size(px(12.))
-                .text_color(muted)
-                .into_any_element(),
-            None => gpui::svg()
-                .path("icons/machine-remote.svg")
-                .flex_shrink_0()
-                .size(px(12.))
-                .text_color(muted)
-                .into_any_element(),
-        };
-        let trigger: AnyElement = match form.open {
-            false => field(h_flex())
-                .id("switcher-form-host")
-                .cursor_pointer()
-                .hover(move |r| r.bg(picked_bg))
-                .child(host_glyph(chosen_local, chosen_dot))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .text_size(gpui::rems(13. / 16.))
-                        .text_color(fg)
-                        .child(chosen_label),
-                )
-                .child(
-                    Icon::new(IconName::ChevronDown)
-                        .size(px(ICON))
-                        .text_color(muted),
-                )
-                .on_click(cx.listener(|this, _, window, cx| {
-                    this.switcher_form_open_hosts(window, cx);
-                }))
-                .into_any_element(),
-            true => field(h_flex())
-                .child(Icon::new(IconName::Search).size(px(14.)).text_color(muted))
-                .child(Input::new(&form.host).appearance(false).small())
-                .into_any_element(),
-        };
-
-        let mut host_block = v_flex().flex_1().min_w_0().gap(px(4.)).child(trigger);
-        if form.open {
-            let items = self.form_items(form, cx);
-            let mut list = v_flex().gap(px(1.)).p(px(4.));
-            for (i, item) in items.iter().enumerate() {
-                let picked = i == form.sel;
-                let base = h_flex()
-                    .id(("switcher-form-item", i))
-                    .items_center()
-                    .gap(px(8.))
-                    .min_h(px(ROW_H))
-                    .py(px(4.))
-                    .px(px(ROW_PAD))
-                    .rounded(crate::ui::rounding::ROW_RADIUS)
-                    .overflow_hidden()
-                    .cursor_pointer()
-                    .when(picked, |r| r.bg(picked_bg))
-                    .hover(move |r| r.bg(if picked { picked_bg } else { hover }))
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.switcher_form_pick(i, window, cx);
-                    }));
-                let line = match item {
-                    HostItem::Local => base
-                        .child(host_glyph(true, None))
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .truncate()
-                                .text_size(gpui::rems(13. / 16.))
-                                .text_color(fg)
-                                .child(t(L10nKey::SwitcherThisComputer)),
-                        )
-                        .into_any_element(),
-                    HostItem::Host(host) => {
-                        let lit =
-                            remote_connect::HostLinks::get(cx, host.target.host_id()).is_some();
-                        base.child(host_glyph(
-                            false,
-                            Some(match lit {
-                                true => gpui::rgb(crate::ui::tab_strip::LIVE_DOT).into(),
-                                false => gpui::rgb(crate::ui::tab_strip::UNKNOWN_DOT).into(),
-                            }),
-                        ))
-                        .child(
-                            div()
-                                .flex_shrink_0()
-                                .max_w(px(180.))
-                                .truncate()
-                                .text_size(gpui::rems(13. / 16.))
-                                .text_color(fg)
-                                .child(host.label.clone()),
-                        )
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .truncate()
-                                .text_size(gpui::rems(11. / 16.))
-                                .text_color(muted)
-                                .child(host.detail.clone()),
-                        )
-                        .into_any_element()
-                    }
-                    HostItem::AddHost => base
-                        .border_t_1()
-                        .border_color(border)
-                        .rounded_none()
-                        .child(Icon::new(IconName::Plus).size(px(14.)).text_color(muted))
-                        .child(
-                            div()
-                                .text_size(gpui::rems(13. / 16.))
-                                .text_color(muted)
-                                .child(t(L10nKey::AddSshHost)),
-                        )
-                        .into_any_element(),
-                };
-                list = list.child(line);
-            }
-            host_block = host_block.child(
-                div()
-                    .rounded(crate::ui::rounding::ROW_RADIUS)
-                    .border_1()
-                    .border_color(border)
-                    .child(
-                        div()
-                            .id("switcher-form-hosts")
-                            .max_h(px(FORM_LIST_H))
-                            .overflow_y_scroll()
-                            .child(list),
-                    ),
-            );
-        }
-
-        let host_row = h_flex()
-            .items_start()
-            .gap(px(8.))
-            .child(
-                label_col(t(L10nKey::SwitcherFormHost))
-                    .h(px(crate::ui::dialog::FIELD_H))
-                    .flex()
-                    .items_center(),
-            )
-            .child(host_block);
-
-        // The same button row as the other cards. While the dropdown is open
-        // Enter picks a host rather than creating, so the row says so.
+        // The same button row as the other cards.
         let footer = crate::ui::dialog::footer(cx)
-            .when(form.open, |row| {
-                row.child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .pl(px(crate::ui::dialog::INSET - 6.))
-                        .text_size(gpui::rems(11. / 16.))
-                        .text_color(muted)
-                        .child(t(L10nKey::SwitcherFormPickHint)),
-                )
-            })
             .child(crate::ui::dialog::button(
                 "switcher-form-cancel",
                 t(L10nKey::Cancel),
@@ -2965,9 +1863,7 @@ impl Tty7App {
                     .px(px(crate::ui::dialog::INSET))
                     .pt(px(16.))
                     .pb(px(18.))
-                    .gap(px(10.))
-                    .child(name_row)
-                    .child(host_row),
+                    .child(name_row),
             )
             .child(footer)
             .into_any_element()
@@ -2998,13 +1894,7 @@ impl Tty7App {
             return note(t(L10nKey::SwitcherPickAWorkspace).to_string());
         };
         if row.tabs.is_empty() {
-            // A remote workspace this client has never opened has no tab
-            // mirror to read — "no tabs" would be a claim nobody checked.
-            let unseen = row.adopt.is_some() || (row.remote_id.is_some() && !row.open);
-            return note(match unseen {
-                true => t(L10nKey::SwitcherTabsAfterOpening).to_string(),
-                false => t(L10nKey::SwitcherNoTabs).to_string(),
-            });
+            return note(t(L10nKey::SwitcherNoTabs).to_string());
         }
 
         let query = self
@@ -3131,19 +2021,12 @@ fn visible_tabs(row: &Row, query: &str) -> Vec<usize> {
     {
         return (0..row.tabs.len()).collect();
     }
-    let hits: Vec<usize> = row
-        .tabs
+    row.tabs
         .iter()
         .enumerate()
         .filter(|(_, t)| t.matches(query))
         .map(|(i, _)| i)
-        .collect();
-    match hits.is_empty() {
-        // The host name matched, so the workspace is on screen with nothing of
-        // its own to narrow by. Show the lot rather than an empty column.
-        true => (0..row.tabs.len()).collect(),
-        false => hits,
-    }
+        .collect()
 }
 
 impl Row {
@@ -3195,77 +2078,24 @@ fn tab_view_label(
     crate::ui::tab_strip::label_of(view, index, home)
 }
 
-impl Group {
-    fn merge(&mut self, remote: &[RemoteWorkspaceRow], now: u64) {
-        if self.target.is_none() {
-            return;
-        }
-        let known: HashSet<WorkspaceId> = self.rows.iter().filter_map(|r| r.remote_id).collect();
-        for r in remote {
-            if known.contains(&r.id) {
-                continue;
-            }
-            self.rows.push(Row {
-                id: r.id,
-                name: r.name.clone(),
-                path: String::new(),
-                when: crate::ui::home::relative_time(now, r.last_active),
-                last_active: r.last_active,
-                live: Liveness::Stopped,
-                open: false,
-                current: false,
-                preempted: false,
-                adopt: Some(Box::new(r.clone())),
-                remote_id: Some(r.id),
-                slot: None,
-                // A workspace this client has never adopted has no local id to
-                // hang a machine-tree lookup on. The tab column says so.
-                tabs: Vec::new(),
-            });
-        }
-    }
-}
-
-#[derive(Clone)]
-struct GroupRef {
-    label: String,
-    target: Option<RemoteTarget>,
-    link: Link,
-}
-
-impl GroupRef {
-    fn of(g: &Group) -> Self {
-        Self {
-            label: g.label.clone(),
-            target: g.target.clone(),
-            link: g.link,
-        }
-    }
-}
-
 #[derive(Clone)]
 struct RowRef {
     id: WorkspaceId,
     live: bool,
-    adopt: Option<(RemoteTarget, Box<RemoteWorkspaceRow>)>,
 }
 
 impl RowRef {
-    fn of(group: &Group, row: &Row) -> Self {
+    fn of(row: &Row) -> Self {
         Self {
             id: row.id,
             live: row.live == Liveness::Alive,
-            adopt: match (&group.target, &row.adopt) {
-                (Some(t), Some(r)) => Some((t.clone(), r.clone())),
-                _ => None,
-            },
         }
     }
 }
 
 /// What a host row offering the form says, or `None` for a machine that has no
-/// SSH host behind it at all — WSL and the local stdio server are configured
-/// nowhere this form could edit.
+/// SSH host behind it at all — a WSL distro is configured nowhere this form
+/// could edit.
 ///
 /// Shared with the tab menu, which offers the same row for the connection a tab
 /// is on (#438), so the two surfaces cannot drift on which machines are
@@ -3276,146 +2106,53 @@ pub(crate) fn host_form_label(target: &RemoteTarget) -> Option<&'static str> {
         RemoteTarget::Alias { .. } | RemoteTarget::Direct { .. } => {
             Some(t(L10nKey::SwitcherSaveAsHost))
         }
-        RemoteTarget::Wsl { .. } | RemoteTarget::LocalStdio { .. } => None,
+        RemoteTarget::Wsl { .. } => None,
     }
 }
 
 fn row_menu(
     menu: gpui_component::menu::PopupMenu,
     row: &RowRef,
-    host: &GroupRef,
     app: gpui::WeakEntity<Tty7App>,
 ) -> gpui_component::menu::PopupMenu {
-    let (a1, a2, a3, a4) = (app.clone(), app.clone(), app.clone(), app.clone());
-    let (id, adopt) = (row.id, row.adopt.is_some());
-    let stoppable = row.live;
-    // Every workspace verb addresses the row by its local id, and a remote
-    // this client has never adopted has none yet. That greyed them all out at
-    // once, which reads as broken rather than as not-yet. Say what would make
-    // them work, the way the tab pane already says it for the same rows.
-    let menu = match adopt {
-        true => menu.item(PopupMenuItem::label(t(L10nKey::SwitcherOpenToManage))),
-        false => menu
-            .item(
-                PopupMenuItem::new(t(L10nKey::SwitcherRename)).on_click(move |_, window, cx| {
-                    let _ = a1.update(cx, |this, cx| this.switcher_rename(id, window, cx));
-                }),
-            )
-            .item(
-                PopupMenuItem::new(t(L10nKey::SwitcherOpenInNewWindow)).on_click(
-                    move |_, window, cx| {
-                        let _ = a2.update(cx, |this, cx| {
-                            this.close_switcher(window, cx);
-                            crate::ui::windows::open(cx, Some(id));
-                        });
-                    },
-                ),
-            )
-            .separator()
-            .item(
-                PopupMenuItem::new(t(L10nKey::AppMenuStopWorkspace))
-                    .disabled(!stoppable)
-                    .on_click(move |_, window, cx| {
-                        let _ = a3.update(cx, |this, cx| {
-                            this.close_switcher(window, cx);
-                            this.stop_workspace(id, window, cx);
-                        });
-                    }),
-            )
-            .item(
-                PopupMenuItem::new(t(L10nKey::AppMenuDeleteWorkspace)).on_click(
-                    move |_, window, cx| {
-                        let _ = a4.update(cx, |this, cx| {
-                            this.close_switcher(window, cx);
-                            this.delete_workspace(id, window, cx);
-                        });
-                    },
-                ),
-            ),
-    };
-    host_menu(menu, host, app)
-}
-
-/// The machine verbs that used to live on the group headers, now appended
-/// under the machine's own name to every one of its rows. Local rows carry
-/// none — the footer's New Workspace covers this computer.
-fn host_menu(
-    menu: gpui_component::menu::PopupMenu,
-    host: &GroupRef,
-    app: gpui::WeakEntity<Tty7App>,
-) -> gpui_component::menu::PopupMenu {
-    let Some(target) = host.target.clone() else {
-        return menu;
-    };
     let (a1, a2, a3, a4) = (app.clone(), app.clone(), app.clone(), app);
-    let menu = menu
-        .separator()
-        .item(PopupMenuItem::label(host.label.clone()));
-    let engaged = link_is_engaged(host.link);
-    let create_choice = HostChoice {
-        target: target.clone(),
-        label: host.label.clone(),
-        detail: String::new(),
-    };
-    let menu = menu.item(
-        PopupMenuItem::new(t(L10nKey::AppMenuNewWorkspace)).on_click(move |_, window, cx| {
-            let _ = a1.update(cx, |this, cx| {
-                this.switcher_to_form(Some(create_choice.clone()), window, cx);
-            });
+    let id = row.id;
+    let stoppable = row.live;
+    menu.item(
+        PopupMenuItem::new(t(L10nKey::SwitcherRename)).on_click(move |_, window, cx| {
+            let _ = a1.update(cx, |this, cx| this.switcher_rename(id, window, cx));
         }),
-    );
-    // The host as it is configured, reachable from the one place it is on
-    // screen. A machine dialled by address has no profile yet, so the same
-    // row offers to make one instead (#438).
-    let menu = match host_form_label(&target) {
-        Some(label) => {
-            let for_edit = target.clone();
-            menu.item(PopupMenuItem::new(label).on_click(move |_, window, cx| {
-                let for_edit = for_edit.clone();
+    )
+    .item(
+        PopupMenuItem::new(t(L10nKey::SwitcherOpenInNewWindow)).on_click(
+            move |_, window, cx| {
+                let _ = a2.update(cx, |this, cx| {
+                    this.close_switcher(window, cx);
+                    crate::ui::windows::open(cx, Some(id));
+                });
+            },
+        ),
+    )
+    .separator()
+    .item(
+        PopupMenuItem::new(t(L10nKey::AppMenuStopWorkspace))
+            .disabled(!stoppable)
+            .on_click(move |_, window, cx| {
+                let _ = a3.update(cx, |this, cx| {
+                    this.close_switcher(window, cx);
+                    this.stop_workspace(id, window, cx);
+                });
+            }),
+    )
+    .item(
+        PopupMenuItem::new(t(L10nKey::AppMenuDeleteWorkspace)).on_click(
+            move |_, window, cx| {
                 let _ = a4.update(cx, |this, cx| {
                     this.close_switcher(window, cx);
-                    this.edit_ssh_host_of_target(&for_edit, window, cx);
+                    this.delete_workspace(id, window, cx);
                 });
-            }))
-        }
-        None => menu,
-    };
-    let menu = match engaged {
-        true => {
-            let for_disconnect = target.clone();
-            menu.item(PopupMenuItem::new(t(L10nKey::SwitcherDisconnect)).on_click(
-                move |_, _window, cx| {
-                    let _ = a2.update(cx, |this, cx| this.switcher_disconnect(&for_disconnect, cx));
-                },
-            ))
-        }
-        false => {
-            let connect_choice = HostChoice {
-                target: target.clone(),
-                label: host.label.clone(),
-                detail: String::new(),
-            };
-            menu.item(
-                PopupMenuItem::new(t(L10nKey::Connect))
-                    .disabled(matches!(host.link, Link::Connecting))
-                    .on_click(move |_, _window, cx| {
-                        let _ = a2.update(cx, |this, cx| {
-                            this.connect_to_host(connect_choice.clone(), cx)
-                        });
-                    }),
-            )
-        }
-    };
-    if !target.hosts_our_server() {
-        return menu;
-    }
-    let (label, for_restart) = (host.label.clone(), target);
-    menu.item(
-        PopupMenuItem::new(t(L10nKey::AppMenuRestartServer)).on_click(move |_, window, cx| {
-            let _ = a3.update(cx, |this, cx| {
-                this.confirm_restart_remote_server(for_restart.clone(), label.clone(), window, cx);
-            });
-        }),
+            },
+        ),
     )
 }
 
@@ -3486,48 +2223,6 @@ fn tab_count(n: usize) -> String {
 mod tests {
     use super::*;
 
-    /// The host menu's Disconnect runs inside an update of this window's own
-    /// app, and the disconnect reads that app to find the panes to let go of.
-    /// Done in place, that read panicked on the double lease — inside a
-    /// mouse-up handler, where a panic aborts the process and takes every
-    /// window down with it.
-    #[gpui::test]
-    fn disconnecting_the_machine_this_window_is_on_does_not_crash(cx: &mut gpui::TestAppContext) {
-        use crate::core::session::{RemoteRef, WindowView, WindowViews};
-        use crate::ui::windows::WindowRegistry;
-
-        let (app, mut vcx) = crate::ui::app::test_window::harness(cx);
-        let target = RemoteTarget::Alias {
-            alias: "build-box".into(),
-        };
-        let handle = vcx.window_handle();
-        let workspace = vcx.update(|_, cx| app.read(cx).workspace);
-        vcx.update(|_, cx| {
-            WindowRegistry::init(cx);
-            WindowRegistry::register(cx, workspace, handle, app.downgrade());
-            let mut entry =
-                WindowView::on_remote(RemoteRef::new(target.clone(), WorkspaceId::new()));
-            entry.id = workspace;
-            entry.open = true;
-            WorkspaceStore::install_for_test(
-                cx,
-                WindowViews {
-                    views: vec![entry],
-                    active: None,
-                },
-            );
-        });
-
-        app.update(&mut vcx, |this, cx| this.switcher_disconnect(&target, cx));
-        vcx.background_executor.run_until_parked();
-
-        assert_eq!(
-            vcx.update(|_, cx| RemoteLinks::status_of(cx, workspace)),
-            Some(crate::ui::remote_workspace::RemoteStatus::Disconnected),
-            "the disconnect still lands once the menu's update is over"
-        );
-    }
-
     /// The workspace row's shape: a `flex_1` column, and in it a truncating
     /// name sized by its own text beside the slot number. gpui measures that
     /// name once against the column's zero basis, and used to answer the
@@ -3575,53 +2270,6 @@ mod tests {
         );
     }
 
-    /// #485 on the path #645 did not cover. A machine the switcher knows only
-    /// from a listing snapshot has no store entry to name it, so its group
-    /// used to be labelled by the target's own spelling — and a `Profile`
-    /// target spells itself as its config UUID. Delete the profile and every
-    /// banner under the list announced a raw UUID.
-    #[gpui::test]
-    fn a_pending_machine_whose_profile_is_gone_is_not_named_by_its_uuid(
-        cx: &mut gpui::TestAppContext,
-    ) {
-        use crate::core::session::RemoteTarget;
-
-        let (app, _vcx) = crate::ui::app::test_window::harness(cx);
-
-        // A profile id that is in no config: the state left behind when the
-        // profile a machine was reached through is deleted.
-        let id = uuid::Uuid::new_v4();
-        let target = RemoteTarget::Profile { id };
-
-        app.update(cx, |app, _| {
-            app.host_snapshots.insert(
-                target.host_id(),
-                super::HostSnapshot {
-                    target: target.clone(),
-                    rows: Vec::new(),
-                },
-            );
-        });
-
-        app.update(cx, |app, cx| {
-            let groups = app.switcher_groups(cx);
-            let group = groups
-                .iter()
-                .find(|g| g.target.as_ref() == Some(&target))
-                .expect("the snapshot puts its machine in the list");
-            assert!(
-                !group.label.contains(&id.to_string()),
-                "the switcher named a machine by its raw profile UUID: {}",
-                group.label
-            );
-            assert_eq!(
-                group.label,
-                t(L10nKey::RemoteProfileGone),
-                "a gone profile is named here the way a pane's route names it"
-            );
-        });
-    }
-
     /// A wrong hostname or a stale password used to be fixable only by
     /// finding the same machine again in Settings (#438). The machine is on
     /// screen here, so its host row is too — worded for what the row can
@@ -3653,66 +2301,6 @@ mod tests {
             None,
             "a WSL distro is configured nowhere this form could reach"
         );
-        assert_eq!(
-            host_form_label(&RemoteTarget::LocalStdio {
-                program: "tty7-server".into(),
-                args: Vec::new()
-            }),
-            None
-        );
-    }
-
-    /// The switcher used to read the `HostLinks` table and nothing else, which
-    /// cannot tell "being retried right now" from "never heard of". The group
-    /// then collapsed mid-reconnect as if the machine had no workspaces.
-    #[test]
-    fn a_machine_being_retried_does_not_read_as_one_nobody_ever_connected_to() {
-        let target = RemoteTarget::direct("me", "build-box", 22);
-        let retrying = MachineStatus::Reconnecting {
-            attempt: 2,
-            last_error: Some("connection refused".into()),
-        };
-
-        assert_eq!(
-            link_from(None, &target, Some(&retrying), false),
-            Link::Reconnecting { attempt: 2 }
-        );
-        assert_eq!(link_from(None, &target, None, false), Link::Offline);
-        assert_eq!(
-            link_from(None, &target, Some(&MachineStatus::Attached), false),
-            Link::Connected
-        );
-        assert_eq!(
-            link_from(
-                None,
-                &target,
-                Some(&MachineStatus::Failed("no route to host".into())),
-                false
-            ),
-            Link::Failed,
-            "a route the supervisor could not build has to reach the panel too"
-        );
-        // A link this window knows nothing about is still a link.
-        assert_eq!(link_from(None, &target, None, true), Link::Connected);
-    }
-
-    #[test]
-    fn this_windows_own_attempt_is_only_ever_about_its_own_machine() {
-        let build = RemoteTarget::direct("me", "build-box", 22);
-        let gpu = RemoteTarget::direct("me", "gpu-lab", 22);
-        let flow = ConnectFlow::Connecting {
-            choice: HostChoice {
-                target: gpu,
-                label: "gpu-lab".into(),
-                detail: String::new(),
-            },
-        };
-
-        assert_eq!(
-            link_from(Some(&flow), &build, Some(&MachineStatus::Attached), true),
-            Link::Connected,
-            "a connect to the GPU box says nothing about the build box"
-        );
     }
 
     fn tab(label: &str, path: &str) -> TabRow {
@@ -3737,9 +2325,6 @@ mod tests {
             live: Liveness::Alive,
             open: true,
             current: false,
-            preempted: false,
-            adopt: None,
-            remote_id: None,
             slot: None,
             tabs,
         }
@@ -3753,25 +2338,7 @@ mod tests {
     fn group(rows: Vec<Row>) -> Group {
         Group {
             key: String::new(),
-            label: "This Computer".to_string(),
-            endpoint: String::new(),
-            target: None,
-            link: Link::Local,
-            error: None,
-            installing: None,
-            preempted: false,
-            parked: false,
             rows,
-        }
-    }
-
-    fn named_group(label: &str, rows: Vec<Row>) -> Group {
-        Group {
-            key: label.to_lowercase(),
-            label: label.to_string(),
-            target: Some(RemoteTarget::direct("me", label, 22)),
-            link: Link::Offline,
-            ..group(rows)
         }
     }
 
@@ -3848,29 +2415,19 @@ mod tests {
     }
 
     #[test]
-    fn a_workspace_shown_only_because_its_host_matched_keeps_all_its_tabs() {
-        // Nothing about the workspace or its tabs matched — the group header
-        // did. An empty column here would read as "this workspace is empty".
-        let ws = row("notes", vec![tab("zsh", "~/a")]);
-        assert_eq!(visible_tabs(&ws, "dev-box"), vec![0]);
-    }
-
-    #[test]
-    fn the_flat_list_is_most_recently_used_first_across_machines() {
-        // Two machines, interleaved activity: the list must interleave too —
-        // grouping by machine is exactly what this design retired.
-        let groups = vec![
-            group(vec![
-                aged(row("old-local", vec![]), 10),
-                aged(row("fresh-local", vec![]), 40),
-            ]),
-            named_group("devbox", vec![aged(row("remote", vec![]), 30)]),
-        ];
+    fn the_flat_list_is_most_recently_used_first() {
+        // Interleaved activity: the list must show the freshest workspace
+        // first, regardless of how stale the others are.
+        let groups = vec![group(vec![
+            aged(row("old-local", vec![]), 10),
+            aged(row("fresh-local", vec![]), 40),
+            aged(row("mid-local", vec![]), 30),
+        ])];
         let names: Vec<&str> = flatten(&groups, "")
             .into_iter()
             .map(|(g, r)| groups[g].rows[r].name.as_str())
             .collect();
-        assert_eq!(names, vec!["fresh-local", "remote", "old-local"]);
+        assert_eq!(names, vec!["fresh-local", "mid-local", "old-local"]);
     }
 
     #[test]
@@ -3895,20 +2452,6 @@ mod tests {
     }
 
     #[test]
-    fn a_query_matching_a_machines_name_keeps_all_of_its_rows() {
-        // Searching "devbox" is how the retired per-machine grouping is asked
-        // for now, so a host-name hit must surface every row of that machine
-        // and nothing of the others.
-        let groups = vec![
-            group(vec![row("local-notes", vec![])]),
-            named_group("devbox", vec![row("api", vec![]), row("web", vec![])]),
-        ];
-        let hits = flatten(&groups, "devbox");
-        assert_eq!(hits.len(), 2);
-        assert!(hits.iter().all(|&(g, _)| g == 1));
-    }
-
-    #[test]
     fn the_tab_column_follows_the_flat_cursor() {
         let layout = Layout {
             groups: vec![group(vec![row("a", vec![]), row("b", vec![])])],
@@ -3917,47 +2460,6 @@ mod tests {
         assert_eq!(layout.subject(0), Some((0, 1)));
         assert_eq!(layout.subject(1), Some((0, 0)));
         assert_eq!(layout.subject(2), None, "past the end is nothing");
-    }
-
-    fn host(label: &str) -> HostChoice {
-        HostChoice {
-            target: RemoteTarget::direct("me", label, 22),
-            label: label.to_string(),
-            detail: format!("me@{label}:22"),
-        }
-    }
-
-    #[test]
-    fn the_host_dropdown_leads_local_and_pins_add_host_last() {
-        let items = host_items(vec![host("devbox")], "", "This Computer");
-        assert!(matches!(items.first(), Some(HostItem::Local)));
-        assert!(matches!(items.last(), Some(HostItem::AddHost)));
-        assert_eq!(items.len(), 3);
-    }
-
-    #[test]
-    fn filtering_the_dropdown_narrows_hosts_but_never_loses_the_way_out() {
-        let items = host_items(
-            vec![host("devbox"), host("staging")],
-            "stag",
-            "This Computer",
-        );
-        // "stag" matches neither the local label nor devbox.
-        assert_eq!(items.len(), 2);
-        assert!(
-            matches!(&items[0], HostItem::Host(h) if h.label == "staging"),
-            "the one matching machine survives"
-        );
-        assert!(
-            matches!(items.last(), Some(HostItem::AddHost)),
-            "Add SSH Host… is pinned, filter or no filter"
-        );
-    }
-
-    #[test]
-    fn the_local_row_answers_to_its_own_name() {
-        let items = host_items(vec![host("devbox")], "this comp", "This Computer");
-        assert!(matches!(items.first(), Some(HostItem::Local)));
     }
 
     #[test]
@@ -4029,86 +2531,6 @@ mod gpui_tests {
 
     use super::Column;
     use crate::ui::app::test_window::harness_with_tabs;
-
-    /// Deleting a remote workspace has to take the listing snapshot's row with
-    /// it. The snapshot every window keeps for the switcher is merged into the
-    /// panel every frame, and with the store entry gone nothing dedups that
-    /// row any more — the workspace the user just deleted popped straight back
-    /// as an adoptable machine row until the next reconnect replaced the
-    /// snapshot.
-    #[gpui::test]
-    fn a_deleted_remote_workspace_leaves_the_switcher(cx: &mut TestAppContext) {
-        use gpui::VisualContext as _;
-
-        use crate::core::session::{RemoteRef, RemoteTarget, WindowView, WorkspaceId};
-
-        let (app, vcx) = crate::ui::app::test_window::harness(cx);
-        let handle = vcx.window_handle();
-        let weak = app.downgrade();
-
-        let target = RemoteTarget::Alias {
-            alias: "build-box".into(),
-        };
-        let machine_ws = WorkspaceId::new();
-        let kept_ws = WorkspaceId::new();
-        let view = WindowView::on_remote(RemoteRef::new(target.clone(), machine_ws));
-        let doomed = view.id;
-
-        app.update(cx, |app, cx| {
-            crate::core::session::WorkspaceStore::install_for_test(
-                cx,
-                crate::core::session::WindowViews {
-                    views: vec![view],
-                    active: None,
-                },
-            );
-            crate::ui::windows::WindowRegistry::init(cx);
-            crate::ui::windows::WindowRegistry::register(cx, app.workspace, handle, weak);
-            app.host_snapshots.insert(
-                target.host_id(),
-                super::HostSnapshot {
-                    target: target.clone(),
-                    rows: vec![
-                        crate::ui::remote_connect::RemoteWorkspaceRow {
-                            id: machine_ws,
-                            name: "doomed".into(),
-                            panes: 0,
-                            last_active: 0,
-                        },
-                        crate::ui::remote_connect::RemoteWorkspaceRow {
-                            id: kept_ws,
-                            name: "kept".into(),
-                            panes: 0,
-                            last_active: 0,
-                        },
-                    ],
-                },
-            );
-        });
-
-        // From a plain app context, the way `confirm_and_delete`'s spawned
-        // task calls it — inside the entity's own update this would abort on
-        // the reentrant read (#617's lesson).
-        cx.update(|cx| {
-            crate::ui::windows::delete_workspace(cx, doomed);
-        });
-
-        app.update(cx, |app, cx| {
-            let listed: Vec<WorkspaceId> = app
-                .switcher_groups(cx)
-                .iter()
-                .flat_map(|g| g.rows.iter().filter_map(|r| r.remote_id))
-                .collect();
-            assert!(
-                !listed.contains(&machine_ws),
-                "the deleted workspace came back from the listing snapshot"
-            );
-            assert!(
-                listed.contains(&kept_ws),
-                "its machine's other workspaces are still on offer"
-            );
-        });
-    }
 
     #[gpui::test]
     fn ctrl_tab_raises_the_panel_on_the_previously_used_tab(cx: &mut TestAppContext) {
@@ -4264,12 +2686,8 @@ mod gpui_tests {
             let super::Page::Create(form) = &sw.page else {
                 panic!("the card shows the create form");
             };
-            assert!(form.chosen.is_none(), "the host defaults to this computer");
-            assert!(!form.open, "the dropdown starts folded");
-            assert!(
-                form.name(cx).is_none(),
-                "the name box starts empty; nothing is suggested for the user"
-            );
+            assert!(form.name(cx).is_none(),
+                "the name box starts empty; nothing is suggested for the user");
         });
     }
 

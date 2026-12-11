@@ -1797,7 +1797,7 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdRecent => "最近",
         L10nKey::AppRestartServerTitle => "tty7 server を再起動しますか？",
         L10nKey::AppRestartServerFailed => "tty7 server を再起動できませんでした: {error}",
-        L10nKey::AppRestartServerMismatchDetail => {
+        L10nKey::AppRestartDaemonMismatchDetail => {
             "tty7 server はプロトコル {protocol}（ビルド v{build}）、このアプリは {ours} のため、タブを取り出せません。\n\n終了：何も変わりません。tty7 server もシェルも動き続けます。\n再起動：タブは新しいシェルで戻り、いま実行中のものは終了します"
         }
         L10nKey::AppRestartServerDialectDetail => {

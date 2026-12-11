@@ -70,6 +70,56 @@ pub(crate) fn anchor(items: Vec<AnyElement>) -> Option<AnyElement> {
     )
 }
 
+/// How wide a status card is when the window can spare the room.
+const STATUS_CARD_W: f32 = 560.0;
+
+/// How much of a narrow window a status card may take.
+const STATUS_CARD_MAX: f32 = 0.92;
+
+/// The frame the takeover strip shares: home draws one under the logo, a
+/// window with tabs floats one over its panes. Same sentence, and the same
+/// need to survive a message that is a paragraph rather than a phrase.
+///
+/// A definite width is the whole of it. Sized by its content instead, the card
+/// grew with the message: at 1440px, one startup failure laid it out 1978px
+/// wide, so the far half of the sentence and the button were off the screen.
+pub(crate) fn status_card(cx: &App) -> Div {
+    let theme = cx.theme();
+    v_flex()
+        .debug_selector(|| "status-card".into())
+        .w(px(STATUS_CARD_W))
+        .max_w(px(STATUS_CARD_MAX))
+        .min_w_0()
+        .gap(px(6.))
+        .px(px(12.))
+        .py(px(6.))
+        .rounded(px(10.))
+        .bg(theme.popover)
+        .border_1()
+        .border_color(theme.border)
+        .text_xs()
+        .text_color(theme.muted_foreground)
+}
+
+/// The row inside a status card: icon, message, and the one button. It wraps,
+/// so a long message pushes the button to a second line instead of off the
+/// window.
+pub(crate) fn status_row() -> Div {
+    h_flex().w_full().min_w_0().flex_wrap().items_center().gap_2()
+}
+
+/// The message half of that row. `flex_1` with `min_w_0` is what lets it be
+/// narrower than its longest word, which is what makes wrapping possible at
+/// all.
+pub(crate) fn status_message(message: String) -> Div {
+    div()
+        .debug_selector(|| "status-message".into())
+        .flex_1()
+        .min_w_0()
+        .whitespace_normal()
+        .child(message)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

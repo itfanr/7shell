@@ -91,7 +91,7 @@ pub(crate) fn parse_ssh_invocation(argv: &[String]) -> Option<SshInvocation> {
 
     Some(SshInvocation {
         context: RemoteContext {
-            kind: RemoteKind::Ssh,
+            kind: RemoteKind::ForegroundSsh,
             argv: argv.to_vec(),
             target: target.clone(),
         },

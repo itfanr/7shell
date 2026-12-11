@@ -111,7 +111,10 @@ pub fn verify(manifest: &str, asset: &str, bytes: &[u8]) -> Result<(), ChecksumE
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::daemon::install::asset::{ASSET_LINUX_AARCH64, ASSET_LINUX_X86_64};
+
+    // Any two distinct asset names do; the manifest grammar does not care.
+    const ASSET_LINUX_X86_64: &str = "tty7-26.10.0-linux-x86_64.tar.gz";
+    const ASSET_LINUX_AARCH64: &str = "tty7-26.10.0-linux-aarch64.tar.gz";
 
     fn manifest_for(payloads: &[(&str, &[u8])]) -> String {
         payloads

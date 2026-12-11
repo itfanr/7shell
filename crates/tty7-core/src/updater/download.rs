@@ -173,9 +173,9 @@ mod tests {
             bytes.len()
         );
 
-        let missing = super::super::asset::download_url("v0.0.0-never", "tty7-server-nope");
+        let missing = "https://github.com/l0ng-ai/tty7/releases/download/v0.0.0-never/nope";
         let err = fetcher
-            .get(&missing)
+            .get(missing)
             .expect_err("a missing release must fail");
         assert!(err.contains("404"), "{err}");
     }

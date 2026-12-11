@@ -1157,9 +1157,6 @@ const MENU_NOTE_W: Pixels = px(150.);
 /// inset and the row's 8px padding, twice.
 const MENU_ROW_INSET: Pixels = px(26.);
 
-pub(crate) const LIVE_DOT: u32 = 0x22C55E;
-pub(crate) const UNKNOWN_DOT: u32 = 0x9AA0A6;
-
 pub(crate) fn select_workspace_action(index: usize) -> Option<Box<dyn gpui::Action>> {
     Some(match index {
         0 => Box::new(SelectWorkspace1) as Box<dyn gpui::Action>,

@@ -436,9 +436,8 @@ fn view_of<'a>(
     cx: &'a App,
     entry: &crate::core::session::WindowView,
 ) -> Option<(&'a Workspace, &'a [PaneRecord])> {
-    let machine = MachineMirrors::machine(cx, entry.host_id())?;
-    let machine_ws = entry.host.as_ref().map(|r| r.workspace).unwrap_or(entry.id);
-    let ws = machine.workspaces.iter().find(|w| w.id == machine_ws)?;
+    let machine = MachineMirrors::machine(cx, HostId::LOCAL)?;
+    let ws = machine.workspaces.iter().find(|w| w.id == entry.id)?;
     Some((ws, &machine.panes))
 }
 
@@ -590,7 +589,7 @@ pub fn display_hint(
 pub fn pane_ids(cx: &App, entry: &crate::core::session::WindowView) -> Option<Vec<u64>> {
     let (ws, _) = match view_of(cx, entry) {
         Some(view) => view,
-        None if MachineMirrors::ready(cx, entry.host_id()) => return Some(Vec::new()),
+        None if MachineMirrors::ready(cx, HostId::LOCAL) => return Some(Vec::new()),
         None => return None,
     };
     Some(ws.tabs.iter().flat_map(|t| t.root.pane_ids()).collect())

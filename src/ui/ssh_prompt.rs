@@ -287,8 +287,6 @@ pub(crate) struct SshPromptState {
     inputs: Vec<Entity<InputState>>,
     remember: bool,
     phase: Option<SshPhase>,
-    routed: Option<crate::ui::remote_connect::PendingAuth>,
-    routed_host: Option<tty7_core::host::HostId>,
     focus_handle: FocusHandle,
     _subs: Vec<Subscription>,
 }
@@ -304,8 +302,6 @@ impl SshPromptState {
             inputs: Vec::new(),
             remember: false,
             phase: None,
-            routed: None,
-            routed_host: None,
             focus_handle: cx.focus_handle(),
             _subs: Vec::new(),
         }
@@ -319,9 +315,6 @@ impl SshPromptState {
         self.inputs.clear();
         self.remember = false;
         self._subs.clear();
-        if let Some(pending) = self.routed.take() {
-            pending.answer(AuthResponse::Cancelled);
-        }
     }
 }
 
@@ -406,57 +399,6 @@ impl Tty7App {
         cx.notify();
     }
 
-    pub(crate) fn raise_routed_auth(
-        &mut self,
-        pending: crate::ui::remote_connect::PendingAuth,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> crate::ui::remote_workspace::SheetOutcome {
-        use crate::ui::remote_workspace::SheetOutcome;
-        if self.ssh_prompt.model.is_some() {
-            return SheetOutcome::GiveBack(pending);
-        }
-        let Some(model) = PromptModel::from_prompt(
-            pending.prompt.clone(),
-            pending.endpoint.clone(),
-            pending.auto_supplied_password,
-        ) else {
-            if let AuthPromptKind::Banner { text } = &pending.prompt {
-                self.ssh_prompt.banners.push(text.clone());
-            }
-            pending.answer(AuthResponse::Cancelled);
-            cx.notify();
-            return SheetOutcome::Raised;
-        };
-        let inputs = build_inputs(&model, window, cx);
-        let mut subs = Vec::new();
-        for input in &inputs {
-            subs.push(cx.subscribe_in(
-                input,
-                window,
-                |this, _input, ev: &InputEvent, window, cx| match ev {
-                    InputEvent::PressEnter { .. } => this.submit_ssh_prompt(window, cx),
-                    // Same reason as the pane-routed path above: Override's
-                    // enabled state is read off the input on every repaint.
-                    InputEvent::Change => cx.notify(),
-                    _ => {}
-                },
-            ));
-        }
-        self.ssh_prompt.pane = None;
-        self.ssh_prompt.pane_id = None;
-        self.ssh_prompt.request_id = 0;
-        self.ssh_prompt.model = Some(model);
-        self.ssh_prompt.inputs = inputs;
-        self.ssh_prompt.remember = false;
-        self.ssh_prompt._subs = subs;
-        self.ssh_prompt.routed_host = Some(pending.host);
-        self.ssh_prompt.routed = Some(pending);
-        self.focus_ssh_sheet(window, cx);
-        cx.notify();
-        SheetOutcome::Raised
-    }
-
     /// Put the keyboard on the sheet just raised: its first field, or the
     /// card itself when it has none. The unknown-host sheet has no field, and
     /// focusing only fields left it with nothing — Escape never reached the
@@ -466,30 +408,6 @@ impl Tty7App {
             Some(first) => first.update(cx, |s, cx| s.focus(window, cx)),
             None => window.focus(&self.ssh_prompt.focus_handle, cx),
         }
-    }
-
-    /// The routed sheet on screen belongs to an attempt that has stopped
-    /// waiting for it.
-    pub(crate) fn routed_auth_abandoned(&self) -> bool {
-        self.ssh_prompt
-            .routed
-            .as_ref()
-            .is_some_and(|pending| pending.is_abandoned())
-    }
-
-    /// Take down a routed sheet nobody is waiting on any more, and move on to
-    /// whatever else is asking. Answering it would have sent the secret into a
-    /// channel with no one on the other end, and closed it only to show the
-    /// next dead one queued behind it.
-    pub(crate) fn retract_abandoned_routed_auth(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if !self.routed_auth_abandoned() {
-            return;
-        }
-        self.dismiss_and_advance(window, cx);
     }
 
     pub(crate) fn submit_ssh_prompt(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -590,10 +508,6 @@ impl Tty7App {
     }
 
     fn respond_active(&mut self, response: AuthResponse, cx: &Context<Self>) {
-        if let Some(pending) = self.ssh_prompt.routed.take() {
-            pending.answer(response);
-            return;
-        }
         if let (Some(pane), id) = (&self.ssh_prompt.pane, self.ssh_prompt.request_id) {
             pane.read(cx).terminal.respond_auth(id, response);
         }
@@ -601,9 +515,6 @@ impl Tty7App {
 
     fn dismiss_and_advance(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let pane = self.ssh_prompt.pane.clone();
-        if let Some(host) = self.ssh_prompt.routed_host.take() {
-            crate::ui::remote_workspace::release_auth_sheet(host, cx);
-        }
         self.ssh_prompt.clear();
         if let Some(pane) = pane {
             self.on_auth_prompt_ready(pane, window, cx);
@@ -1435,48 +1346,6 @@ mod focus_tests {
         }
     }
 
-    /// #820. A routed sheet whose attempt has stopped waiting is taken down
-    /// rather than left for the user to type a password into nothing — and a
-    /// sheet somebody is still waiting on is left exactly where it is.
-    #[gpui::test]
-    fn an_abandoned_routed_sheet_is_taken_down(cx: &mut TestAppContext) {
-        let (window, _vcx) = harness(cx);
-        let host = tty7_core::host::HostId(0x820);
-        let prompt = AuthPromptKind::Password {
-            user: "me".into(),
-            host: "example".into(),
-        };
-        let (pending, _rx, asker) = crate::ui::remote_connect::PendingAuth::for_test(host, prompt);
-
-        window
-            .update(cx, |app, window, cx| {
-                // Host-key model for the same reason as the test below: no
-                // `InputState` in this harness.
-                app.ssh_prompt.model = Some(host_key_sheet());
-                app.ssh_prompt.routed_host = Some(host);
-                app.ssh_prompt.routed = Some(pending);
-                app.retract_abandoned_routed_auth(window, cx);
-                assert!(
-                    app.ssh_prompt.model.is_some(),
-                    "somebody is still waiting on this one"
-                );
-            })
-            .unwrap();
-
-        drop(asker);
-        window
-            .update(cx, |app, window, cx| {
-                assert!(app.routed_auth_abandoned());
-                app.retract_abandoned_routed_auth(window, cx);
-                assert!(
-                    app.ssh_prompt.model.is_none(),
-                    "an answer to this sheet would go nowhere, so it is gone"
-                );
-                assert!(app.ssh_prompt.routed.is_none());
-            })
-            .unwrap();
-    }
-
     /// The sheet takes focus into an input it owns, and dismissing it drops
     /// that input. Every other overlay in the app hands focus back on the way
     /// out; this one left it on a handle whose element had stopped rendering.
@@ -1530,28 +1399,16 @@ mod focus_tests {
         );
     }
 
-    /// Raise the unknown-host sheet the way a routed connect does, and hand
-    /// back the channel its answer goes down.
-    fn raise_unknown_host(
-        window: WindowHandle<Tty7App>,
-        cx: &mut TestAppContext,
-    ) -> (std::sync::mpsc::Receiver<AuthResponse>, std::sync::Arc<()>) {
-        let prompt = AuthPromptKind::HostKeyUnknown {
-            host: "example".into(),
-            port: 22,
-            algorithm: "ssh-ed25519".into(),
-            fingerprint_sha256: "SHA256:zzz".into(),
-            previously_known_as: None,
-        };
-        let (pending, rx, asker) =
-            crate::ui::remote_connect::PendingAuth::for_test(tty7_core::host::HostId(7), prompt);
+    /// Raise the unknown-host sheet the way a connect does, with no field on
+    /// it, so the card itself takes the keyboard.
+    fn raise_unknown_host(window: WindowHandle<Tty7App>, cx: &mut TestAppContext) {
         window
             .update(cx, |app, window, cx| {
-                app.raise_routed_auth(pending, window, cx);
+                app.ssh_prompt.model = Some(host_key_sheet());
+                window.focus(&app.ssh_prompt.focus_handle, cx);
             })
             .unwrap();
         cx.background_executor.run_until_parked();
-        (rx, asker)
     }
 
     /// The unknown-host sheet has no field, and focus only ever went to a
@@ -1560,7 +1417,7 @@ mod focus_tests {
     #[gpui::test]
     fn the_unknown_host_sheet_takes_focus_and_escape_aborts(cx: &mut TestAppContext) {
         let (window, mut vcx) = harness(cx);
-        let (rx, _asker) = raise_unknown_host(window, cx);
+        raise_unknown_host(window, cx);
 
         assert!(
             window
@@ -1574,11 +1431,6 @@ mod focus_tests {
 
         vcx.simulate_keystrokes("escape");
         vcx.run_until_parked();
-        assert_eq!(
-            rx.try_recv().ok(),
-            Some(host_key_unknown_decision(false)),
-            "Escape on the unknown-host sheet is Abort"
-        );
         window
             .update(cx, |app, _, _| assert!(app.ssh_prompt.model.is_none()))
             .unwrap();
@@ -1591,11 +1443,10 @@ mod focus_tests {
     #[gpui::test]
     fn enter_on_the_unknown_host_sheet_answers_nothing(cx: &mut TestAppContext) {
         let (window, mut vcx) = harness(cx);
-        let (rx, _asker) = raise_unknown_host(window, cx);
+        raise_unknown_host(window, cx);
 
         vcx.simulate_keystrokes("enter");
         vcx.run_until_parked();
-        assert!(rx.try_recv().is_err(), "Enter must not answer this sheet");
         window
             .update(cx, |app, window, _| {
                 assert!(app.ssh_prompt.model.is_some());
@@ -1609,12 +1460,6 @@ mod focus_tests {
     #[gpui::test]
     fn enter_on_the_changed_host_card_answers_nothing(cx: &mut TestAppContext) {
         let (window, mut vcx) = harness(cx);
-        let prompt = AuthPromptKind::Password {
-            user: "me".into(),
-            host: "example".into(),
-        };
-        let (pending, rx, _asker) =
-            crate::ui::remote_connect::PendingAuth::for_test(tty7_core::host::HostId(8), prompt);
         window
             .update(cx, |app, window, cx| {
                 // Set directly: the real sheet carries an `InputState` this
@@ -1626,7 +1471,6 @@ mod focus_tests {
                     fingerprint: "SHA256:new".into(),
                     old_fingerprint: "SHA256:old".into(),
                 });
-                app.ssh_prompt.routed = Some(pending);
                 window.focus(&app.ssh_prompt.focus_handle, cx);
             })
             .unwrap();
@@ -1634,7 +1478,6 @@ mod focus_tests {
 
         vcx.simulate_keystrokes("enter");
         vcx.run_until_parked();
-        assert!(rx.try_recv().is_err(), "Enter must not answer this sheet");
         window
             .update(cx, |app, _, _| assert!(app.ssh_prompt.model.is_some()))
             .unwrap();

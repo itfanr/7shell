@@ -858,33 +858,17 @@ mod tests {
 mod gpui_tests {
     use super::*;
     use crate::core::config::{DOCUMENT_RATIO_TWO_THIRDS, DocumentLayout};
+    use crate::terminal::view::quiet_test_pane;
     use crate::ui::app::test_window;
     use crate::ui::pane::{Pane, PaneSlot};
-    use crate::ui::pending_pane::{PendingPane, PendingSpawn};
-    use gpui::{Entity, TestAppContext, VisualTestContext, px, size};
+    use gpui::{Entity, TestAppContext, VisualTestContext, Window, px, size};
 
-    /// One quiet tab. The pane is a *connecting* one so the harness needs no
-    /// PTY and runs on every platform.
-    fn push_tab(app: &mut Tty7App, cx: &mut Context<Tty7App>) {
-        let pending = cx.new(|cx| {
-            PendingPane::new(
-                "test-box",
-                PendingSpawn {
-                    workspace: None,
-                    working_directory: None,
-                    restore_pane: None,
-                    shell: None,
-                    run_on_land: None,
-                    owner: None,
-                    font_size: 14.0,
-                },
-                cx,
-            )
-        });
+    /// One quiet tab. The pane rides a socket nobody speaks on, so the
+    /// harness needs no PTY and runs on every platform.
+    fn push_tab(app: &mut Tty7App, window: &mut Window, cx: &mut Context<Tty7App>, id: u64) {
+        let (view, _stream) = quiet_test_pane(id, window, cx);
         app.tabs
-            .push(crate::ui::app::Tab::new(Pane::leaf(PaneSlot::Connecting(
-                pending,
-            ))));
+            .push(crate::ui::app::Tab::new(Pane::leaf(PaneSlot::Ready(view))));
         cx.notify();
     }
 
@@ -895,9 +879,9 @@ mod gpui_tests {
         tabs: usize,
     ) -> (Entity<Tty7App>, VisualTestContext) {
         let (app, mut vcx) = test_window::harness(cx);
-        app.update_in(&mut vcx, |app, _, cx| {
-            for _ in 0..tabs {
-                push_tab(app, cx);
+        app.update_in(&mut vcx, |app, window, cx| {
+            for i in 0..tabs {
+                push_tab(app, window, cx, i as u64 + 1);
             }
             app.active = 0;
         });
@@ -959,7 +943,7 @@ mod gpui_tests {
         // still reading, so writing it would have reached all of them at once.
         assert_eq!(layout(&mut vcx), DocumentLayout::Dock);
         app.update_in(&mut vcx, |app, window, cx| {
-            push_tab(app, cx);
+            push_tab(app, window, cx, 3);
             app.active = 2;
             app.toggle_code_panel(window, cx);
         });

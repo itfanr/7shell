@@ -207,8 +207,8 @@ pub(crate) const DEFAULT_TITLE: &str = "tty7";
 /// live pane.
 ///
 /// Anything but the placeholder counts. That is wider than "arrived over OSC
-/// 0/2" on purpose: an SSH pane answers to the host it dialled and a workspace
-/// pane to its workspace's name, and those are names tty7 gave the pane
+/// 0/2" on purpose: an SSH pane answers to the host it dialled, and those are
+/// names tty7 gave the pane
 /// deliberately (#438) rather than the absence of one. The literal string
 /// `tty7` is the only title that says nothing, because it is the app's own
 /// name standing in for a pane that has never introduced itself.
@@ -224,7 +224,6 @@ pub struct ShellParts {
     terminal: RemoteTerminal,
     pub(crate) pane_id: u64,
     shell_spec: Option<ShellSpec>,
-    pub(crate) workspace: Option<crate::terminal::PaneWorkspace>,
     pub(crate) restored: bool,
     pub(crate) owner: Option<crate::core::session::WorkspaceId>,
 }
@@ -303,7 +302,6 @@ fn link_path_style(
 pub struct TerminalView {
     pub terminal: RemoteTerminal,
     host_id: crate::ui::host_ops::HostId,
-    workspace: Option<crate::terminal::PaneWorkspace>,
     pub pane_id: u64,
     shell_spec: Option<ShellSpec>,
     owner_workspace: Option<crate::core::session::WorkspaceId>,
@@ -364,21 +362,8 @@ pub struct TerminalView {
     /// What the pane is called before anything running in it says otherwise —
     /// and what it goes back to when the program resets the title or the
     /// session ends. "tty7" for a local shell; for an SSH pane it is the host
-    /// it dialled, so a window full of them is still readable (#438); for a
-    /// workspace pane it is the workspace's name, set in `set_workspace`.
+    /// it dialled, so a window full of them is still readable (#438).
     pub(super) default_title: String,
-    /// The link supervisor asked this pane's machine for a relink and was
-    /// refused — the pane is gone at the far end, and asking again can only
-    /// repeat the answer. Cleared when a relink is adopted anyway (the manual
-    /// reconnect path), which is the one thing that changes the question.
-    relink_abandoned: bool,
-    /// A relink for this pane is already on the wire. Both askers set it —
-    /// the machine-level reconnect and the pump's own sweep — because the
-    /// daemon keeps exactly one subscriber per pane and a second `Attach`
-    /// kicks the first. Without this the pump would join a dial still in
-    /// flight every 250 ms, and a dial can sit for fifteen seconds waiting
-    /// for the far end's verdict.
-    relink_inflight: bool,
     pub marked_text: String,
     last_mouse_cell: Option<(usize, usize)>,
     /// The button whose press this pane reported to the application, until
@@ -581,9 +566,7 @@ pub(crate) enum PortRoute {
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum LoopbackPlan {
     Direct,
-    NoForwardNeeded,
     ForwardOnPane(u64),
-    ForwardOnWorkspace(Box<crate::terminal::PaneWorkspace>),
 }
 
 /// What a pane's loopback port takes to open, given how its links would be
@@ -595,12 +578,10 @@ pub(super) enum LoopbackPlan {
 /// left the Ports list showing a port it then refused to open.
 fn port_route_of(plan: &LoopbackPlan, local: bool) -> PortRoute {
     match plan {
-        // WSL shares this machine's loopback, so its ports are already here
-        // under the same number.
-        LoopbackPlan::NoForwardNeeded => PortRoute::Direct,
-        LoopbackPlan::ForwardOnPane(_) | LoopbackPlan::ForwardOnWorkspace(_) => PortRoute::Forward,
+        LoopbackPlan::ForwardOnPane(_) => PortRoute::Forward,
         // No plan and no forwarding: this machine's own ports open, and
-        // another machine's do not.
+        // another machine's do not. A WSL pane's loopback is this machine's
+        // own loopback too — its host id says so — so it lands here as well.
         LoopbackPlan::Direct if local => PortRoute::Direct,
         LoopbackPlan::Direct => PortRoute::Blocked,
     }
@@ -608,22 +589,11 @@ fn port_route_of(plan: &LoopbackPlan, local: bool) -> PortRoute {
 
 pub(super) fn loopback_plan(
     enabled: bool,
-    workspace: Option<&crate::terminal::PaneWorkspace>,
     remote_kind: Option<crate::daemon::protocol::RemoteKind>,
     pane_id: u64,
 ) -> LoopbackPlan {
     if !enabled {
         return LoopbackPlan::Direct;
-    }
-    if let Some(ws) = workspace {
-        if ws.shares_localhost() {
-            return LoopbackPlan::NoForwardNeeded;
-        }
-        if ws.spec.is_none() {
-            log::warn!("remote workspace has no connection spec; not forwarding localhost links");
-            return LoopbackPlan::Direct;
-        }
-        return LoopbackPlan::ForwardOnWorkspace(Box::new(ws.clone()));
     }
     match remote_kind {
         Some(crate::daemon::protocol::RemoteKind::NativeSsh) => {
@@ -708,15 +678,12 @@ const MAX_HISTORY_BYTES: u64 = 4 << 20;
 enum HistorySeedSource {
     /// Nothing to seed from: tty7's own record is all there is.
     None,
-    /// The workspace host's own shell history files, through its `Host`.
-    WorkspaceHost,
     /// The far end's shell history files, over the pane's own SSH connection.
     PaneSftp,
 }
 
 fn history_seed_source(
     scope_is_local: bool,
-    host_is_local: bool,
     remote: Option<crate::daemon::protocol::RemoteKind>,
 ) -> HistorySeedSource {
     use crate::daemon::protocol::RemoteKind;
@@ -728,22 +695,13 @@ fn history_seed_source(
         // files are one SFTP read away — and with shell integration on, the
         // prompt editor is the only history the user gets (#1142).
         Some(RemoteKind::NativeSsh) => HistorySeedSource::PaneSftp,
-        // The Host reaches the workspace machine's home directory and nothing
-        // beyond it. A pane that has ssh'ed onward from there is scoped to the
-        // *inner* target, and seeding that scope from the workspace host's
-        // ~/.zsh_history would offer commands from the wrong box — the exact
-        // confusion scoping exists to prevent. Those panes start from what
-        // tty7 recorded for the inner target, like bare ssh.
-        Some(_) => HistorySeedSource::None,
-        None if host_is_local => HistorySeedSource::None,
-        None => HistorySeedSource::WorkspaceHost,
+        _ => HistorySeedSource::None,
     }
 }
 
 /// What a history load reads besides tty7's own record of the scope.
 enum HistorySeedFetch {
     None,
-    Host(Vec<(crate::ui::host_ops::SharedHost, std::path::PathBuf)>),
     Sftp(crate::ui::sftp::SftpRoute),
 }
 
@@ -755,13 +713,6 @@ impl HistorySeedFetch {
     fn read(self) -> Vec<(String, Vec<u8>)> {
         match self {
             HistorySeedFetch::None => Vec::new(),
-            HistorySeedFetch::Host(files) => files
-                .into_iter()
-                .filter_map(|(host, path)| {
-                    let name = path.file_name()?.to_string_lossy().into_owned();
-                    Some((name, host.read_file(&path, MAX_HISTORY_BYTES).ok()?))
-                })
-                .collect(),
             HistorySeedFetch::Sftp(route) => read_shell_history_over_sftp(&route),
         }
     }
@@ -940,14 +891,10 @@ impl TerminalView {
     }
 
     fn notification_title(&self, lead: Option<&str>, cx: &App) -> String {
-        let host = self
-            .workspace
-            .as_ref()
-            .map(|w| crate::ui::remote_connect::target_label(cx, &w.target));
         let workspace = self
             .owner_workspace
             .and_then(|id| crate::ui::machine_mirror::display_name_for(cx, id));
-        compose_notification_title(lead.map(str::to_string), host, workspace)
+        compose_notification_title(lead.map(str::to_string), None, workspace)
     }
 }
 
@@ -1105,38 +1052,13 @@ fn write_clipboard_image(img: &gpui::Image) -> Option<std::path::PathBuf> {
 }
 
 /// The connection a paste should be uploaded over, when this pane runs on a
-/// remote host reachable over the daemon's russh stack: either a native SSH
-/// workspace pane or a standalone native SSH pane. WSL shares localhost and
-/// needs path translation instead, and a workspace without connection details
-/// has no channel to piggyback on — both keep the local-path behavior.
-fn remote_paste_spec<'a>(
-    workspace: Option<&'a crate::terminal::PaneWorkspace>,
-    ssh_spec: Option<&'a crate::daemon::protocol::NativeSshSpec>,
-) -> Option<&'a crate::daemon::protocol::NativeSshSpec> {
-    if let Some(ws) = workspace {
-        if ws.shares_localhost() {
-            return None;
-        }
-        return ws.spec.as_deref();
-    }
-    ssh_spec
-}
-
-/// Whether this pane may hand a remote program's image to the system clipboard.
-///
-/// The daemon is the gate. It holds the `NativeSshSpec` that dialled the host
-/// and answers a write the profile forbids with `EPERM` before a byte of image
-/// reaches this process; a pane it never granted the permission to sends no
-/// `ClipboardWrite` at all. This is a second opinion, and it can only give one
-/// when the pane kept a copy of that spec. A pane restored by attaching to its
-/// id did not keep one — reading that absence as "forbidden" is what put the
-/// permission to sleep on the first restart after the user granted it. So:
-/// refuse what this side can see is forbidden, and defer otherwise.
+/// remote host reachable over the daemon's russh stack — a standalone native
+/// SSH pane. WSL shares localhost and needs path translation instead, which
+/// keeps the local-path behavior.
 fn allows_remote_clipboard_write(
-    workspace: Option<&crate::terminal::PaneWorkspace>,
     ssh_spec: Option<&crate::daemon::protocol::NativeSshSpec>,
 ) -> bool {
-    remote_paste_spec(workspace, ssh_spec).is_none_or(|spec| spec.remote_clipboard_write)
+    ssh_spec.is_none_or(|spec| spec.remote_clipboard_write)
 }
 
 /// Whether a pane stages the clipboard image to a file instead of forwarding
@@ -1202,27 +1124,17 @@ fn wsl_share_path(distro: &str, posix: &str) -> Option<std::path::PathBuf> {
 /// The distro whose `\\wsl$` share holds a pane's filesystem, or `None` when
 /// the pane is not a WSL one and Tab belongs to the shell.
 ///
-/// The two kinds of WSL pane are told apart by who reports the distro. A pane
-/// that runs `wsl.exe` is tagged by its remote context, and it reaches the
-/// distro of whichever machine *hosts* it — so only this machine's panes may
-/// take the share; a remote host's same-named distro would list the wrong
-/// files. A pane in a WSL workspace is tagged by its workspace target instead,
-/// and needs no such check: tty7 reaches those distros by running `wsl.exe`
-/// here, so the share is this machine's by construction — even though the
-/// pane's host, being the distro's own server, is not `HostId::LOCAL`.
+/// A pane that runs `wsl.exe` is tagged by its remote context, and it reaches
+/// the distro of whichever machine *hosts* it — so only this machine's panes
+/// may take the share; a remote host's same-named distro would list the wrong
+/// files.
 fn wsl_share_distro(
     remote: Option<&crate::daemon::protocol::RemoteContext>,
-    workspace: Option<&crate::terminal::PaneWorkspace>,
     host_is_local: bool,
 ) -> Option<String> {
-    match remote {
-        Some(remote) => (remote.kind == crate::daemon::protocol::RemoteKind::Wsl && host_is_local)
-            .then(|| remote.target.clone()),
-        None => match &workspace?.target {
-            crate::core::session::RemoteTarget::Wsl { distro } => Some(distro.clone()),
-            _ => None,
-        },
-    }
+    let remote = remote?;
+    (remote.kind == crate::daemon::protocol::RemoteKind::Wsl && host_is_local)
+        .then(|| remote.target.clone())
 }
 
 /// The directory the Files panel lists for a pane, spelled so the pane's
@@ -1588,15 +1500,19 @@ fn apply_fallback_chain(
 
 impl TerminalView {
     pub fn spawn_shell_terminal_in(
-        workspace: Option<crate::terminal::PaneWorkspace>,
         working_directory: Option<std::path::PathBuf>,
         restore_pane: Option<u64>,
         shell: Option<ShellSpec>,
         owner: Option<crate::core::session::WorkspaceId>,
     ) -> anyhow::Result<ShellParts> {
-        let route = crate::terminal::PaneRoute::for_workspace(workspace.as_ref());
         let attached = match restore_pane {
-            Some(id) => match RemoteTerminal::attach_on(&route, TermSize::new(80, 24), 8, 17, id) {
+            Some(id) => match RemoteTerminal::attach_on(
+                &crate::terminal::PaneRoute::Local,
+                TermSize::new(80, 24),
+                8,
+                17,
+                id,
+            ) {
                 Ok(terminal) => Some((terminal, id, None)),
                 Err(e) if crate::terminal::attach_unanswered(&e) => {
                     // Not "gone": nobody answered, which a daemon still coming
@@ -1608,18 +1524,6 @@ impl TerminalView {
                 Err(e) if crate::terminal::attach_refused(&e) => {
                     log::info!("pane {id} is gone on its machine ({e:#}); spawning fresh");
                     None
-                }
-                // The daemon never got to say either way: the link to its
-                // machine would not open, or broke before it answered. The pane
-                // is most likely still running over there, so a fresh shell in
-                // its place would orphan it — its scrollback, its agent session,
-                // whatever it was doing — and put a stranger in its tab. Fail,
-                // and let a retry reach the pane itself.
-                Err(e) if !route.is_local() => {
-                    log::info!("pane {id} could not be reached to reattach ({e:#})");
-                    return Err(e.context(format!(
-                        "could not reach pane {id}, which may still be running"
-                    )));
                 }
                 Err(e) => {
                     log::info!("pane {id} is gone ({e:#}); spawning fresh");
@@ -1645,7 +1549,7 @@ impl TerminalView {
                     ),
                 });
                 let (terminal, id) = RemoteTerminal::spawn_on(
-                    &route,
+                    &crate::terminal::PaneRoute::Local,
                     TermSize::new(80, 24),
                     8,
                     17,
@@ -1661,7 +1565,6 @@ impl TerminalView {
             terminal,
             pane_id,
             shell_spec,
-            workspace,
             restored,
             owner,
         })
@@ -1676,7 +1579,6 @@ impl TerminalView {
         view.shell_spec = parts.shell_spec;
         view.owner_workspace = parts.owner;
         view.restored = parts.restored;
-        view.set_workspace(parts.workspace);
         view
     }
 
@@ -1878,7 +1780,6 @@ impl TerminalView {
         Self {
             terminal,
             host_id: crate::ui::host_ops::HostId::LOCAL,
-            workspace: None,
             pane_id,
             shell_spec: None,
             owner_workspace: None,
@@ -1912,8 +1813,6 @@ impl TerminalView {
             title: DEFAULT_TITLE.to_string(),
             pending_title: None,
             default_title: DEFAULT_TITLE.to_string(),
-            relink_abandoned: false,
-            relink_inflight: false,
             marked_text: String::new(),
             last_mouse_cell: None,
             mouse_grab: None,
@@ -2050,12 +1949,7 @@ impl TerminalView {
 
     /// `name` with the suffix that says how this pane ended.
     fn ended_title(&self, name: &str) -> String {
-        let key = if self.workspace().is_some() && !self.terminal.child_exited() {
-            L10nKey::PaneTitleDisconnected
-        } else {
-            L10nKey::PaneTitleProcessExited
-        };
-        t_fmt(key, &[("title", name)])
+        t_fmt(L10nKey::PaneTitleProcessExited, &[("title", name)])
     }
 
     /// Sets how opaque the pane wants this terminal painted; the pane leaf
@@ -2089,10 +1983,10 @@ impl TerminalView {
     /// reports are on a third machine tty7 has no link to, and neither this
     /// laptop's home nor the pane host's describes it — the same reason #568
     /// stopped resolving file links in those panes.
-    pub fn display_home(&self, cx: &gpui::App) -> Option<std::path::PathBuf> {
+    pub fn display_home(&self, _cx: &gpui::App) -> Option<std::path::PathBuf> {
         match self.remote_context().is_some() {
             true => None,
-            false => crate::ui::path_display::home_for_host(cx, self.host_id),
+            false => crate::ui::path_display::home_for_host(self.host_id),
         }
     }
 
@@ -2108,72 +2002,17 @@ impl TerminalView {
         self.host_id
     }
 
-    pub fn workspace(&self) -> Option<&crate::terminal::PaneWorkspace> {
-        self.workspace.as_ref()
-    }
-
-    pub fn set_workspace(&mut self, workspace: Option<crate::terminal::PaneWorkspace>) {
-        self.host_id = workspace
-            .as_ref()
-            .map_or(crate::ui::host_ops::HostId::LOCAL, |w| w.target.host_id());
-        // The pane answers to its workspace's name from here on: untitled tabs
-        // show it, and a dead link's "— disconnected" suffix hangs off it
-        // instead of the bare app name.
-        if let Some(label) = workspace.as_ref().and_then(|w| w.label.clone()) {
-            if self.title == self.default_title {
-                self.title = label.clone();
-            }
-            self.default_title = label;
-        }
-        self.workspace = workspace;
-    }
-
     pub fn pane_route(&self) -> crate::terminal::PaneRoute {
-        crate::terminal::PaneRoute::for_workspace(self.workspace.as_ref())
+        crate::terminal::PaneRoute::Local
     }
 
     fn accepts_input(&self, cx: &gpui::App) -> bool {
-        // A local pane has no `PaneWorkspace`, but the window that owns it can
+        // A pane claims no takeover of its own; the window that owns it can
         // still have been taken over by a remote client.
-        let Some(ws) = self
-            .workspace()
-            .map(|w| w.workspace)
-            .or(self.owner_workspace)
-        else {
+        let Some(ws) = self.owner_workspace else {
             return true;
         };
-        crate::ui::remote_workspace::workspace_accepts_input(cx, ws)
-    }
-
-    pub fn relink_plan(&self) -> (u64, TermSize, u16, u16) {
-        (
-            self.pane_id,
-            self.terminal.size(),
-            self.cell_width.as_f32().round() as u16,
-            self.line_height.as_f32().round() as u16,
-        )
-    }
-
-    pub fn adopt_relink(
-        &mut self,
-        stream: crate::daemon::transport::Stream,
-        buffered: Vec<u8>,
-        route: &crate::terminal::PaneRoute,
-        size: TermSize,
-        cell_w: u16,
-        cell_h: u16,
-        cx: &mut Context<Self>,
-    ) -> anyhow::Result<()> {
-        self.remote_clipboard_write_generation =
-            self.remote_clipboard_write_generation.wrapping_add(1);
-        self.remote_clipboard_write_in_flight = None;
-        self.terminal
-            .adopt_relink(stream, buffered, route, size, cell_w, cell_h)?;
-        self.relink_abandoned = false;
-        self.relink_inflight = false;
-        self.title = self.default_title.clone();
-        cx.notify();
-        Ok(())
+        crate::ui::local_link::workspace_accepts_input(cx, ws)
     }
 
     pub fn detach_link(&mut self, cx: &mut Context<Self>) {
@@ -2238,7 +2077,6 @@ impl TerminalView {
     pub fn files_cwd(&self) -> Option<std::path::PathBuf> {
         let distro = wsl_share_distro(
             self.terminal.remote_context().as_ref(),
-            self.workspace.as_ref(),
             self.host_id.is_local(),
         );
         let cwd = self.cwd();
@@ -2273,40 +2111,6 @@ impl TerminalView {
 
     pub fn ssh_disconnected(&self) -> bool {
         self.ssh_spec.is_some() && self.terminal.exited
-    }
-
-    /// Whether this pane is a workspace pane whose link died under it — the
-    /// far-end session should still be alive, so the link supervisor keeps
-    /// asking for it back. A child that exited is over, not disconnected, and
-    /// a pane whose machine already refused the relink is past asking.
-    pub fn wants_relink(&self) -> bool {
-        self.workspace.is_some()
-            && self.terminal.exited
-            && !self.terminal.child_exited()
-            && !self.relink_abandoned
-            && !self.relink_inflight
-    }
-
-    /// Claims this pane for one relink attempt. Every path that dials for a
-    /// pane calls this first, so the other paths leave it alone until the
-    /// attempt reports back through `relink_settled` or `adopt_relink`.
-    pub fn mark_relinking(&mut self) {
-        self.relink_inflight = true;
-    }
-
-    /// Releases the claim `mark_relinking` took, for the attempts that end
-    /// without a stream to adopt. A pane freed this way is up for asking
-    /// again on the next sweep.
-    pub fn relink_settled(&mut self) {
-        self.relink_inflight = false;
-    }
-
-    /// Records that this pane's machine refused to give the pane back — it is
-    /// gone at the far end — so the link supervisor stops asking. The pane
-    /// keeps its disconnected face; only the retrying stops.
-    pub fn abandon_relink(&mut self) {
-        self.relink_abandoned = true;
-        self.relink_inflight = false;
     }
 
     /// Takes a title the program set, and gives it to the tab only once it has
@@ -2354,7 +2158,7 @@ impl TerminalView {
             let Some(write) = self.terminal.pop_clipboard_write() else {
                 return;
             };
-            if allows_remote_clipboard_write(self.workspace.as_ref(), self.ssh_spec.as_deref()) {
+            if allows_remote_clipboard_write(self.ssh_spec.as_deref()) {
                 break write;
             }
             self.terminal.finish_clipboard_write();
@@ -2486,9 +2290,7 @@ impl TerminalView {
     }
 
     fn on_key_down(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let link_dropped_on_a_remote_pane =
-            self.workspace().is_some() && !self.terminal.child_exited();
-        if self.terminal.exited && !link_dropped_on_a_remote_pane {
+        if self.terminal.exited {
             return;
         }
         if self.integration_notice.take().is_some() {
@@ -3624,13 +3426,12 @@ impl TerminalView {
         if self.upload_for_remote(paths.clone(), cx) {
             return;
         }
-        // The upload declined: a local pane, a WSL pane, which needs a rewrite
-        // rather than a transfer, or a workspace with no SSH spec to
-        // piggyback on.
+        // The upload declined: a local pane, or a WSL pane, which needs a
+        // rewrite rather than a transfer.
         let shares_localhost = self
-            .workspace
+            .remote_context()
             .as_ref()
-            .is_some_and(|w| w.shares_localhost());
+            .is_some_and(|r| r.kind == crate::daemon::protocol::RemoteKind::Wsl);
         let spelled: Vec<String> = paths
             .iter()
             .map(|p| local_path_for_pane(&p.to_string_lossy(), shares_localhost))
@@ -3651,8 +3452,7 @@ impl TerminalView {
     /// this took the paste over. `false` leaves the caller forwarding SYN —
     /// see [`stages_clipboard_image`] for when that is the better path.
     fn paste_clipboard_image_as_path(&mut self, img: &gpui::Image, cx: &mut Context<Self>) -> bool {
-        let is_remote =
-            remote_paste_spec(self.workspace.as_ref(), self.ssh_spec.as_deref()).is_some();
+        let is_remote = self.ssh_spec.as_deref().is_some();
         if !stages_clipboard_image(is_remote) {
             return false;
         }
@@ -3681,12 +3481,11 @@ impl TerminalView {
         sources: Vec<std::path::PathBuf>,
         cx: &mut Context<Self>,
     ) -> bool {
-        let Some(spec) = remote_paste_spec(self.workspace.as_ref(), self.ssh_spec.as_deref())
-        else {
+        let Some(spec) = self.ssh_spec.as_deref() else {
             return false;
         };
         let host = format!("{}@{}", spec.user, spec.host);
-        let route = crate::ui::sftp::SftpRoute::new(self.pane_id, self.workspace.clone());
+        let route = crate::ui::sftp::SftpRoute::new(self.pane_id);
         let cached = self.remote_clipboard_dir.clone();
         let pane_id = self.pane_id;
         cx.spawn(async move |this, cx| {
@@ -3920,7 +3719,7 @@ impl TerminalView {
         // Image placements are anchored in absolute scrollback rows, so the
         // rows we just discarded moved every anchor. Drop them; the daemon does
         // not replay out-of-band image frames, so a browser redraws on its next
-        // transmit (same reasoning as the reattach path in `adopt_relink`).
+        // transmit.
         self.terminal.images().clear();
         self.scroll_frac = 0.;
         self.terminal.write(vec![0x0c_u8]);
@@ -4232,40 +4031,16 @@ impl TerminalView {
         self.history_ready = true;
     }
 
-    fn history_seed_fetch(&self, cx: &mut Context<Self>) -> HistorySeedFetch {
+    fn history_seed_fetch(&self, _cx: &mut Context<Self>) -> HistorySeedFetch {
         match history_seed_source(
             self.history_scope.is_local(),
-            self.host_id.is_local(),
             self.remote_context().map(|r| r.kind),
         ) {
             HistorySeedSource::None => HistorySeedFetch::None,
-            HistorySeedSource::WorkspaceHost => {
-                HistorySeedFetch::Host(self.workspace_host_history_files(cx))
-            }
             HistorySeedSource::PaneSftp => HistorySeedFetch::Sftp(crate::ui::sftp::SftpRoute::new(
                 self.pane_id,
-                self.workspace.clone(),
             )),
         }
-    }
-
-    fn workspace_host_history_files(
-        &self,
-        cx: &mut Context<Self>,
-    ) -> Vec<(crate::ui::host_ops::SharedHost, std::path::PathBuf)> {
-        let Some(host) = self.host(cx) else {
-            return Vec::new();
-        };
-        if !host.is_connected() {
-            return Vec::new();
-        }
-        let Some(home) = crate::ui::remote_connect::HostLinks::home(cx, self.host_id) else {
-            return Vec::new();
-        };
-        super::history::shell_history_names()
-            .into_iter()
-            .map(|name| (std::sync::Arc::clone(&host), host.join(&home, name)))
-            .collect()
     }
 
     fn at_shell_prompt(&self) -> bool {
@@ -5225,13 +5000,11 @@ impl TerminalView {
     }
 
     /// The cwd to list over the distro's `\\wsl$` share, for a pane whose
-    /// filesystem is a WSL distro's: the local wsl.exe pane (tagged by its
-    /// remote context) and the WSL-workspace pane (tagged by its workspace
-    /// target) both report a POSIX cwd this process cannot read natively.
+    /// filesystem is a WSL distro's: the local wsl.exe pane reports a POSIX
+    /// cwd this process cannot read natively.
     fn wsl_share_cwd(&self) -> Option<std::path::PathBuf> {
         let distro = wsl_share_distro(
             self.terminal.remote_context().as_ref(),
-            self.workspace.as_ref(),
             self.host_id.is_local(),
         )?;
         let cwd = self.cwd()?;
@@ -5239,14 +5012,11 @@ impl TerminalView {
     }
 
     fn remote_ssh_cwd(&self) -> Option<String> {
-        let owned = match self.terminal.remote_context() {
-            Some(remote) => remote.kind == crate::daemon::protocol::RemoteKind::NativeSsh,
-            // A WSL workspace carries no SSH spec: there is no connection to
-            // list over, and its panes complete through the `\\wsl$` share
-            // instead — so only a spec-carrying (SSH) workspace claims the
-            // remote-listing path.
-            None => self.workspace.as_ref().is_some_and(|w| w.spec.is_some()),
-        };
+        let owned = self
+            .terminal
+            .remote_context()
+            .as_ref()
+            .is_some_and(|remote| remote.kind == crate::daemon::protocol::RemoteKind::NativeSsh);
         if !owned {
             return None;
         }
@@ -5279,7 +5049,7 @@ impl TerminalView {
         // — paint the "listing…" pill now, or a slow link reads as a broken
         // Tab key (#585).
         cx.notify();
-        let route = crate::ui::sftp::SftpRoute::new(self.pane_id, self.workspace.clone());
+        let route = crate::ui::sftp::SftpRoute::new(self.pane_id);
         let dir = req.dir.clone();
         let line = line.to_string();
         log::debug!(target: "tty7::completion", "listing {dir} over the remote's own connection");
@@ -6317,15 +6087,12 @@ impl TerminalView {
         let Some(loopback) = super::loopback::parse_loopback_url(url) else {
             return LoopbackOpen::NotLoopback;
         };
-        if matches!(plan, LoopbackPlan::NoForwardNeeded) {
-            return LoopbackOpen::NotLoopback;
-        }
 
         let forwarded = match &plan {
-            LoopbackPlan::ForwardOnPane(_) | LoopbackPlan::ForwardOnWorkspace(_) => self
+            LoopbackPlan::ForwardOnPane(_) => self
                 .forward_route()
                 .ensure_loopback(loopback.forward_host(), loopback.port),
-            LoopbackPlan::Direct | LoopbackPlan::NoForwardNeeded => unreachable!("handled above"),
+            LoopbackPlan::Direct => unreachable!("handled above"),
         };
         match forwarded {
             Ok(forward) => LoopbackOpen::Forwarded(loopback.forwarded_url(forward.local_port)),
@@ -6343,16 +6110,14 @@ impl TerminalView {
     }
 
     /// How forward requests about this pane reach the daemon that owns them —
-    /// through the workspace when there is one, and by pane id when there is
-    /// not. The Ports list and the port watcher build the same thing.
+    /// by pane id. The Ports list and the port watcher build the same thing.
     pub(crate) fn forward_route(&self) -> crate::ui::app::ForwardRoute {
-        crate::ui::app::ForwardRoute::new(self.pane_id, self.workspace.clone())
+        crate::ui::app::ForwardRoute::new(self.pane_id)
     }
 
     fn loopback_plan(&self, cx: &gpui::App) -> LoopbackPlan {
         loopback_plan(
             cx.global::<Config>().ssh_loopback_forward,
-            self.workspace.as_ref(),
             self.terminal.remote_context().map(|r| r.kind),
             self.pane_id,
         )
@@ -8482,7 +8247,7 @@ mod tests {
     };
     use super::{SCROLL_ANIM_FRAME, scroll_anim_step};
     use super::{
-        TitleSettle, files_cwd, local_path_for_pane, remote_paste_spec, settle_title,
+        TitleSettle, files_cwd, local_path_for_pane, settle_title,
         stages_clipboard_image, staging_cache, staging_dir_is_safe, wsl_path, wsl_share_distro,
         wsl_share_path,
     };
@@ -8500,25 +8265,18 @@ mod tests {
     use gpui_component::IconName;
     use std::path::{Path, PathBuf};
 
-    use crate::core::session::{RemoteTarget, WorkspaceId};
     use crate::daemon::protocol::RemoteKind;
-    use crate::terminal::PaneWorkspace;
 
     /// #1142: a native SSH host pane runs tty7's prompt editor over the far
     /// shell, so the far shell's own history is never consulted — the
     /// editor's list is all ↑, Ctrl+R and the ghost suggestion have. That
     /// list has to be seeded from the far end's files, over the pane's own
-    /// connection, the way a workspace pane's is.
+    /// connection.
     #[test]
     fn a_native_ssh_pane_seeds_its_history_from_the_far_end() {
         use super::{HistorySeedSource, history_seed_source};
         assert_eq!(
-            history_seed_source(false, true, Some(RemoteKind::NativeSsh)),
-            HistorySeedSource::PaneSftp,
-        );
-        // Inside a workspace, too: the connection is the pane's own either way.
-        assert_eq!(
-            history_seed_source(false, false, Some(RemoteKind::NativeSsh)),
+            history_seed_source(false, Some(RemoteKind::NativeSsh)),
             HistorySeedSource::PaneSftp,
         );
     }
@@ -8526,26 +8284,18 @@ mod tests {
     #[test]
     fn history_seeding_keeps_to_the_machine_the_scope_names() {
         use super::{HistorySeedSource, history_seed_source};
-        // The workspace host's files, for the workspace host's own scope.
-        assert_eq!(
-            history_seed_source(false, false, None),
-            HistorySeedSource::WorkspaceHost,
-        );
-        // A bare `ssh` onward, from here or from a workspace host: tty7 has no
-        // connection to that box, and the files it can reach are another
-        // machine's.
-        for host_is_local in [true, false] {
-            for kind in [RemoteKind::Ssh, RemoteKind::Wsl] {
-                assert_eq!(
-                    history_seed_source(false, host_is_local, Some(kind)),
-                    HistorySeedSource::None,
-                    "{kind:?}, host local: {host_is_local}",
-                );
-            }
+        // A bare `ssh` onward from the pane: tty7 has no connection to that
+        // box, and the files it can reach are another machine's.
+        for kind in [RemoteKind::ForegroundSsh, RemoteKind::Wsl] {
+            assert_eq!(
+                history_seed_source(false, Some(kind)),
+                HistorySeedSource::None,
+                "{kind:?}",
+            );
         }
         // A local scope reads this machine's shells directly.
         assert_eq!(
-            history_seed_source(true, true, None),
+            history_seed_source(true, None),
             HistorySeedSource::None,
         );
     }
@@ -8724,52 +8474,20 @@ mod tests {
         assert!(typeahead_boundary("d", &ctrl_alt).is_none());
     }
 
-    fn ws(target: RemoteTarget, with_spec: bool) -> PaneWorkspace {
-        PaneWorkspace {
-            workspace: WorkspaceId::new(),
-            target,
-            spec: with_spec.then(|| {
-                Box::new(
-                    serde_json::from_str(
-                        r#"{"host":"dev.box","port":22,"user":"me","auth_mode":"auto"}"#,
-                    )
-                    .unwrap(),
-                )
-            }),
-            label: None,
-            resize_echo: false,
-            size_lease: false,
-        }
-    }
-
     #[test]
     fn local_pane_opens_localhost_directly() {
-        assert_eq!(loopback_plan(true, None, None, 1), LoopbackPlan::Direct);
+        assert_eq!(loopback_plan(true, None, 1), LoopbackPlan::Direct);
     }
 
     #[test]
     fn ssh_pane_forwards_on_the_pane() {
         assert_eq!(
-            loopback_plan(true, None, Some(RemoteKind::NativeSsh), 7),
+            loopback_plan(true, Some(RemoteKind::NativeSsh), 7),
             LoopbackPlan::ForwardOnPane(7)
         );
         assert_eq!(
-            loopback_plan(true, None, Some(RemoteKind::Wsl), 7),
+            loopback_plan(true, Some(RemoteKind::Wsl), 7),
             LoopbackPlan::Direct
-        );
-    }
-
-    #[test]
-    fn remote_workspace_pane_forwards_on_the_workspace() {
-        let w = ws(RemoteTarget::direct("me", "dev.box", 22), true);
-        assert_eq!(
-            loopback_plan(true, Some(&w), None, 7),
-            LoopbackPlan::ForwardOnWorkspace(Box::new(w.clone())),
-            "no RemoteContext, but still forwarded"
-        );
-        assert_eq!(
-            loopback_plan(true, Some(&w), Some(RemoteKind::NativeSsh), 7),
-            LoopbackPlan::ForwardOnWorkspace(Box::new(w))
         );
     }
 
@@ -8784,14 +8502,10 @@ mod tests {
             PortRoute::Forward
         );
         assert_eq!(
-            port_route_of(&LoopbackPlan::NoForwardNeeded, false),
-            PortRoute::Direct,
-            "WSL serves onto this machine's own loopback"
-        );
-        assert_eq!(
             port_route_of(&LoopbackPlan::Direct, true),
             PortRoute::Direct,
-            "this machine's ports open with no help"
+            "this machine's ports open with no help, a WSL pane's loopback \
+             included — it is this machine's own"
         );
         assert_eq!(
             port_route_of(&LoopbackPlan::Direct, false),
@@ -8801,33 +8515,12 @@ mod tests {
         );
     }
 
-    #[test]
-    fn wsl_workspace_needs_no_forward() {
-        let w = ws(
-            RemoteTarget::Wsl {
-                distro: "Ubuntu".into(),
-            },
-            false,
-        );
-        assert_eq!(
-            loopback_plan(true, Some(&w), None, 7),
-            LoopbackPlan::NoForwardNeeded
-        );
-    }
-
-    #[test]
-    fn workspace_without_a_spec_does_not_forward() {
-        let w = ws(RemoteTarget::direct("me", "dev.box", 22), false);
-        assert_eq!(loopback_plan(true, Some(&w), None, 7), LoopbackPlan::Direct);
-    }
-
     /// The SSH user a paste would be uploaded for, or `None` when the pane
     /// keeps the local-path behavior.
     fn remote_paste_user<'a>(
-        workspace: Option<&'a crate::terminal::PaneWorkspace>,
         ssh_spec: Option<&'a crate::daemon::protocol::NativeSshSpec>,
     ) -> Option<&'a str> {
-        remote_paste_spec(workspace, ssh_spec).map(|s| s.user.as_str())
+        ssh_spec.map(|s| s.user.as_str())
     }
 
     fn native_spec() -> crate::daemon::protocol::NativeSshSpec {
@@ -8837,19 +8530,13 @@ mod tests {
 
     #[test]
     fn local_pane_pastes_the_local_image_path() {
-        assert_eq!(remote_paste_user(None, None), None);
-    }
-
-    #[test]
-    fn ssh_workspace_panes_upload_images_for_the_ssh_user() {
-        let w = ws(RemoteTarget::direct("me", "dev.box", 22), true);
-        assert_eq!(remote_paste_user(Some(&w), None), Some("me"));
+        assert_eq!(remote_paste_user(None), None);
     }
 
     #[test]
     fn standalone_ssh_panes_upload_images_for_the_ssh_user() {
         let spec = native_spec();
-        assert_eq!(remote_paste_user(None, Some(&spec)), Some("me"));
+        assert_eq!(remote_paste_user(Some(&spec)), Some("me"));
     }
 
     fn wsl_context(distro: &str) -> crate::daemon::protocol::RemoteContext {
@@ -8863,7 +8550,7 @@ mod tests {
     #[test]
     fn a_wsl_exe_pane_on_this_machine_completes_over_its_own_share() {
         assert_eq!(
-            wsl_share_distro(Some(&wsl_context("Ubuntu-24.04")), None, true),
+            wsl_share_distro(Some(&wsl_context("Ubuntu-24.04")), true),
             Some("Ubuntu-24.04".to_string())
         );
     }
@@ -8873,45 +8560,14 @@ mod tests {
     #[test]
     fn a_remote_hosts_wsl_exe_pane_leaves_tab_to_the_shell() {
         assert_eq!(
-            wsl_share_distro(Some(&wsl_context("Ubuntu-24.04")), None, false),
+            wsl_share_distro(Some(&wsl_context("Ubuntu-24.04")), false),
             None
-        );
-    }
-
-    /// A WSL workspace's panes are served by the daemon inside the distro, so
-    /// their host is never `LOCAL` — and the distro is still on this machine.
-    #[test]
-    fn a_wsl_workspace_pane_completes_over_the_share_its_target_names() {
-        let w = ws(
-            RemoteTarget::Wsl {
-                distro: "Ubuntu-24.04".into(),
-            },
-            false,
-        );
-        assert_eq!(
-            wsl_share_distro(None, Some(&w), false),
-            Some("Ubuntu-24.04".to_string())
         );
     }
 
     #[test]
     fn panes_with_no_distro_of_their_own_have_no_share() {
-        let ssh = ws(RemoteTarget::direct("me", "dev.box", 22), true);
-        assert_eq!(wsl_share_distro(None, Some(&ssh), false), None);
-        assert_eq!(wsl_share_distro(None, None, true), None);
-    }
-
-    #[test]
-    fn wsl_and_specless_workspaces_keep_the_local_image_path() {
-        let wsl = ws(
-            RemoteTarget::Wsl {
-                distro: "Ubuntu".into(),
-            },
-            false,
-        );
-        assert_eq!(remote_paste_user(Some(&wsl), None), None);
-        let bare = ws(RemoteTarget::direct("me", "dev.box", 22), false);
-        assert_eq!(remote_paste_user(Some(&bare), None), None);
+        assert_eq!(wsl_share_distro(None, true), None);
     }
 
     #[test]
@@ -8981,10 +8637,10 @@ mod tests {
             r#"{"host":"build-box","port":22,"user":"me","auth_mode":"auto"}"#,
         )
         .unwrap();
-        assert!(!super::allows_remote_clipboard_write(None, Some(&spec)));
+        assert!(!super::allows_remote_clipboard_write(Some(&spec)));
         spec.remote_clipboard_write = true;
-        assert!(super::allows_remote_clipboard_write(None, Some(&spec)));
-        assert!(super::allows_remote_clipboard_write(None, None));
+        assert!(super::allows_remote_clipboard_write(Some(&spec)));
+        assert!(super::allows_remote_clipboard_write(None));
     }
 
     #[test]
@@ -9164,13 +8820,8 @@ mod tests {
 
     #[test]
     fn the_off_switch_disables_every_route() {
-        let w = ws(RemoteTarget::direct("me", "dev.box", 22), true);
         assert_eq!(
-            loopback_plan(false, Some(&w), None, 7),
-            LoopbackPlan::Direct
-        );
-        assert_eq!(
-            loopback_plan(false, None, Some(RemoteKind::NativeSsh), 7),
+            loopback_plan(false, Some(RemoteKind::NativeSsh), 7),
             LoopbackPlan::Direct
         );
     }
@@ -10450,42 +10101,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_panes_host_is_its_workspaces_machine() {
-        use crate::core::session::{RemoteTarget, WorkspaceId};
-        use crate::ui::host_ops::HostId;
-
-        let target = RemoteTarget::Alias {
-            alias: "build-box".into(),
-        };
-        let ws = PaneWorkspace {
-            workspace: WorkspaceId::new(),
-            target: target.clone(),
-            spec: None,
-            label: None,
-            resize_echo: false,
-            size_lease: false,
-        };
-
-        let remote = ws.target.host_id();
-        assert_eq!(remote, target.host_id(), "the workspace's own machine");
-        assert!(!remote.is_local(), "a remote workspace is not this machine");
-        assert_eq!(
-            HostId::from_connection_key("ssh-alias:build-box"),
-            remote,
-            "the id the connection was opened under, or the registry lookup misses"
-        );
-
-        let sibling = PaneWorkspace {
-            workspace: WorkspaceId::new(),
-            target,
-            spec: None,
-            label: None,
-            resize_echo: false,
-            size_lease: false,
-        };
-        assert_eq!(sibling.target.host_id(), remote);
-    }
 }
 
 /// A connected pair of [`crate::daemon::transport::Stream`]s, one for each end
@@ -10981,7 +10596,7 @@ mod gpui_tests {
             .unwrap();
 
         let away = crate::daemon::protocol::RemoteContext {
-            kind: crate::daemon::protocol::RemoteKind::Ssh,
+            kind: crate::daemon::protocol::RemoteKind::ForegroundSsh,
             argv: vec!["ssh".into(), "box".into()],
             target: "box".into(),
         };
@@ -11060,7 +10675,7 @@ mod gpui_tests {
             .unwrap();
 
         DaemonMsg::RemoteContext(Some(crate::daemon::protocol::RemoteContext {
-            kind: crate::daemon::protocol::RemoteKind::Ssh,
+            kind: crate::daemon::protocol::RemoteKind::ForegroundSsh,
             argv: vec!["ssh".into(), "box".into()],
             target: "box".into(),
         }))
@@ -11103,7 +10718,7 @@ mod gpui_tests {
             .encode(&mut daemon)
             .unwrap();
         DaemonMsg::RemoteContext(Some(crate::daemon::protocol::RemoteContext {
-            kind: crate::daemon::protocol::RemoteKind::Ssh,
+            kind: crate::daemon::protocol::RemoteKind::ForegroundSsh,
             argv: vec!["ssh".into(), "box".into()],
             target: "box".into(),
         }))
@@ -11132,75 +10747,6 @@ mod gpui_tests {
             })
             .unwrap();
         let _ = std::fs::remove_file(&file);
-    }
-
-    /// A path a remote pane printed stays *wanted* until a host has actually
-    /// been asked about it.
-    ///
-    /// `take_wanted` moves paths into the in-flight set on the promise that a
-    /// call is carrying them; a lookup that finds no host to make that call
-    /// must not have made the promise. Otherwise those paths sit "not answered
-    /// yet" for the life of the pane — no underline, and a click that says
-    /// nothing, which is the silence this whole path exists to remove.
-    ///
-    /// Was unix-only because the path it prints is: `Path::new("/etc/hosts")`
-    /// is not absolute on Windows, so `FileCandidate::paths` measured it from
-    /// the roots rather than letting it stand alone — and a workspace that
-    /// never connected has no roots, so nothing was ever wanted. Which was
-    /// itself the divergence: a Windows tty7 looking at a *remote* Linux pane
-    /// never probed the POSIX paths that pane printed.
-    ///
-    /// #795 settled that. `paths` now asks the pane's own
-    /// [`super::search::PathStyle`] rather than this machine's, and a remote
-    /// pane that has not reported a cwd is read as `Posix`, so `/etc/hosts`
-    /// stands alone on every client. The gate is only still here because
-    /// nothing has run this test on Windows yet; lifting it belongs in a
-    /// change that can show it green, not in a merge.
-    #[cfg(unix)]
-    #[gpui::test]
-    fn a_probe_with_no_host_to_ask_stays_wanted(cx: &mut TestAppContext) {
-        let (window, mut daemon) = harness(cx);
-        DaemonMsg::Output(b"see /etc/hosts now\r\n".to_vec())
-            .encode(&mut daemon)
-            .unwrap();
-        for _ in 0..200 {
-            let seen = window
-                .update(cx, |view, _, _| {
-                    view.terminal.term.lock().grid()[Line(0)][Column(4)].c == '/'
-                })
-                .unwrap();
-            if seen {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
-
-        window
-            .update(cx, |view, _, cx| {
-                bind_to_a_disconnected_remote_workspace(view, cx);
-                assert!(
-                    view.host(cx).is_none(),
-                    "a workspace that never connected has nothing to ask"
-                );
-                assert!(
-                    view.cwd_is_on_host(),
-                    "the pane's paths are the far side's, whether or not it is up"
-                );
-                assert!(
-                    !view.hover_link_at(4, 0, true, cx),
-                    "nothing underlines while the answer is still unknown"
-                );
-                assert_eq!(
-                    view.link_probes.take_wanted(),
-                    vec![std::path::PathBuf::from("/etc/hosts")],
-                    "and the question survives, ready for a host to answer it"
-                );
-                assert!(
-                    !view.link_roots(cx).local_home,
-                    "this machine's $HOME describes nobody over there"
-                );
-            })
-            .unwrap();
     }
 
     #[gpui::test]
@@ -14238,98 +13784,6 @@ mod gpui_tests {
         assert_eq!(next_input(&mut daemon), b"ping".to_vec());
     }
 
-    fn bind_to_a_disconnected_remote_workspace(
-        view: &mut TerminalView,
-        cx: &mut Context<TerminalView>,
-    ) -> crate::core::session::WorkspaceId {
-        use crate::core::session::{
-            RemoteRef, RemoteTarget, WindowViews, WorkspaceId, WorkspaceStore,
-        };
-        use crate::terminal::PaneWorkspace;
-        let host = RemoteRef::new(
-            RemoteTarget::direct("me", "build-box", 22),
-            WorkspaceId::new(),
-        );
-        let entry = crate::core::session::WindowView::on_remote(host.clone());
-        let id = entry.id;
-        WorkspaceStore::install_for_test(
-            cx,
-            WindowViews {
-                views: vec![entry],
-                active: None,
-            },
-        );
-        view.set_workspace(Some(PaneWorkspace {
-            workspace: id,
-            target: host.target,
-            spec: Some(Box::new(
-                serde_json::from_str(
-                    r#"{"host":"build-box","port":22,"user":"me","auth_mode":"auto"}"#,
-                )
-                .unwrap(),
-            )),
-            label: None,
-            resize_echo: false,
-            size_lease: false,
-        }));
-        id
-    }
-
-    #[gpui::test]
-    fn a_disconnected_remote_pane_keeps_the_line_instead_of_handing_it_to_nowhere(
-        cx: &mut TestAppContext,
-    ) {
-        crate::core::config::pin_test_config_dir();
-        let (window, mut daemon) = harness(cx);
-        cx.update(|cx| crate::ui::keymap::init(cx));
-        DaemonMsg::Prompt {
-            active: true,
-            at_prompt: true,
-            last_exit: None,
-        }
-        .encode(&mut daemon)
-        .unwrap();
-        wait_for_input_active(&window, cx);
-
-        window
-            .update(cx, |view, window, cx| {
-                window.activate_window();
-                view.focus_handle.focus(window, cx);
-                view.cmd.set("zzqqx");
-                bind_to_a_disconnected_remote_workspace(view, cx);
-            })
-            .unwrap();
-
-        let mut vcx = gpui::VisualTestContext::from_window(window.into(), cx);
-        vcx.simulate_keystrokes("tab");
-
-        window
-            .update(cx, |view, _, cx| {
-                assert_eq!(
-                    view.cmd.text(),
-                    "zzqqx",
-                    "a Tab dispatched through SendTab must not empty the line"
-                );
-                assert!(
-                    view.editor_handoff.is_none(),
-                    "nothing was handed off, so the editor keeps the prompt"
-                );
-
-                view.submit_command(cx);
-                assert_eq!(
-                    view.cmd.text(),
-                    "zzqqx",
-                    "submit_command guards the link too, even though on_key_down already does"
-                );
-            })
-            .unwrap();
-        assert_eq!(
-            next_input_until_timeout(&mut daemon),
-            None,
-            "not one byte reached the wire"
-        );
-    }
-
     #[gpui::test]
     fn a_remote_listing_says_so_while_it_runs_and_when_it_fails(cx: &mut TestAppContext) {
         let (window, _daemon) = harness(cx);
@@ -14348,227 +13802,6 @@ mod gpui_tests {
                     view.remote_completion_notice_text().as_deref(),
                     Some("remote listing failed — boom"),
                     "a failed listing is not the same silence as an empty one"
-                );
-            })
-            .unwrap();
-    }
-
-    #[gpui::test]
-    fn a_tab_on_a_detached_remote_pane_never_asks_for_a_listing(cx: &mut TestAppContext) {
-        use std::io::Write as _;
-        crate::core::config::pin_test_config_dir();
-        let (window, mut daemon) = harness(cx);
-        DaemonMsg::Prompt {
-            active: true,
-            at_prompt: true,
-            last_exit: None,
-        }
-        .encode(&mut daemon)
-        .unwrap();
-        DaemonMsg::Cwd(std::path::PathBuf::from("/home/me/proj"))
-            .encode(&mut daemon)
-            .unwrap();
-        daemon.flush().unwrap();
-        wait_for_input_active(&window, cx);
-        for _ in 0..200 {
-            if window
-                .update(cx, |view, _, _| view.cwd().is_some())
-                .unwrap()
-            {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
-
-        window
-            .update(cx, |view, _, cx| {
-                view.cmd.set("ls /home/me/");
-                bind_to_a_disconnected_remote_workspace(view, cx);
-                assert!(
-                    view.remote_ssh_cwd().is_some(),
-                    "the pane has to look remote enough to want a listing at all"
-                );
-
-                view.tab_pressed(true, cx);
-                assert!(
-                    !view.remote_completion_inflight,
-                    "a Tab must not send an SFTP listing down a link that is not attached"
-                );
-                assert_eq!(
-                    view.cmd.text(),
-                    "ls /home/me/",
-                    "and the line stays where it was"
-                );
-            })
-            .unwrap();
-    }
-
-    #[gpui::test]
-    fn a_disconnected_remote_pane_swallows_every_kind_of_typing(cx: &mut TestAppContext) {
-        let (window, mut daemon) = harness(cx);
-        window
-            .update(cx, |view, window, cx| {
-                bind_to_a_disconnected_remote_workspace(view, cx);
-
-                type_char(view, "x", window, cx);
-                view.commit_text("y", cx);
-                view.paste("pasted".into(), cx);
-                view.send_to_pty(b"raw", cx);
-                view.dump_hold(0, cx);
-            })
-            .unwrap();
-        assert_eq!(
-            next_input_until_timeout(&mut daemon),
-            None,
-            "a read-only window must not put one byte of typing on the wire"
-        );
-    }
-
-    #[gpui::test]
-    fn a_disconnected_remote_pane_still_selects_and_copies(cx: &mut TestAppContext) {
-        let (window, mut daemon) = harness(cx);
-        DaemonMsg::Output(b"secrets".to_vec())
-            .encode(&mut daemon)
-            .unwrap();
-        for _ in 0..400 {
-            cx.run_until_parked();
-            let ready = window
-                .update(cx, |view, _, _| {
-                    let term = view.terminal.term.clone();
-                    let term = term.lock();
-                    term.grid()[alacritty_terminal::index::Line(0)][Column(0)].c == 's'
-                })
-                .unwrap();
-            if ready {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
-
-        let chord = |key: &str| KeyDownEvent {
-            keystroke: gpui::Keystroke {
-                modifiers: Modifiers {
-                    platform: true,
-                    ..Modifiers::default()
-                },
-                key: key.into(),
-                key_char: None,
-            },
-            is_held: false,
-            prefer_character_input: false,
-        };
-        window
-            .update(cx, |view, window, cx| {
-                bind_to_a_disconnected_remote_workspace(view, cx);
-                view.terminal.exited = true;
-                view.on_key_down(&chord("a"), window, cx);
-                assert!(
-                    view.terminal.term.lock().selection.is_some(),
-                    "⌘A must still select on a read-only window"
-                );
-                view.on_key_down(&chord("c"), window, cx);
-            })
-            .unwrap();
-        let copied = cx.update(|cx| cx.read_from_clipboard().and_then(|item| item.text()));
-        assert!(
-            copied.is_some_and(|t| t.contains("secrets")),
-            "⌘C must still copy on a read-only window"
-        );
-    }
-
-    #[gpui::test]
-    fn a_disconnected_remote_pane_still_answers_terminal_queries(cx: &mut TestAppContext) {
-        let (window, mut daemon) = harness(cx);
-        window
-            .update(cx, |view, _, cx| {
-                bind_to_a_disconnected_remote_workspace(view, cx);
-                view.handle_event(AlacEvent::PtyWrite("\x1b[?62;c".into()), cx);
-            })
-            .unwrap();
-        assert_eq!(
-            next_input(&mut daemon),
-            b"\x1b[?62;c".to_vec(),
-            "a query reply is the emulator's answer, not the user's typing"
-        );
-    }
-
-    #[gpui::test]
-    fn a_dropped_link_does_not_claim_the_process_exited(cx: &mut TestAppContext) {
-        let (window, _daemon) = harness(cx);
-        window
-            .update(cx, |view, _, cx| {
-                bind_to_a_disconnected_remote_workspace(view, cx);
-                view.handle_event(AlacEvent::Exit, cx);
-                assert_eq!(view.title, "tty7 — disconnected");
-
-                view.set_workspace(None);
-                view.handle_event(AlacEvent::Exit, cx);
-                assert_eq!(view.title, "tty7 — process exited");
-            })
-            .unwrap();
-    }
-
-    /// A workspace pane answers to its workspace's name: untitled tabs show
-    /// it, and a dead link's suffix hangs off it — not off the bare app name,
-    /// which read "tty7 — disconnected" no matter whose link died.
-    #[gpui::test]
-    fn a_workspace_pane_answers_to_its_workspaces_name(cx: &mut TestAppContext) {
-        use crate::core::session::{RemoteTarget, WorkspaceId};
-        use crate::terminal::PaneWorkspace;
-        let (window, _daemon) = harness(cx);
-        window
-            .update(cx, |view, _, cx| {
-                view.set_workspace(Some(PaneWorkspace {
-                    workspace: WorkspaceId::new(),
-                    target: RemoteTarget::direct("me", "build-box", 22),
-                    spec: None,
-                    label: Some("hummingbot".into()),
-                    resize_echo: false,
-                    size_lease: false,
-                }));
-                assert_eq!(view.title, "hummingbot", "an untitled tab shows the name");
-                view.handle_event(AlacEvent::Exit, cx);
-                assert_eq!(view.title, "hummingbot — disconnected");
-            })
-            .unwrap();
-    }
-
-    /// What the link supervisor's relink sweep keys off: a workspace pane
-    /// whose link died asks to come back, until its machine refuses.
-    #[gpui::test]
-    fn only_a_dead_workspace_pane_wants_a_relink(cx: &mut TestAppContext) {
-        let (window, _daemon) = harness(cx);
-        window
-            .update(cx, |view, _, cx| {
-                bind_to_a_disconnected_remote_workspace(view, cx);
-                assert!(!view.wants_relink(), "a live pane asks for nothing");
-                view.handle_event(AlacEvent::Exit, cx);
-                assert!(view.wants_relink());
-                view.abandon_relink();
-                assert!(!view.wants_relink(), "a refusal is final");
-            })
-            .unwrap();
-    }
-
-    /// The daemon keeps one subscriber per pane, so a second `Attach` for a
-    /// pane already being dialled for kicks the first off. A pane claimed for
-    /// an attempt therefore asks for nothing until that attempt reports back —
-    /// otherwise the pump, which sweeps every 250 ms, would join a dial that
-    /// can sit fifteen seconds waiting for the far end's verdict.
-    #[gpui::test]
-    fn a_pane_already_being_dialled_for_asks_for_nothing(cx: &mut TestAppContext) {
-        let (window, _daemon) = harness(cx);
-        window
-            .update(cx, |view, _, cx| {
-                bind_to_a_disconnected_remote_workspace(view, cx);
-                view.handle_event(AlacEvent::Exit, cx);
-                assert!(view.wants_relink());
-                view.mark_relinking();
-                assert!(!view.wants_relink(), "the attempt on the wire owns it");
-                view.relink_settled();
-                assert!(
-                    view.wants_relink(),
-                    "an attempt that came back wrong frees it"
                 );
             })
             .unwrap();
@@ -14606,95 +13839,11 @@ mod gpui_tests {
         let (window, mut daemon) = harness(cx);
         window
             .update(cx, |view, window, cx| {
-                bind_to_a_disconnected_remote_workspace(view, cx);
-                view.set_workspace(None);
                 assert!(view.accepts_input(cx));
                 type_char(view, "z", window, cx);
             })
             .unwrap();
         assert_eq!(next_input(&mut daemon), b"z".to_vec());
-    }
-
-    #[gpui::test]
-    fn a_relink_moves_the_pane_onto_the_new_socket_and_resets_the_mirror(cx: &mut TestAppContext) {
-        let (window, mut old_daemon) = harness(cx);
-        let read_row = |cx: &mut TestAppContext, len: usize| -> String {
-            window
-                .update(cx, |view, _, _| {
-                    let term = view.terminal.term.clone();
-                    let term = term.lock();
-                    let grid = term.grid();
-                    (0..len)
-                        .map(|c| grid[alacritty_terminal::index::Line(0)][Column(c)].c)
-                        .collect()
-                })
-                .unwrap()
-        };
-
-        DaemonMsg::Output(b"before".to_vec())
-            .encode(&mut old_daemon)
-            .unwrap();
-        let mut seen = String::new();
-        for _ in 0..400 {
-            cx.run_until_parked();
-            seen = read_row(cx, 6);
-            if seen == "before" {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
-        assert_eq!(seen, "before", "the pre-drop screen is what we relink over");
-
-        let (new_client, mut new_daemon) = super::test_stream_pair();
-        window
-            .update(cx, |view, _, cx| {
-                view.adopt_relink(
-                    new_client,
-                    Vec::new(),
-                    &crate::terminal::PaneRoute::Local,
-                    TermSize::new(100, 30),
-                    8,
-                    17,
-                    cx,
-                )
-                .expect("the swap itself cannot fail");
-                assert_eq!(
-                    view.title, "tty7",
-                    "a relinked pane is not \"process exited\""
-                );
-            })
-            .unwrap();
-        assert_ne!(
-            read_row(cx, 6),
-            "before",
-            "the mirror must be reset before the daemon replays onto it"
-        );
-
-        let resize = loop {
-            match ClientMsg::read(&mut new_daemon).expect("the new socket is live") {
-                ClientMsg::Resize(win) => break win,
-                _ => continue,
-            }
-        };
-        assert_eq!((resize.cols, resize.rows), (100, 30));
-
-        window
-            .update(cx, |view, _, cx| view.send_to_pty(b"after", cx))
-            .unwrap();
-        assert_eq!(next_input(&mut new_daemon), b"after".to_vec());
-
-        let mut leftovers: Vec<Vec<u8>> = Vec::new();
-        loop {
-            match ClientMsg::read(&mut old_daemon) {
-                Ok(ClientMsg::Input(bytes)) => leftovers.push(bytes),
-                Ok(_) => continue,
-                Err(_) => break,
-            }
-        }
-        assert!(
-            leftovers.is_empty(),
-            "the retired socket must never see another byte: {leftovers:?}"
-        );
     }
 
     #[gpui::test]
@@ -16042,53 +15191,6 @@ mod gpui_tests {
                 assert!(
                     s.all.is_empty(),
                     "the stale result stayed out of the new menu"
-                );
-            })
-            .unwrap();
-    }
-
-    #[gpui::test]
-    fn a_remote_workspace_pane_reports_its_cwd_as_remote(cx: &mut TestAppContext) {
-        use std::io::Write as _;
-        let (window, mut daemon) = harness(cx);
-        DaemonMsg::Cwd(std::path::PathBuf::from("/home/me/proj"))
-            .encode(&mut daemon)
-            .unwrap();
-        daemon.flush().unwrap();
-        for _ in 0..200 {
-            let seen = window
-                .update(cx, |view, _, _| view.cwd().is_some())
-                .unwrap();
-            if seen {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
-
-        window
-            .update(cx, |view, _, cx| {
-                assert_eq!(
-                    view.local_cwd(),
-                    Some(std::path::PathBuf::from("/home/me/proj"))
-                );
-                assert_eq!(view.remote_ssh_cwd(), None);
-
-                bind_to_a_disconnected_remote_workspace(view, cx);
-
-                assert!(
-                    view.remote_context().is_none(),
-                    "the far daemon reports a plain local pane — if this ever \
-                     stops holding, the binding below is no longer the only signal"
-                );
-                assert_eq!(
-                    view.local_cwd(),
-                    None,
-                    "a routed pane's cwd is not a path on this machine"
-                );
-                assert_eq!(
-                    view.remote_ssh_cwd(),
-                    Some("/home/me/proj".to_string()),
-                    "Tab must ask the workspace's connection about it"
                 );
             })
             .unwrap();

@@ -302,82 +302,6 @@ fn alias_resolves_in(blocks: &[HostBlock], alias: &str) -> bool {
     matched || resolve_alias(alias, blocks).hostname.is_some()
 }
 
-/// "Does this alias still resolve", asked by the route supervisor four times
-/// a second for every open alias workspace (#485). Re-parsing per tick would
-/// be the only file IO on that hot path, so the parse is cached by mtime:
-/// an edit made outside tty7 is seen on the first tick after the file
-/// changes, and an untouched file costs one stat.
-/// The parse behind [`alias_still_resolves`], kept only as long as none of
-/// the files it came from has moved.
-///
-/// Watching `~/.ssh/config` alone was not enough (#525): `Include` is common,
-/// and editing an included file leaves the including file's mtime exactly
-/// where it was — so an alias put back where it used to live went on reading
-/// as gone, and its workspaces stayed parked with nothing to say why. The
-/// stamps cover every file the parse read, and the root even when it could
-/// not be read, so a config that appears later is noticed too.
-///
-/// Not covered: a brand-new *filename* arriving in a glob include that
-/// matched it before. Catching that means watching the directories a glob
-/// resolves through, which is a wider net than this needs.
-#[derive(Default)]
-struct AliasCache {
-    stamps: Vec<(PathBuf, Option<std::time::SystemTime>)>,
-    blocks: Vec<HostBlock>,
-    parsed: bool,
-}
-
-impl AliasCache {
-    fn resolves(&mut self, root: &Path, home: &Path, alias: &str) -> bool {
-        if !self.parsed || self.stamps != stamps_of(self.sources(root)) {
-            let parsed = parse_config(root, home);
-            let mut sources = parsed.files;
-            if !sources.iter().any(|p| p == root) {
-                sources.push(root.to_path_buf());
-            }
-            self.stamps = stamps_of(sources);
-            self.blocks = parsed.blocks;
-            self.parsed = true;
-        }
-        alias_resolves_in(&self.blocks, alias)
-    }
-
-    fn sources(&self, root: &Path) -> Vec<PathBuf> {
-        match self.stamps.is_empty() {
-            true => vec![root.to_path_buf()],
-            false => self.stamps.iter().map(|(p, _)| p.clone()).collect(),
-        }
-    }
-}
-
-/// A file that cannot be stat'ed stamps as `None`, which is a value like any
-/// other: a config that appears, or disappears, moves the stamp either way.
-fn stamps_of(paths: Vec<PathBuf>) -> Vec<(PathBuf, Option<std::time::SystemTime>)> {
-    paths
-        .into_iter()
-        .map(|path| {
-            let mtime = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
-            (path, mtime)
-        })
-        .collect()
-}
-
-pub fn alias_still_resolves(alias: &str) -> bool {
-    static CACHE: std::sync::Mutex<Option<AliasCache>> = std::sync::Mutex::new(None);
-
-    let Some(home) = home_dir() else {
-        return false;
-    };
-    let root = home.join(".ssh/config");
-    let mut cache = match CACHE.lock() {
-        Ok(c) => c,
-        Err(_) => return false,
-    };
-    cache
-        .get_or_insert_with(AliasCache::default)
-        .resolves(&root, &home, alias)
-}
-
 fn apply_resolved(profile: &mut ManagedProfile, alias: &str, r: ResolvedHost) -> Option<String> {
     profile.host = r
         .hostname
@@ -1440,49 +1364,6 @@ mod tests {
             vec![ssh.join("conf.d/work"), ssh.join("config")],
             "the included file is as much a source as the root"
         );
-    }
-
-    #[test]
-    fn an_alias_added_to_an_included_file_is_seen_without_touching_the_root() {
-        // The recovery direction of #525, which is the one that strands a
-        // user: the alias is gone, its workspaces park, the user puts it back
-        // in the file where it lived — and nothing about `~/.ssh/config`
-        // changed, so a root-only cache keeps answering "still gone".
-        let root = temp_root("include-recovery");
-        let ssh = root.join(".ssh");
-        std::fs::create_dir_all(ssh.join("conf.d")).unwrap();
-        std::fs::write(ssh.join("config"), "Include conf.d/*\nHost root\n").unwrap();
-        std::fs::write(ssh.join("conf.d/work"), "Host elsewhere\n").unwrap();
-
-        let cfg = ssh.join("config");
-        let mut cache = AliasCache::default();
-        assert!(
-            !cache.resolves(&cfg, &root, "work"),
-            "the alias is not in the config yet"
-        );
-
-        std::fs::write(ssh.join("conf.d/work"), "Host work\n").unwrap();
-        edited_just_now(&ssh.join("conf.d/work"));
-        assert!(
-            cache.resolves(&cfg, &root, "work"),
-            "an alias put back in an included file is found again, \
-             though the root config never changed"
-        );
-    }
-
-    /// Make a write that has just happened look like one, on a filesystem
-    /// whose clock is coarser than this test is fast.
-    ///
-    /// Windows stamps files from a clock that ticks about every 15ms, so two
-    /// writes as close together as the ones above can share an mtime — and a
-    /// cache keyed on mtime is then right to say nothing changed. A real edit
-    /// arrives at human speed, and the poll behind this cache runs at 4Hz, so
-    /// the collision is an artefact of the test rather than something a user
-    /// can reach. Stated by hand instead of slept out.
-    fn edited_just_now(path: &Path) {
-        let f = std::fs::File::options().write(true).open(path).unwrap();
-        let ahead = std::time::SystemTime::now() + std::time::Duration::from_secs(1);
-        f.set_modified(ahead).unwrap();
     }
 
     fn temp_root(name: &str) -> PathBuf {

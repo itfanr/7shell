@@ -2591,16 +2591,6 @@ impl Tty7App {
             let _ = OsCredentialStore.delete_key_passphrase(&account);
         }
 
-        // Forget the entries that routed through this profile (#485) —
-        // forgotten, not deleted: `forget_workspace` never sends
-        // `WorkspaceRemove`, so the remote sessions keep running and a new
-        // profile to the same machine rediscovers them. Recomputed here
-        // rather than carried from the prompt: the set can only have shrunk
-        // (a new live link) while the dialog was up.
-        let cascade = crate::ui::windows::cascade_for_profile(cx, id);
-        for workspace in cascade {
-            crate::ui::windows::forget_workspace(cx, workspace);
-        }
         self.update_config(cx, |cfg| {
             cfg.ssh_profiles.retain(|p| p.id != id);
             cfg.ssh_profile_frecency.remove(&id);

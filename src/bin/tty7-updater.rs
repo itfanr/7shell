@@ -137,12 +137,12 @@ mod macos {
         result: &Result<(), String>,
     ) {
         let Some(path) = result_file else { return };
-        let outcome = tty7_core::daemon::install::outcome::UpdateOutcome {
+        let outcome = tty7_core::updater::outcome::UpdateOutcome {
             version: version.to_string(),
             ok: result.is_ok(),
             detail: result.as_ref().err().cloned(),
         };
-        if let Err(error) = tty7_core::daemon::install::outcome::write_outcome(path, &outcome) {
+        if let Err(error) = tty7_core::updater::outcome::write_outcome(path, &outcome) {
             log_line(
                 log,
                 &format!(
@@ -209,7 +209,7 @@ mod macos {
             fs::read(archive).map_err(|error| format!("reading {}: {error}", archive.display()))?;
         let manifest = fs::read_to_string(checksums)
             .map_err(|error| format!("reading {}: {error}", checksums.display()))?;
-        tty7_core::daemon::install::checksums::verify(&manifest, asset_name, &bytes)
+        tty7_core::updater::checksums::verify(&manifest, asset_name, &bytes)
             .map_err(|error| error.to_string())
     }
 
@@ -632,8 +632,8 @@ mod macos {
                 &manifest,
                 format!(
                     "{}  tty7.zip\n",
-                    tty7_core::daemon::install::checksums::hex(
-                        &tty7_core::daemon::install::checksums::sha256(b"published bytes")
+                    tty7_core::updater::checksums::hex(
+                        &tty7_core::updater::checksums::sha256(b"published bytes")
                     )
                 ),
             )
@@ -822,12 +822,12 @@ mod linux {
         result: &Result<(), String>,
     ) {
         let Some(path) = result_file else { return };
-        let outcome = tty7_core::daemon::install::outcome::UpdateOutcome {
+        let outcome = tty7_core::updater::outcome::UpdateOutcome {
             version: version.to_string(),
             ok: result.is_ok(),
             detail: result.as_ref().err().cloned(),
         };
-        if let Err(error) = tty7_core::daemon::install::outcome::write_outcome(path, &outcome) {
+        if let Err(error) = tty7_core::updater::outcome::write_outcome(path, &outcome) {
             log_line(
                 log,
                 &format!(
@@ -903,7 +903,7 @@ mod linux {
             fs::read(archive).map_err(|error| format!("reading {}: {error}", archive.display()))?;
         let manifest = fs::read_to_string(checksums)
             .map_err(|error| format!("reading {}: {error}", checksums.display()))?;
-        tty7_core::daemon::install::checksums::verify(&manifest, asset_name, &bytes)
+        tty7_core::updater::checksums::verify(&manifest, asset_name, &bytes)
             .map_err(|error| error.to_string())
     }
 
@@ -1297,8 +1297,8 @@ mod linux {
                 &manifest,
                 format!(
                     "{}  tty7.AppImage\n",
-                    tty7_core::daemon::install::checksums::hex(
-                        &tty7_core::daemon::install::checksums::sha256(b"published bytes")
+                    tty7_core::updater::checksums::hex(
+                        &tty7_core::updater::checksums::sha256(b"published bytes")
                     )
                 ),
             )
@@ -1369,7 +1369,7 @@ mod windows {
 
     use smol::io::AsyncReadExt as _;
 
-    use tty7_core::daemon::install::outcome::UpdateOutcome;
+    use tty7_core::updater::outcome::UpdateOutcome;
     use windows_sys::Win32::Foundation::{
         CloseHandle, ERROR_ACCESS_DENIED, ERROR_INVALID_PARAMETER, GetLastError, HANDLE, LocalFree,
         WAIT_FAILED, WAIT_TIMEOUT,
@@ -1725,12 +1725,12 @@ mod windows {
         result: &Result<(), String>,
     ) {
         let Some(path) = result_file else { return };
-        let outcome = tty7_core::daemon::install::outcome::UpdateOutcome {
+        let outcome = tty7_core::updater::outcome::UpdateOutcome {
             version: version.to_string(),
             ok: result.is_ok(),
             detail: result.as_ref().err().cloned(),
         };
-        if let Err(error) = tty7_core::daemon::install::outcome::write_outcome(path, &outcome) {
+        if let Err(error) = tty7_core::updater::outcome::write_outcome(path, &outcome) {
             log_line(
                 log,
                 &format!(
@@ -2213,8 +2213,8 @@ mod windows {
     fn file_digest(path: &Path) -> Result<String, String> {
         let bytes =
             fs::read(path).map_err(|error| format!("reading {}: {error}", path.display()))?;
-        Ok(tty7_core::daemon::install::checksums::hex(
-            &tty7_core::daemon::install::checksums::sha256(&bytes),
+        Ok(tty7_core::updater::checksums::hex(
+            &tty7_core::updater::checksums::sha256(&bytes),
         ))
     }
 
@@ -2383,7 +2383,7 @@ mod windows {
     /// — something wrote it — not a reason to keep waiting. Unreadable counts
     /// as unrecorded, so the description below replaces the garbage.
     fn read_outcome_lossy(plan: &WatcherPlan) -> Option<WatchOutcome> {
-        match tty7_core::daemon::install::outcome::read_outcome(&plan.result_file) {
+        match tty7_core::updater::outcome::read_outcome(&plan.result_file) {
             Ok(outcome) => outcome.map(WatchOutcome::recorded),
             Err(error) => {
                 let detail = format!(
@@ -2420,7 +2420,7 @@ mod windows {
             // simply asks again is exactly what the outcome file is for.
             log_line(&plan.log, outcome.detail.as_deref().unwrap_or_default());
             if let Err(error) =
-                tty7_core::daemon::install::outcome::write_outcome(&plan.result_file, &outcome)
+                tty7_core::updater::outcome::write_outcome(&plan.result_file, &outcome)
             {
                 log_line(
                     &plan.log,
@@ -2449,7 +2449,7 @@ mod windows {
                 Some(previous) => format!("{previous}; and the relaunch failed: {error}"),
                 None => format!("the update installed but the relaunch failed: {error}"),
             };
-            let _ = tty7_core::daemon::install::outcome::write_outcome(
+            let _ = tty7_core::updater::outcome::write_outcome(
                 &plan.result_file,
                 &UpdateOutcome {
                     version: outcome.version.clone(),
@@ -2988,7 +2988,7 @@ mod windows {
             fs::read(archive).map_err(|error| format!("reading {}: {error}", archive.display()))?;
         let manifest = fs::read_to_string(checksums)
             .map_err(|error| format!("reading {}: {error}", checksums.display()))?;
-        tty7_core::daemon::install::checksums::verify(&manifest, asset_name, &bytes)
+        tty7_core::updater::checksums::verify(&manifest, asset_name, &bytes)
             .map_err(|error| error.to_string())
     }
 
@@ -3756,10 +3756,10 @@ mod windows {
             );
 
             report_outcome(Some(&outcome_path), &log, "27.0.0", &Ok(()));
-            let outcome = tty7_core::daemon::install::outcome::read_outcome(&outcome_path).unwrap();
+            let outcome = tty7_core::updater::outcome::read_outcome(&outcome_path).unwrap();
             assert_eq!(
                 outcome,
-                Some(tty7_core::daemon::install::outcome::UpdateOutcome {
+                Some(tty7_core::updater::outcome::UpdateOutcome {
                     version: "27.0.0".to_string(),
                     ok: true,
                     detail: None,
@@ -3768,10 +3768,10 @@ mod windows {
 
             let failure: Result<(), String> = Err("the installer exited with code 5".to_string());
             report_outcome(Some(&outcome_path), &log, "27.0.0", &failure);
-            let outcome = tty7_core::daemon::install::outcome::read_outcome(&outcome_path).unwrap();
+            let outcome = tty7_core::updater::outcome::read_outcome(&outcome_path).unwrap();
             assert_eq!(
                 outcome,
-                Some(tty7_core::daemon::install::outcome::UpdateOutcome {
+                Some(tty7_core::updater::outcome::UpdateOutcome {
                     version: "27.0.0".to_string(),
                     ok: false,
                     detail: Some("the installer exited with code 5".to_string()),
@@ -3789,8 +3789,8 @@ mod windows {
                 &manifest,
                 format!(
                     "{}  {}\n",
-                    tty7_core::daemon::install::checksums::hex(
-                        &tty7_core::daemon::install::checksums::sha256(b"published bytes")
+                    tty7_core::updater::checksums::hex(
+                        &tty7_core::updater::checksums::sha256(b"published bytes")
                     ),
                     installer.file_name().unwrap().to_string_lossy()
                 ),
@@ -3825,8 +3825,8 @@ mod windows {
                 &manifest,
                 format!(
                     "{}  {asset_name}\n",
-                    tty7_core::daemon::install::checksums::hex(
-                        &tty7_core::daemon::install::checksums::sha256(&bytes)
+                    tty7_core::updater::checksums::hex(
+                        &tty7_core::updater::checksums::sha256(&bytes)
                     )
                 ),
             )
@@ -4166,8 +4166,8 @@ mod windows {
                 manifest,
                 format!(
                     "{}  {asset_name}\n",
-                    tty7_core::daemon::install::checksums::hex(
-                        &tty7_core::daemon::install::checksums::sha256(&bytes)
+                    tty7_core::updater::checksums::hex(
+                        &tty7_core::updater::checksums::sha256(&bytes)
                     )
                 ),
             )

@@ -8,18 +8,15 @@ pub mod duplex;
 #[cfg(unix)]
 pub mod handoff;
 pub mod history;
-pub mod install;
 pub mod pane;
 pub mod pidfile;
 pub mod procinfo;
 pub mod procstat;
 pub mod protocol;
 pub(crate) mod remote;
-pub mod remote_link;
 /// Disclaiming the launcher's privacy attribution at startup (#909).
 #[cfg(target_os = "macos")]
 pub mod responsibility;
-pub mod router;
 pub mod scrollback;
 pub mod server;
 pub mod singleton;

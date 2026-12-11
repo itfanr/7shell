@@ -25,7 +25,6 @@
 //! is answered — the same borrow #568 took out of the file-link resolver.
 
 use crate::ui::host_ops::HostId;
-use gpui::App;
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
@@ -44,16 +43,15 @@ pub(crate) fn local_home() -> Option<PathBuf> {
 
 /// The directory `~` stands for in a path that lives on `host`.
 ///
-/// A remote host reports its home during the control handshake and it is
-/// kept per host in [`HostLinks`](crate::ui::remote_connect::HostLinks), so
-/// this costs a map lookup and never a round trip. `None` means nothing here
-/// can say — no link to that host yet — and a path measured against nothing
-/// is shown whole, which is the honest answer and the one #568 settled on
-/// for the same question about file links.
-pub(crate) fn home_for_host(cx: &App, host: HostId) -> Option<PathBuf> {
+/// This machine reports its own home from the environment. A pane on another
+/// machine — an `ssh` child on the local daemon — shows paths the far shell
+/// spelled, and nothing here can ask it what its `~` means: a path measured
+/// against nothing is shown whole, which is the honest answer and the one
+/// #568 settled on for the same question about file links.
+pub(crate) fn home_for_host(host: HostId) -> Option<PathBuf> {
     match host.is_local() {
         true => local_home(),
-        false => crate::ui::remote_connect::HostLinks::home(cx, host),
+        false => None,
     }
 }
 

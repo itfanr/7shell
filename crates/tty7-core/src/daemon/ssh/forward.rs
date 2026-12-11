@@ -1301,7 +1301,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn remote_workspace_forwards_survive_their_panes() {
+    async fn workspace_scoped_forwards_survive_their_panes() {
         let reg = SshForwardRegistry::default();
         let ws = WorkspaceId::new();
         let pane_guard = push_listener(&reg, ForwardOwner::Pane(7), 0).await;

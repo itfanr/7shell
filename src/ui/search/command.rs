@@ -7,7 +7,7 @@ use tty7_core::core::session::WorkspaceId;
 use uuid::Uuid;
 
 use crate::core::config::{Config, RightPanelTab, TabBarPosition};
-use crate::ui::i18n::{L10nKey, alias_translations, t, t_fmt};
+use crate::ui::i18n::{L10nKey, alias_translations, t};
 
 /// Everything a row can do once it is picked. `Tty7App::run_command` is the
 /// one place these are carried out, whichever tab the row came from.
@@ -75,7 +75,6 @@ pub enum CommandKind {
     Quit,
     RestartDaemon,
     UpdateLocalServer,
-    UpdateRemoteServer,
     ToggleSftp,
     ShowSshForwards,
     ToggleCodePanel,
@@ -216,7 +215,6 @@ impl CommandKind {
             Quit => "quit",
             RestartDaemon => "restart-daemon",
             UpdateLocalServer => "update-local-server",
-            UpdateRemoteServer => "update-remote-server",
             ToggleSftp => "ssh-remote-files",
             ShowSshForwards => "ssh-port-forwarding",
             ToggleCodePanel => "code-panel",
@@ -359,7 +357,6 @@ impl CommandKind {
             | NewGroup
             | OpenFolderAsGroup
             | UpdateLocalServer
-            | UpdateRemoteServer
             | OpenWorkspacePicker
             | OpenThemePicker
             | SearchHosts
@@ -421,10 +418,6 @@ pub struct ChromeState {
     /// only what a tab that has never been told starts from, so a tab that was
     /// told would have had the row offer it the state it is already in.
     pub document_filled: bool,
-    /// The machine this window's workspace lives on, named for the search, when
-    /// it runs a server this build installs there. `None` for this computer and
-    /// for a `--stdio` program, where there is nothing of ours to update.
-    pub remote_server: Option<String>,
 }
 
 /// A terminal row's avatar: the same disc and connection mark the tab
@@ -677,21 +670,6 @@ impl Item {
         push(terminal.into(), CommandGroup::Terminal);
         push(ssh.into(), CommandGroup::Ssh);
         push(application.into(), CommandGroup::Application);
-
-        // Only where there is a server of ours over there to update. Named for
-        // the machine, because the confirmation ends every session on it and
-        // the row should already have said which one.
-        if let Some(machine) = &chrome.remote_server {
-            out.push(
-                Item::new(
-                    t_fmt(L10nKey::CmdUpdateRemoteServer, &[("machine", machine)]),
-                    UpdateRemoteServer,
-                )
-                .with_aliases_of(L10nKey::CmdUpdateRemoteServer)
-                .with_subtitle(t(L10nKey::CmdUpdateRemoteServerSubtitle))
-                .in_group(CommandGroup::Application),
-            );
-        }
         out
     }
 
@@ -808,7 +786,6 @@ mod gpui_tests {
                 rail_collapsed: false,
                 right_panel_visible: false,
                 document_filled: false,
-                remote_server: None,
             };
             let mut seen = std::collections::HashSet::new();
             for cmd in Item::actions(cx, chrome) {
@@ -824,53 +801,28 @@ mod gpui_tests {
         });
     }
 
-    fn chrome(remote_server: Option<&str>) -> ChromeState {
+    fn chrome() -> ChromeState {
         ChromeState {
             rail_collapsed: false,
             right_panel_visible: false,
             document_filled: false,
-            remote_server: remote_server.map(str::to_string),
         }
     }
 
-    /// Updating this computer's server is always on offer; updating a remote
-    /// one only where the window's workspace has one of ours to update.
+    /// Updating this computer's server is always on offer.
     #[gpui::test]
-    fn the_remote_update_is_offered_only_with_a_remote_server(cx: &mut TestAppContext) {
+    fn the_local_update_is_always_on_offer(cx: &mut TestAppContext) {
         crate::core::config::pin_test_config_dir();
         cx.update(|cx| {
             cx.set_global(Config::default());
             crate::ui::i18n::set_locale("en");
 
-            let local = Item::actions(cx, chrome(None));
+            let local = Item::actions(cx, chrome());
             assert!(
                 local
                     .iter()
-                    .any(|c| c.kind == CommandKind::UpdateLocalServer)
-            );
-            assert!(
-                !local
-                    .iter()
-                    .any(|c| c.kind == CommandKind::UpdateRemoteServer),
-                "a local window has no remote server to update"
-            );
-
-            let remote = Item::actions(cx, chrome(Some("build-box")));
-            let update = remote
-                .iter()
-                .find(|c| c.kind == CommandKind::UpdateRemoteServer)
-                .expect("a remote window offers to update its server");
-            assert!(
-                update.title.contains("build-box"),
-                "the row names the machine whose sessions it ends: {:?}",
-                update.title
-            );
-            assert_eq!(update.kind.id(), Some("update-remote-server"));
-            assert!(
-                remote
-                    .iter()
                     .any(|c| c.kind == CommandKind::UpdateLocalServer),
-                "this computer's server can still be updated from a remote window"
+                "this computer's server can always be updated"
             );
         });
     }

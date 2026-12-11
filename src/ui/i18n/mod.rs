@@ -1526,7 +1526,7 @@ l10n_keys! {
     CmdRecent,
     AppRestartServerTitle,
     AppRestartServerFailed,
-    AppRestartServerMismatchDetail,
+    AppRestartDaemonMismatchDetail,
     AppRestartServerDialectDetail,
     AppRestartServerDialectNewerDetail,
     AppRestartServerOldDetail,

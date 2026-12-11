@@ -1,11 +1,161 @@
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use gpui::{App, Global};
 use tty7_core::daemon::control::{ControlClient, ControlRequest, ReplyOk};
+use tty7_core::host::HostId;
 
 use crate::core::session::{WorkspaceId, WorkspaceStore};
-use crate::ui::remote_workspace::{Backoff, RemoteStatus};
+use crate::ui::i18n::{L10nKey, t, t_fmt};
+
+/// How often the pump wakes: to reconnect, to claim workspaces, and to drain
+/// the daemon's pushes.
+pub(crate) const PUMP_TICK: std::time::Duration = std::time::Duration::from_millis(250);
+
+pub const RECONNECT_FIRST: std::time::Duration = std::time::Duration::from_secs(1);
+pub const RECONNECT_CAP: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// The reconnect schedule for the control link, shared with the daemon the
+/// same way the rest of the pump's timing is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Backoff {
+    attempt: u32,
+}
+
+impl Backoff {
+    pub fn attempt(&self) -> u32 {
+        self.attempt
+    }
+
+    pub fn delay(&self) -> std::time::Duration {
+        let secs = 1u64.checked_shl(self.attempt).unwrap_or(u64::MAX);
+        RECONNECT_FIRST
+            .saturating_mul(u32::try_from(secs).unwrap_or(u32::MAX))
+            .min(RECONNECT_CAP)
+    }
+
+    pub fn advance(&mut self) -> std::time::Duration {
+        let delay = self.delay();
+        self.attempt = self.attempt.saturating_add(1);
+        delay
+    }
+
+    pub fn reset(&mut self) {
+        self.attempt = 0;
+    }
+}
+
+/// The strip's account of a local workspace whose panes this window is not
+/// driving: someone else took it over, or a Take Back is on the wire. No
+/// strip at all while this window holds it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum TakeoverStatus {
+    /// A Take Back this window asked for is still unanswered.
+    Connecting,
+    /// Another client holds the workspace; `by` names it.
+    Preempted {
+        by: String,
+    },
+}
+
+impl TakeoverStatus {
+    pub(crate) fn strip_message(&self, machine: &str) -> Option<String> {
+        match self {
+            TakeoverStatus::Connecting => Some(t_fmt(
+                L10nKey::RemoteStripConnecting,
+                &[("machine", machine)],
+            )),
+            TakeoverStatus::Preempted { by } => {
+                Some(t_fmt(L10nKey::RemoteStripPreempted, &[("by", by)]))
+            }
+        }
+    }
+
+    pub(crate) fn input_notice(&self) -> Option<&'static str> {
+        match self {
+            TakeoverStatus::Preempted { .. } => Some(t(L10nKey::RemoteNoticePreempted)),
+            TakeoverStatus::Connecting => Some(t(L10nKey::RemoteNoticeDisconnected)),
+        }
+    }
+
+    pub(crate) fn action_label(&self) -> Option<&'static str> {
+        match self {
+            TakeoverStatus::Connecting => None,
+            TakeoverStatus::Preempted { .. } => Some(t(L10nKey::RemoteActionTakeBack)),
+        }
+    }
+}
+
+/// A taken-over workspace takes no keystrokes: its panes are being driven by
+/// another client, and a Take Back still in flight has not given them back.
+pub(crate) fn workspace_accepts_input(cx: &App, ws: WorkspaceId) -> bool {
+    LocalLink::status_of(cx, ws).is_none()
+}
+
+/// Every pane of the given workspace's window.
+fn panes_of(
+    cx: &mut App,
+    ws: WorkspaceId,
+) -> Vec<gpui::Entity<crate::terminal::view::TerminalView>> {
+    let Some(app) = crate::ui::windows::WindowRegistry::app_for(cx, ws) else {
+        return Vec::new();
+    };
+    let Some(app) = app.upgrade() else {
+        return Vec::new();
+    };
+    app.read(cx).panes()
+}
+
+/// Detaches every pane of `ws`'s window from its daemon. A detach ends the
+/// stream only; the process in the pane runs on for whoever drives it next.
+fn release_panes(cx: &mut App, ws: WorkspaceId) {
+    for view in panes_of(cx, ws) {
+        view.update(cx, |view, cx| view.detach_link(cx));
+    }
+}
+
+/// This machine's daemon pushes, queued by the observer below and drained by
+/// the pump: a workspace taken over, a layout delta, a resync order, a CLI
+/// asking for a window.
+static EVENTS: Mutex<Vec<(HostId, tty7_core::daemon::control::ControlEvent)>> = Mutex::new(Vec::new());
+
+fn drain_events(cx: &mut App) {
+    let Ok(mut queue) = EVENTS.lock() else {
+        return;
+    };
+    for (_, event) in std::mem::take(&mut *queue) {
+        use tty7_core::daemon::control::ControlEvent;
+        match event {
+            ControlEvent::Preempted { workspace, by } => {
+                LocalLink::on_preempted(cx, &workspace, by);
+            }
+            ControlEvent::Layout { workspace, delta } => {
+                crate::ui::tree_sync::on_layout_delta(cx, HostId::LOCAL, &workspace, delta);
+            }
+            ControlEvent::LayoutResync => {
+                log::info!("the daemon dropped layout deltas for this client; re-pulling");
+                crate::ui::machine_mirror::MachineMirrors::refresh(cx, HostId::LOCAL);
+                for (workspace, _) in crate::ui::windows::WindowRegistry::open_windows(cx) {
+                    if WorkspaceStore::host_of(cx, workspace) != HostId::LOCAL {
+                        continue;
+                    }
+                    if LocalLink::is_preempted(cx, workspace) {
+                        continue;
+                    }
+                    crate::ui::tree_sync::resync_window_from_tree(cx, workspace);
+                }
+            }
+            ControlEvent::GuiOpen { workspace, .. } if workspace.is_some() => {
+                let workspace = workspace.expect("guarded above");
+                crate::ui::windows::open_named_workspace_from_cli(cx, workspace);
+            }
+            ControlEvent::GuiOpen { path, .. } => {
+                crate::ui::windows::open_from_cli(cx, path.map(std::path::PathBuf::from));
+            }
+            other => log::debug!("unhandled control event from the local daemon: {other:?}"),
+        }
+    }
+}
 
 #[derive(Default)]
 pub struct LocalLink {
@@ -29,7 +179,11 @@ impl Global for LocalLink {}
 
 impl LocalLink {
     pub fn install(cx: &mut App) {
-        crate::ui::remote_workspace::install_event_observer();
+        crate::daemon::control::set_event_observer(Arc::new(|host, event| {
+            if let Ok(mut queue) = EVENTS.lock() {
+                queue.push((host, event));
+            }
+        }));
         let link = cx.default_global::<LocalLink>();
         if link.pumping {
             return;
@@ -39,12 +193,10 @@ impl LocalLink {
             loop {
                 cx.update(|cx| {
                     Self::tick(cx);
-                    crate::ui::remote_workspace::drain_events(cx);
+                    drain_events(cx);
                     pump_claims(cx);
                 });
-                cx.background_executor()
-                    .timer(crate::ui::remote_workspace::PUMP_TICK)
-                    .await;
+                cx.background_executor().timer(PUMP_TICK).await;
             }
         })
         .detach();
@@ -55,9 +207,8 @@ impl LocalLink {
         link.client.as_ref().filter(|c| c.is_connected()).cloned()
     }
 
-    /// Whether the local daemon advertised `feature` on its control hello —
-    /// [`HostLinks::peer_supports`](crate::ui::remote_connect::HostLinks::peer_supports)
-    /// for this machine. `false` while the link is down, for the same reason.
+    /// Whether the local daemon advertised `feature` on its control hello.
+    /// `false` while the link is down, for the same reason.
     pub fn supports(cx: &App, feature: &str) -> bool {
         cx.try_global::<LocalLink>()
             .and_then(|link| link.client.as_ref())
@@ -261,10 +412,9 @@ enum Gate {
     },
 }
 
-/// The local window's side of workspace attachment, the same bookkeeping
-/// `RemoteLinks` keeps for a remote machine. Kept apart from it because the
-/// remote supervisor forgets everything the moment no remote workspace is open,
-/// and it keys its state by machine, of which this is the one it never serves.
+/// The local window's side of workspace attachment: the claim a window has on
+/// a workspace's panes, and what a hydration that just pulled the layout
+/// should do about it.
 ///
 /// Pure state: nothing here touches a window or the wire, which is what lets
 /// the rules be tested on their own.
@@ -380,16 +530,16 @@ impl Claims {
         }
     }
 
-    fn status(&self, ws: WorkspaceId) -> Option<RemoteStatus> {
-        // Same reading as `RemoteLinks::status_of`: a Take Back on the wire is
-        // neither taken over nor attached, and Connecting is the state with no
-        // button, so the same reclaim cannot be started twice.
+    fn status(&self, ws: WorkspaceId) -> Option<TakeoverStatus> {
+        // A Take Back on the wire is neither taken over nor attached, and
+        // Connecting is the state with no button, so the same reclaim cannot
+        // be started twice.
         if self.reclaiming.contains_key(&ws) {
-            return Some(RemoteStatus::Connecting);
+            return Some(TakeoverStatus::Connecting);
         }
         self.preempted
             .get(&ws)
-            .map(|by| RemoteStatus::Preempted { by: by.clone() })
+            .map(|by| TakeoverStatus::Preempted { by: by.clone() })
     }
 
     /// Whether a hydration may put `ws`'s panes up, given who the daemon says
@@ -526,7 +676,7 @@ fn finish_claim(cx: &mut App, ws: WorkspaceId, generation: u64, outcome: ClaimOu
 /// The window on `ws` stops driving it: its panes detach — the processes in
 /// them run on, untouched — and its layout sync stands down until a Take Back.
 fn let_go(cx: &mut App, ws: WorkspaceId) {
-    crate::ui::remote_workspace::release_panes(cx, ws);
+    release_panes(cx, ws);
     crate::ui::tree_sync::on_preempted(cx, ws);
     cx.refresh_windows();
 }
@@ -572,20 +722,13 @@ impl LocalLink {
 
     /// The strip's account of a local workspace, `None` while this window is
     /// the one driving it.
-    pub(crate) fn status_of(cx: &App, ws: WorkspaceId) -> Option<RemoteStatus> {
+    pub(crate) fn status_of(cx: &App, ws: WorkspaceId) -> Option<TakeoverStatus> {
         cx.try_global::<LocalLink>()?.claims.status(ws)
     }
 
     pub(crate) fn is_preempted(cx: &App, ws: WorkspaceId) -> bool {
         cx.try_global::<LocalLink>()
             .is_some_and(|link| link.claims.preempted.contains_key(&ws))
-    }
-
-    /// The local workspaces another client is driving, for the switcher.
-    pub(crate) fn preempted(cx: &App) -> Vec<WorkspaceId> {
-        cx.try_global::<LocalLink>()
-            .map(|link| link.claims.preempted.keys().copied().collect())
-            .unwrap_or_default()
     }
 
     /// Called by a hydration of a local workspace with the holder the pulled
@@ -638,9 +781,7 @@ enum Due {
 /// backoff get a say.
 ///
 /// Nothing here reads a global or the wall clock, which is what lets it be
-/// tested. The structurally identical scheduler in `remote_workspace` is
-/// covered through a `TestAppContext`; this one, which every user depends on at
-/// launch, was covered not at all.
+/// tested.
 fn due(
     scheduled: Option<std::time::Instant>,
     attempts_so_far: u32,
@@ -828,11 +969,10 @@ mod claims_tests {
         claims.preempt(ws, "laptop".into());
         assert_eq!(
             claims.status(ws),
-            Some(RemoteStatus::Preempted {
+            Some(TakeoverStatus::Preempted {
                 by: "laptop".into()
             })
         );
-        assert!(!claims.status(ws).unwrap().accepts_input());
         assert!(
             claims.due(&open(&[ws])).is_empty(),
             "a workspace someone else holds is never reclaimed by the pump"
@@ -858,7 +998,7 @@ mod claims_tests {
         );
         assert_eq!(
             claims.status(ws),
-            Some(RemoteStatus::Preempted {
+            Some(TakeoverStatus::Preempted {
                 by: "laptop".into()
             })
         );
@@ -943,7 +1083,7 @@ mod claims_tests {
         assert!(claims.take_back(ws));
         assert_eq!(
             claims.status(ws),
-            Some(RemoteStatus::Connecting),
+            Some(TakeoverStatus::Connecting),
             "no second Take Back button while the first is on the wire"
         );
         assert_eq!(claims.due(&open(&[ws])), vec![(ws, Claim::Take)]);
@@ -953,7 +1093,7 @@ mod claims_tests {
         );
         assert_eq!(
             claims.status(ws),
-            Some(RemoteStatus::Preempted {
+            Some(TakeoverStatus::Preempted {
                 by: "laptop".into()
             })
         );
@@ -992,19 +1132,16 @@ mod claims_tests {
     fn a_taken_over_local_workspace_refuses_input(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
             let ws = WorkspaceId::new();
-            assert!(crate::ui::remote_workspace::workspace_accepts_input(cx, ws));
+            assert!(workspace_accepts_input(cx, ws));
             cx.default_global::<LocalLink>()
                 .claims
                 .preempt(ws, "laptop".into());
-            assert!(crate::ui::remote_workspace::workspace_is_preempted(cx, ws));
-            assert!(!crate::ui::remote_workspace::workspace_accepts_input(
-                cx, ws
-            ));
-            assert_eq!(LocalLink::preempted(cx), vec![ws]);
+            assert!(LocalLink::is_preempted(cx, ws));
+            assert!(!workspace_accepts_input(cx, ws));
 
             LocalLink::take_back(cx, ws);
             assert!(
-                !crate::ui::remote_workspace::workspace_is_preempted(cx, ws),
+                !LocalLink::is_preempted(cx, ws),
                 "tree sync may run again once the Take Back is out"
             );
         });

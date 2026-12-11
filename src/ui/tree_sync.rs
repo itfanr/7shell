@@ -21,9 +21,7 @@ pub(crate) fn control_for(cx: &mut App, host: HostId) -> Option<Arc<ControlClien
     if host.is_local() {
         crate::ui::local_link::LocalLink::client(cx)
     } else {
-        crate::ui::remote_connect::HostLinks::get(cx, host)
-            .map(|h| Arc::clone(h.client()))
-            .filter(|c| c.is_connected())
+        None
     }
 }
 
@@ -59,7 +57,7 @@ pub(crate) fn can_hibernate_on(cx: &App, client_ws: WorkspaceId) -> bool {
     let host = WorkspaceStore::host_of(cx, client_ws);
     match host.is_local() {
         true => crate::ui::local_link::LocalLink::supports(cx, feature),
-        false => crate::ui::remote_connect::HostLinks::peer_supports(cx, host, feature),
+        false => false,
     }
 }
 
@@ -72,7 +70,7 @@ pub(crate) fn keeps_closed_tabs_on(cx: &App, client_ws: WorkspaceId) -> bool {
     let host = WorkspaceStore::host_of(cx, client_ws);
     match host.is_local() {
         true => crate::ui::local_link::LocalLink::supports(cx, feature),
-        false => crate::ui::remote_connect::HostLinks::peer_supports(cx, host, feature),
+        false => false,
     }
 }
 
@@ -296,11 +294,8 @@ fn end_unsent_retirements(cx: &mut App, retired: &mut Vec<Retiring>, dropped: &[
 }
 
 fn tree_workspace_id(cx: &App, client_ws: WorkspaceId) -> WorkspaceId {
-    WorkspaceStore::all(cx)
-        .get(client_ws)
-        .and_then(|w| w.host.as_ref())
-        .map(|r| r.workspace)
-        .unwrap_or(client_ws)
+    let _ = cx;
+    client_ws
 }
 
 #[derive(Debug, Clone)]
@@ -361,9 +356,6 @@ pub(crate) fn desired_tabs(
     app: &Tty7App,
     cx: &App,
 ) -> (Vec<DesiredTab>, Option<TabId>, Vec<TabId>) {
-    let remote = WorkspaceStore::all(cx)
-        .get(app.workspace)
-        .is_some_and(|w| w.is_remote());
     let mut out = Vec::new();
     let mut active = None;
     let mut held = Vec::new();
@@ -373,13 +365,11 @@ pub(crate) fn desired_tabs(
         // which is what keeps the diff below from taking it for a tab that
         // lost them all.
         let root = match tab.asleep_layout() {
-            Some(layout) => desired_node_from_session(layout, remote),
-            None => desired_node(&tab.pane, remote, cx),
+            Some(layout) => desired_node_from_session(layout),
+            None => desired_node(&tab.pane, cx),
         };
         let Some(root) = root else {
-            if !(remote && every_leaf_is_native_ssh(&tab.pane, cx)) {
-                held.push(tab.tree_id.get());
-            }
+            held.push(tab.tree_id.get());
             continue;
         };
         let id = tab.tree_id.get();
@@ -403,10 +393,9 @@ pub(crate) fn desired_tabs(
 }
 
 /// [`desired_node`] for a layout that is only a record — a sleeping tab's.
-/// A leaf with no id is one the machine never had, and a native SSH leaf in a
-/// remote window lives on this client rather than on the window's machine;
-/// neither is the machine's to hold, exactly as for a live tab.
-fn desired_node_from_session(layout: &SessionPane, remote_window: bool) -> Option<DesiredNode> {
+/// A leaf with no id is one the machine never had, so it is not the machine's
+/// to hold, exactly as for a live tab.
+fn desired_node_from_session(layout: &SessionPane) -> Option<DesiredNode> {
     match layout {
         SessionPane::Leaf {
             cwd,
@@ -415,9 +404,6 @@ fn desired_node_from_session(layout: &SessionPane, remote_window: bool) -> Optio
             ssh_spec,
         } => {
             let pane = (*pane_id)?;
-            if remote_window && ssh_spec.is_some() {
-                return None;
-            }
             Some(DesiredNode::Leaf {
                 pane,
                 seed: PaneSeed {
@@ -429,8 +415,8 @@ fn desired_node_from_session(layout: &SessionPane, remote_window: bool) -> Optio
             })
         }
         SessionPane::Split { axis, ratio, a, b } => {
-            let left = desired_node_from_session(a, remote_window);
-            let right = desired_node_from_session(b, remote_window);
+            let left = desired_node_from_session(a);
+            let right = desired_node_from_session(b);
             match (left, right) {
                 (Some(a), Some(b)) => Some(DesiredNode::Split {
                     axis: match axis {
@@ -447,24 +433,11 @@ fn desired_node_from_session(layout: &SessionPane, remote_window: bool) -> Optio
     }
 }
 
-fn every_leaf_is_native_ssh(pane: &Pane, cx: &App) -> bool {
-    match pane {
-        Pane::Leaf(PaneSlot::Ready(view)) => view.read(cx).ssh_spec().is_some(),
-        Pane::Leaf(PaneSlot::Connecting(_)) | Pane::Empty => false,
-        Pane::Split { a, b, .. } => {
-            every_leaf_is_native_ssh(a, cx) && every_leaf_is_native_ssh(b, cx)
-        }
-    }
-}
-
-fn desired_node(pane: &Pane, remote_window: bool, cx: &App) -> Option<DesiredNode> {
+fn desired_node(pane: &Pane, cx: &App) -> Option<DesiredNode> {
     match pane {
         Pane::Leaf(PaneSlot::Ready(view)) => {
             let view = view.read(cx);
             let ssh_spec = view.ssh_spec();
-            if remote_window && ssh_spec.is_some() {
-                return None;
-            }
             Some(DesiredNode::Leaf {
                 pane: view.pane_id,
                 seed: PaneSeed {
@@ -477,27 +450,11 @@ fn desired_node(pane: &Pane, remote_window: bool, cx: &App) -> Option<DesiredNod
                 },
             })
         }
-        Pane::Leaf(PaneSlot::Connecting(pending)) => {
-            let spawn = &pending.read(cx).spawn;
-            let pane = spawn.restore_pane?;
-            Some(DesiredNode::Leaf {
-                pane,
-                seed: PaneSeed {
-                    pane,
-                    cwd: spawn
-                        .working_directory
-                        .as_ref()
-                        .map(|p| p.to_string_lossy().into_owned()),
-                    ssh_spec: None,
-                    shell: spawn.shell.clone(),
-                },
-            })
-        }
         Pane::Split {
             axis, a, b, ratio, ..
         } => {
-            let left = desired_node(a, remote_window, cx);
-            let right = desired_node(b, remote_window, cx);
+            let left = desired_node(a, cx);
+            let right = desired_node(b, cx);
             match (left, right) {
                 (Some(a), Some(b)) => Some(DesiredNode::Split {
                     axis: match axis {
@@ -1324,7 +1281,7 @@ pub(crate) fn sync_window(app: &Tty7App, cx: &mut App) {
     if !cx.has_global::<crate::core::session::WorkspaceStore>() {
         return;
     }
-    if crate::ui::remote_workspace::workspace_is_preempted(cx, client_ws) {
+    if crate::ui::local_link::LocalLink::is_preempted(cx, client_ws) {
         return;
     }
     let showing: Vec<TabId> = app.tabs.iter().map(|t| t.tree_id.get()).collect();
@@ -1739,7 +1696,6 @@ pub(crate) fn fresh_workspace_name(cx: &App, host: HostId) -> String {
             WorkspaceStore::all(cx)
                 .views
                 .iter()
-                .filter(|w| w.host_id() == host)
                 .filter_map(|w| w.label.clone()),
         );
     }
@@ -2952,24 +2908,12 @@ pub(crate) fn on_layout_delta(cx: &mut App, host: HostId, key: &str, delta: Layo
     let nothing_shown =
         crate::ui::machine_mirror::MachineMirrors::delta_changes_nothing_shown(cx, host, &delta);
     crate::ui::machine_mirror::MachineMirrors::apply_delta(cx, host, key, &delta);
-    let client_ws = if host.is_local() {
-        key.parse::<WorkspaceId>().ok()
-    } else {
-        WorkspaceStore::all(cx)
-            .views
-            .iter()
-            .find(|w| {
-                w.host
-                    .as_ref()
-                    .is_some_and(|r| r.host_id() == host && r.workspace.to_string() == key)
-            })
-            .map(|w| w.id)
-    };
+    let client_ws = key.parse::<WorkspaceId>().ok();
     let Some(client_ws) = client_ws else {
         return;
     };
 
-    if crate::ui::remote_workspace::workspace_is_preempted(cx, client_ws) {
+    if crate::ui::local_link::LocalLink::is_preempted(cx, client_ws) {
         on_preempted(cx, client_ws);
         return;
     }
@@ -3108,10 +3052,9 @@ pub(crate) fn resync_window_from_tree(cx: &mut App, client_ws: WorkspaceId) {
 /// `seen` is the instance last recorded for this link, empty when unknown. A
 /// first sighting is not a restart (there is nothing on screen to be wrong
 /// about yet), and an empty instance means the server predates the field —
-/// it neither reports nor overwrites what was seen before. Shared by the
-/// remote path (`remote_workspace::server_restarted`, keyed per host) and the
-/// local link (single daemon), which needs the same comparison to notice the
-/// daemon it lost came back as another process (#553).
+/// it neither reports nor overwrites what was seen before. The local link
+/// needs this comparison to notice the daemon it lost came back as another
+/// process (#553).
 pub(crate) fn note_instance(seen: &mut String, instance: &str) -> bool {
     if instance.is_empty() {
         return false;
@@ -3162,7 +3105,7 @@ pub(crate) fn resync_local_windows_from_tree(cx: &mut App) {
         }
         // Taken over: its panes belong to another client, and only a Take
         // Back rebuilds it.
-        if crate::ui::remote_workspace::workspace_is_preempted(cx, workspace) {
+        if crate::ui::local_link::LocalLink::is_preempted(cx, workspace) {
             continue;
         }
         resync_window_from_tree(cx, workspace);
@@ -3321,19 +3264,10 @@ impl Tty7App {
         window: &mut gpui::Window,
         cx: &mut gpui::Context<Self>,
     ) -> bool {
-        let remote = WorkspaceStore::all(cx)
-            .get(self.workspace)
-            .is_some_and(|w| w.is_remote());
         let mut existing: HashMap<u64, PaneSlot> = HashMap::new();
-        let mut ssh_slots: Vec<PaneSlot> = Vec::new();
         for slot in self.tabs[index].pane.leaves() {
             let id = match &slot {
-                PaneSlot::Ready(view) if remote && view.read(cx).ssh_spec().is_some() => {
-                    ssh_slots.push(slot);
-                    continue;
-                }
                 PaneSlot::Ready(view) => Some(view.read(cx).pane_id),
-                PaneSlot::Connecting(pending) => pending.read(cx).spawn.restore_pane,
             };
             if let Some(id) = id {
                 existing.insert(id, slot);
@@ -3342,9 +3276,6 @@ impl Tty7App {
         let Some(pane) = self.build_pane_from_tree(&tab.root, &mut existing, window, cx) else {
             return false;
         };
-        let pane = ssh_slots.into_iter().fold(pane, |tree, slot| {
-            Pane::split_node(gpui::Axis::Horizontal, 0.5, tree, Pane::Leaf(slot))
-        });
         let gui = &mut self.tabs[index];
         gui.pane = pane;
         gui.name = tab.name.clone();
@@ -3369,7 +3300,6 @@ impl Tty7App {
                     return Some(Pane::Leaf(slot));
                 }
                 match crate::ui::app::new_terminal(
-                    self.window_workspace(cx),
                     Some(self.workspace),
                     self.font_size,
                     None,
@@ -6119,7 +6049,7 @@ mod tests {
             a: Box::new(leaf_of(3, "/a")),
             b: Box::new(leaf_of(4, "/b")),
         };
-        let node = desired_node_from_session(&layout, false).expect("both leaves have ids");
+        let node = desired_node_from_session(&layout).expect("both leaves have ids");
         assert_eq!(
             node.to_pane_node(),
             PaneNode::Split {
@@ -6145,7 +6075,7 @@ mod tests {
             }),
         };
         assert_eq!(
-            desired_node_from_session(&unknown, false).map(|n| n.to_pane_node()),
+            desired_node_from_session(&unknown).map(|n| n.to_pane_node()),
             Some(PaneNode::Leaf { pane: 3 })
         );
     }

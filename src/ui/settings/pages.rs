@@ -1765,7 +1765,7 @@ impl Tty7App {
         // Only flags a committed value: the input commits on Enter/blur.
         let http_proxy_value = http_proxy_input.read(cx).value().trim().to_string();
         let http_proxy_error = (!http_proxy_value.is_empty()
-            && !tty7_core::daemon::install::proxy::is_valid_manual(&http_proxy_value))
+            && !tty7_core::updater::proxy::is_valid_manual(&http_proxy_value))
         .then(|| t(L10nKey::SettingsAppHttpProxyInvalid).to_string());
         let http_proxy =
             self.settings_checked_input(&http_proxy_input, FIELD_W, http_proxy_error, cx);

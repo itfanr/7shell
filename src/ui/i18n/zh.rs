@@ -1629,7 +1629,7 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdRecent => "最近使用",
         L10nKey::AppRestartServerTitle => "重启 tty7 server？",
         L10nKey::AppRestartServerFailed => "无法重启 tty7 server：{error}",
-        L10nKey::AppRestartServerMismatchDetail => {
+        L10nKey::AppRestartDaemonMismatchDetail => {
             "tty7 server 的协议为 {protocol}（构建 v{build}），此应用为 {ours}，无法获取标签页。\n\n退出：什么都不变，tty7 server 和 shell 继续运行。\n重启：标签页会以全新的 shell 恢复，当前运行的程序会被终止。"
         }
         L10nKey::AppRestartServerDialectDetail => {

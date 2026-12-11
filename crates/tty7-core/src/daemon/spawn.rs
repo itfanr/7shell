@@ -131,6 +131,15 @@ fn note_local_daemon(version: Option<DaemonVersion>) {
     }
 }
 
+/// Stages what [`local_daemon_supports`] and friends report, for tests.
+///
+/// The GUI's pane-side gates read this record, and the app crate's replay
+/// tests build their fake daemons over socket pairs — nothing in those tests
+/// would ever run the probe that writes the record, so they stage it here.
+pub fn note_local_daemon_for_tests(version: Option<DaemonVersion>) {
+    note_local_daemon(version);
+}
+
 /// The build string of a running daemon that speaks our protocol but was
 /// compiled from different sources — the state an in-place upgrade leaves
 /// behind, since the GUI is replaced while the daemon keeps serving every pane

@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
-use tty7_core::daemon::install::AssetFetcher as _;
+use tty7_core::updater::AssetFetcher as _;
 
 use crate::core::config::{Config, UpdateChannel};
 use crate::ui::i18n::{L10nKey, t, t_fmt};
@@ -1065,7 +1065,7 @@ pub fn apply_pending_at_launch() -> bool {
 /// before any window exists; `spawn_check`'s hydration carries the result
 /// into Settings.
 pub fn absorb_update_outcome_at_launch() {
-    use tty7_core::daemon::install::outcome::{UpdateOutcome, read_outcome};
+    use tty7_core::updater::outcome::{UpdateOutcome, read_outcome};
 
     let Some(path) = update_outcome_path() else {
         return;
@@ -1852,7 +1852,7 @@ fn build_http_client(manual_proxy: Option<&str>) -> Result<ReqwestClient> {
     // Normalise through the same helper the downloader uses, so a bare
     // `127.0.0.1:7890` proxies the check as well as the download.
     if let Some(proxy) = manual_proxy
-        .and_then(tty7_core::daemon::install::proxy::normalize_manual)
+        .and_then(tty7_core::updater::proxy::normalize_manual)
         .and_then(|url| http_client::Url::parse(&url).ok())
     {
         ReqwestClient::proxy_and_user_agent(Some(proxy), user_agent).context("building HTTP client")
@@ -2235,7 +2235,7 @@ fn prepare_update(
     // Runs off the main thread, so the `Config` global is out of reach.
     let cfg = Config::load();
     let fetcher =
-        tty7_core::daemon::install::download::HttpsFetcher::new(cfg.http_proxy.as_deref());
+        tty7_core::updater::download::HttpsFetcher::new(cfg.http_proxy.as_deref());
     // Fetched without progress: a few hundred bytes next to a 30 MB package.
     let checksums = fetcher
         .get(&asset.checksums_url)
@@ -2334,7 +2334,7 @@ impl PreparedUpdate {
 /// Where the updater records how the install ended; the next launch merges it
 /// into the update state (`absorb_update_outcome_at_launch`).
 fn update_outcome_path() -> Option<PathBuf> {
-    crate::core::config::config_path(tty7_core::daemon::install::outcome::OUTCOME_FILE_NAME)
+    crate::core::config::config_path(tty7_core::updater::outcome::OUTCOME_FILE_NAME)
 }
 
 /// The file the privileged first stage writes its pid into so the de-elevated
@@ -2543,8 +2543,8 @@ fn prepare_windows_update(
         let manifest =
             std::str::from_utf8(checksums).context("checksums.txt is not valid UTF-8")?;
         Some(
-            tty7_core::daemon::install::checksums::expected_digest(manifest, asset_name)
-                .map(|digest| tty7_core::daemon::install::checksums::hex(&digest))
+            tty7_core::updater::checksums::expected_digest(manifest, asset_name)
+                .map(|digest| tty7_core::updater::checksums::hex(&digest))
                 .context("reading the staged package's digest from checksums.txt")?,
         )
     } else {
@@ -3694,7 +3694,7 @@ mod tests {
     /// writing both would race each other.
     #[test]
     fn an_updater_outcome_is_absorbed_exactly_once() {
-        use tty7_core::daemon::install::outcome::{UpdateOutcome, write_outcome};
+        use tty7_core::updater::outcome::{UpdateOutcome, write_outcome};
 
         let _lock = UPDATE_STATE_LOCK.lock().unwrap();
         crate::core::config::pin_test_config_dir();

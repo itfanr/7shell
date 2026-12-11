@@ -2430,10 +2430,6 @@ impl Tty7App {
                 let path = path.clone();
                 let is_root = row.is_root;
                 let show_hidden = self.file_tree.show_hidden;
-                let scp_login = match paths_are_local {
-                    true => None,
-                    false => self.remote_scp_login(cx),
-                };
                 move |menu, _window, cx| {
                     Self::tree_row_context_menu(
                         menu,
@@ -2442,7 +2438,7 @@ impl Tty7App {
                         is_root,
                         show_hidden,
                         paths_are_local,
-                        scp_login.as_deref(),
+                        None,
                         &app,
                         cx,
                     )

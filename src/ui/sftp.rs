@@ -63,98 +63,36 @@ pub(crate) enum SftpEdit {
 #[derive(Clone, Debug)]
 pub(crate) struct SftpRoute {
     pane_id: u64,
-    workspace: Option<crate::terminal::PaneWorkspace>,
 }
 
 impl SftpRoute {
-    pub(crate) fn new(pane_id: u64, workspace: Option<crate::terminal::PaneWorkspace>) -> Self {
-        Self { pane_id, workspace }
+    pub(crate) fn new(pane_id: u64) -> Self {
+        Self { pane_id }
     }
 
     /// What makes this route *this* route, for a [`HostId`]. Keyed by pane —
     /// two panes into the same server are two routes, because every op is
-    /// addressed to a pane's SSH connection — and by workspace, because a
-    /// workspace pane's id was minted by the far daemon and can collide with
-    /// a local one.
+    /// addressed to a pane's SSH connection.
     ///
     /// [`HostId`]: crate::ui::host_registry::HostId
     pub(crate) fn connection_key(&self) -> String {
-        match &self.workspace {
-            Some(ws) => format!("sftp:{}:{}", ws.workspace, self.pane_id),
-            None => format!("sftp:{}", self.pane_id),
-        }
-    }
-
-    fn workspace_op(
-        &self,
-        op: crate::daemon::protocol::WorkspaceOp,
-    ) -> Option<crate::daemon::protocol::WorkspaceRequest> {
-        RemoteTerminal::workspace_request(self.workspace.as_ref()?, self.pane_id, op)
+        format!("sftp:{}", self.pane_id)
     }
 
     pub(crate) fn list(&self, path: &str) -> Result<Vec<SftpEntry>, String> {
-        let Some(req) = self.workspace_op(crate::daemon::protocol::WorkspaceOp::SftpList {
-            path: path.to_string(),
-        }) else {
-            return RemoteTerminal::sftp_list(self.pane_id, path);
-        };
-        match RemoteTerminal::on_workspace(req) {
-            Ok(crate::daemon::protocol::DaemonMsg::SftpEntries(e)) => Ok(e),
-            Ok(other) => Err(t_fmt(
-                L10nKey::SftpErrorUnexpectedReply,
-                &[("reply", &format!("{other:?}"))],
-            )),
-            Err(e) => Err(e.to_string()),
-        }
+        RemoteTerminal::sftp_list(self.pane_id, path)
     }
 
     pub(crate) fn op(&self, op: SftpOp) -> SftpOpResult {
-        let Some(req) =
-            self.workspace_op(crate::daemon::protocol::WorkspaceOp::SftpOp { op: op.clone() })
-        else {
-            return RemoteTerminal::sftp_op(self.pane_id, op);
-        };
-        match RemoteTerminal::on_workspace(req) {
-            Ok(crate::daemon::protocol::DaemonMsg::SftpOpResult(r)) => r,
-            Ok(other) => SftpOpResult::Error(t_fmt(
-                L10nKey::SftpErrorUnexpectedReply,
-                &[("reply", &format!("{other:?}"))],
-            )),
-            Err(e) => SftpOpResult::Error(e.to_string()),
-        }
+        RemoteTerminal::sftp_op(self.pane_id, op)
     }
 
     pub(crate) fn transfer_start(&self, spec: SftpTransferSpec) -> Result<u64, String> {
-        let Some(req) =
-            self.workspace_op(crate::daemon::protocol::WorkspaceOp::SftpTransferStart {
-                spec: spec.clone(),
-            })
-        else {
-            return RemoteTerminal::sftp_transfer_start(spec);
-        };
-        match RemoteTerminal::on_workspace(req) {
-            Ok(crate::daemon::protocol::DaemonMsg::SftpTransferStarted { job_id }) => Ok(job_id),
-            Ok(other) => Err(t_fmt(
-                L10nKey::SftpErrorUnexpectedReply,
-                &[("reply", &format!("{other:?}"))],
-            )),
-            Err(e) => Err(e.to_string()),
-        }
+        RemoteTerminal::sftp_transfer_start(spec)
     }
 
     pub(crate) fn transfer_list(&self) -> Result<Vec<SftpJobProgress>, String> {
-        let Some(req) = self.workspace_op(crate::daemon::protocol::WorkspaceOp::SftpTransferList)
-        else {
-            return RemoteTerminal::sftp_transfer_list(self.pane_id);
-        };
-        match RemoteTerminal::on_workspace(req) {
-            Ok(crate::daemon::protocol::DaemonMsg::SftpTransferProgress(jobs)) => Ok(jobs),
-            Ok(other) => Err(t_fmt(
-                L10nKey::SftpErrorUnexpectedReply,
-                &[("reply", &format!("{other:?}"))],
-            )),
-            Err(e) => Err(e.to_string()),
-        }
+        RemoteTerminal::sftp_transfer_list(self.pane_id)
     }
 }
 
@@ -170,7 +108,6 @@ pub(crate) struct SftpListError {
 
 pub(crate) struct SftpPanelState {
     pub(crate) open_pane_id: Option<u64>,
-    pub(crate) open_workspace: Option<crate::terminal::PaneWorkspace>,
     /// The `user@host` the open pane's SSH session logged in as, for the row
     /// menu's `host:path`. Taken from the session rather than the pane's
     /// label, which may be a profile's display name `scp` cannot resolve.
@@ -235,7 +172,6 @@ impl SftpPanelState {
         });
         Self {
             open_pane_id: None,
-            open_workspace: None,
             login: None,
             cwd: "/".to_string(),
             cwds: std::collections::HashMap::new(),
@@ -447,7 +383,6 @@ impl Tty7App {
         self.sftp_panel.editing_path_sub.clear();
         self.sftp_panel.jobs.clear();
         self.sftp_panel.jobs_error = None;
-        self.sftp_panel.open_workspace = None;
         self.sftp_panel.login = None;
         self.sftp_panel.poll_gen = self.sftp_panel.poll_gen.wrapping_add(1);
         cx.notify();
@@ -456,28 +391,11 @@ impl Tty7App {
     fn sftp_route(&self) -> SftpRoute {
         SftpRoute {
             pane_id: self.sftp_panel.open_pane_id.unwrap_or_default(),
-            workspace: self.sftp_panel.open_workspace.clone(),
         }
-    }
-
-    fn pane_workspace(
-        &self,
-        pane_id: u64,
-        window: &Window,
-        cx: &App,
-    ) -> Option<crate::terminal::PaneWorkspace> {
-        let leaf = self
-            .tabs
-            .get(self.active)?
-            .pane
-            .focused_or_first(window, cx)?;
-        let leaf = leaf.read(cx);
-        (leaf.pane_id == pane_id).then(|| leaf.workspace().cloned())?
     }
 
     fn sftp_open_at(&mut self, pane_id: u64, window: &mut Window, cx: &mut Context<Self>) {
         self.sftp_panel.open_pane_id = Some(pane_id);
-        self.sftp_panel.open_workspace = self.pane_workspace(pane_id, window, cx);
         self.sftp_panel.login = self.pane_scp_login(pane_id, window, cx);
         self.sftp_panel.entries.clear();
         self.sftp_panel.list_error = None;
@@ -2268,27 +2186,6 @@ pub(crate) fn scp_location(login: &str, path: &str) -> String {
     format!("{login}:{path}")
 }
 
-/// The scp login a remote workspace's machine answers to. A saved profile
-/// spells out its user and address; an `~/.ssh/config` alias is already a name
-/// `scp` resolves the same way `ssh` does. WSL and `--stdio` machines are not
-/// reached over SSH, so no `host:path` names their files.
-pub(crate) fn scp_login_for_target(
-    target: &crate::core::session::RemoteTarget,
-    profiles: &[crate::core::ssh_profile::SshProfile],
-    via: Option<&tty7_core::core::session::RouteSnapshot>,
-) -> Option<String> {
-    use crate::core::session::RemoteTarget;
-    match target {
-        RemoteTarget::Direct { user, host, .. } => scp_login(user, host),
-        RemoteTarget::Alias { alias } => scp_login("", alias),
-        RemoteTarget::Profile { id } => match profiles.iter().find(|p| p.id == *id) {
-            Some(profile) => scp_login(&profile.user, &profile.host),
-            None => via.and_then(|v| scp_login(&v.user, &v.host)),
-        },
-        RemoteTarget::Wsl { .. } | RemoteTarget::LocalStdio { .. } => None,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2339,49 +2236,6 @@ mod tests {
         );
         assert_eq!(scp_login("root", "[::1]").as_deref(), Some("root@[::1]"));
         assert_eq!(scp_login("root", "  "), None);
-    }
-
-    #[test]
-    fn host_path_login_follows_the_workspace_route() {
-        use crate::core::session::RemoteTarget;
-        use tty7_core::core::session::RouteSnapshot;
-        let mut profile = crate::core::ssh_profile::SshProfile::new("Staging");
-        profile.host = "10.0.0.5".to_string();
-        profile.user = "ops".to_string();
-        let profiles = vec![profile.clone()];
-
-        let direct = RemoteTarget::direct("deploy", "Box.Example.com", 2222);
-        assert_eq!(
-            scp_login_for_target(&direct, &profiles, None).as_deref(),
-            Some("deploy@box.example.com")
-        );
-        let alias = RemoteTarget::Alias {
-            alias: "prod".to_string(),
-        };
-        assert_eq!(
-            scp_login_for_target(&alias, &profiles, None).as_deref(),
-            Some("prod")
-        );
-        let saved = RemoteTarget::Profile { id: profile.id };
-        assert_eq!(
-            scp_login_for_target(&saved, &profiles, None).as_deref(),
-            Some("ops@10.0.0.5")
-        );
-        let snapshot = RouteSnapshot {
-            name: "old".to_string(),
-            user: "gone".to_string(),
-            host: "old.example.com".to_string(),
-            port: 22,
-        };
-        assert_eq!(
-            scp_login_for_target(&saved, &[], Some(&snapshot)).as_deref(),
-            Some("gone@old.example.com"),
-            "a deleted profile still has the route it was opened through"
-        );
-        let wsl = RemoteTarget::Wsl {
-            distro: "Ubuntu".to_string(),
-        };
-        assert_eq!(scp_login_for_target(&wsl, &profiles, None), None);
     }
 
     fn upload(job_id: u64, state: SftpJobState) -> SftpJobProgress {

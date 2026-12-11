@@ -514,15 +514,15 @@ mod tests {
         log::set_max_level(LevelFilter::Info);
         logger.log(
             &Record::builder()
-                .args(format_args!("remote build-box: installed tty7-server"))
+                .args(format_args!("workspace build-box: opened a pane"))
                 .level(Level::Info)
-                .target("tty7_core::daemon::install")
+                .target("tty7_core::daemon::server")
                 .build(),
         );
         let written = std::fs::read_to_string(&path).unwrap();
         assert!(written.contains("daemon"), "{written}");
-        assert!(written.contains("tty7_core::daemon::install"), "{written}");
-        assert!(written.contains("installed tty7-server"), "{written}");
+        assert!(written.contains("tty7_core::daemon::server"), "{written}");
+        assert!(written.contains("opened a pane"), "{written}");
         assert!(written.contains("INFO"), "{written}");
         let _ = std::fs::remove_file(&path);
     }
