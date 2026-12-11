@@ -26,16 +26,6 @@ impl Registry {
         self.next_id.fetch_add(1, Ordering::Relaxed)
     }
 
-    /// Resume naming panes where the previous image left off.
-    ///
-    /// Reusing a number would be worse than skipping one: a client that
-    /// reconnects after a handoff is still holding the old ids, and an `Attach`
-    /// for one of them has to find the pane it means or nothing at all.
-    #[cfg(unix)]
-    fn claim_ids_past(&self, next: u64) {
-        self.next_id.fetch_max(next, Ordering::Relaxed);
-    }
-
     fn seed_ids_past(&self, machine: &crate::core::machine::Machine) {
         let max = machine
             .panes
@@ -331,14 +321,6 @@ macro_rules! startup_note {
     }};
 }
 
-pub fn run_daemon() -> anyhow::Result<()> {
-    let result = run_server(None, false);
-    if let Err(e) = &result {
-        log::error!("daemon exited with error: {e:#}");
-    }
-    result
-}
-
 /// Serve panes from a thread inside the GUI process.
 ///
 /// `seat` is the singleton claim the GUI took on its main thread, before any
@@ -347,7 +329,7 @@ pub fn run_daemon() -> anyhow::Result<()> {
 /// the ordinary daemon loop — same endpoints, same protocol, same sweeps —
 /// with only the pieces that existed for a separate process left out.
 pub fn run_embedded(seat: Option<crate::daemon::singleton::Singleton>) -> anyhow::Result<()> {
-    let result = run_server(seat, true);
+    let result = run_server(seat);
     if let Err(e) = &result {
         log::error!("embedded server exited with error: {e:#}");
     }
@@ -400,37 +382,15 @@ fn raise_open_file_limit() {
     }
 }
 
-/// `embedded` leaves out the two startup pieces that only existed for a
-/// daemon another process would launch: the unix handoff check (a GUI process
-/// has no handoff parent) and the stderr capture (the GUI already installed
-/// its own logging before this runs).
-fn run_server(
-    seat: Option<crate::daemon::singleton::Singleton>,
-    embedded: bool,
-) -> anyhow::Result<()> {
+/// Serve panes on the endpoints of this process's config directory.
+fn run_server(seat: Option<crate::daemon::singleton::Singleton>) -> anyhow::Result<()> {
     #[cfg(unix)]
     raise_open_file_limit();
-    // First, before a handoff is adopted: the re-exec keeps every inherited
-    // descriptor open, and adopting one marks it close-on-exec again.
+    // Before opening services.
     #[cfg(target_os = "macos")]
     crate::daemon::responsibility::disclaim_inherited();
 
-    if embedded {
-        log::info!(
-            "embedded server starting; version={}",
-            env!("CARGO_PKG_VERSION")
-        );
-    } else {
-        if let Err(e) = crate::core::logfile::capture_stderr() {
-            log::warn!("could not capture daemon stderr: {e}");
-        }
-        log::info!("daemon starting; version={}", env!("CARGO_PKG_VERSION"));
-
-        #[cfg(unix)]
-        if let Some(inheritance) = crate::daemon::handoff::requested() {
-            return run_adopting(inheritance);
-        }
-    }
+    log::info!("embedded server starting; version={}", env!("CARGO_PKG_VERSION"));
 
     // Before either endpoint, and before the machine tree is opened. Whoever
     // holds this is the server; everyone else stands down while it lives.
@@ -485,7 +445,7 @@ fn run_server(
             }
             // Nothing is answering, and this process cannot answer either. Do
             // not stay alive: a running daemon holds the single-server lock, so
-            // every later `--daemon` stands down at once and every client probe
+            // every later launch stands down at once and every client probe
             // of the control socket fails, forever. That pair is exactly the
             // "started but nothing was answering after 15s" a remote install
             // reports — with the reason, right here, thrown away. Exiting
@@ -500,147 +460,6 @@ fn run_server(
     log::info!("no control listener on this platform; serving panes only");
 
     run_with(registry, _seat.is_some())
-}
-
-/// Come up as the far side of a handoff: the panes are already running, and
-/// this image only has to recognise them.
-///
-/// The seat is adopted rather than claimed — the lock is held by this process,
-/// which is the process that held it before the exec. Claiming would ask the
-/// kernel for a lock our own descriptor already has, be refused, and take the
-/// "another server is already serving" exit, which would leave the machine with
-/// no daemon and a set of orphaned shells nobody can reach.
-#[cfg(unix)]
-fn run_adopting(inheritance: crate::daemon::handoff::Inheritance) -> anyhow::Result<()> {
-    let _seat = inheritance
-        .seat_fd
-        .map(|fd| unsafe { crate::daemon::singleton::adopt(fd) });
-    if _seat.is_none() {
-        startup_note!("tty7-server: handed over without a seat descriptor; serving unprotected");
-    }
-
-    let registry = Arc::new(Registry::new());
-
-    match crate::daemon::handoff::adopt(inheritance.blob_fd) {
-        Some(adopted) => {
-            registry.claim_ids_past(adopted.next_pane_id);
-            let mut kept = 0usize;
-            for carried in adopted.panes {
-                let id = carried.id;
-                let on_dead = reaper(registry.clone(), id);
-                match crate::daemon::pane::DaemonPane::adopt(carried, on_dead) {
-                    Ok(pane) => {
-                        registry.insert(pane);
-                        kept += 1;
-                    }
-                    // The shell is alive and this image cannot speak to its pty.
-                    // Saying so is all that can be done: the descriptor closes
-                    // when this process eventually exits, and the shell gets the
-                    // hangup it would have got from an ordinary restart.
-                    Err(e) => log::error!("pane {id} could not be adopted: {e}"),
-                }
-            }
-            startup_note!("tty7-server: adopted {kept} pane(s) from the previous build");
-        }
-        // The blob is a file this process wrote and unlinked moments ago, so
-        // this is a bug rather than an accident. The shells are the cost: their
-        // ptys are still open here, held by descriptors nothing can now name,
-        // which leaves them running with no reader — #42's stranded sessions,
-        // arrived at from the other direction. They are released when this
-        // daemon exits, so a restart clears it; there is nothing safe to close
-        // in the meantime, because which descriptors they were is exactly what
-        // was lost.
-        None => startup_note!(
-            "tty7-server: the handoff blob was unreadable; the previous build's panes are lost"
-        ),
-    }
-
-    {
-        let mut services = control_services();
-        services.panes = Some(registry.clone());
-        match crate::host::server::spawn_control_listener_with(
-            crate::host::local::LocalHost::shared(),
-            services,
-        ) {
-            Ok(path) => startup_note!("tty7-server: control socket at {}", path.display()),
-            Err(e) => startup_note!("tty7-server: control listener unavailable: {e}"),
-        }
-    }
-
-    run_with(registry, _seat.is_some())
-}
-
-/// Become `exe` in place, keeping every pane that can survive the crossing.
-///
-/// Returns the reason it did not happen; on success there is no return, because
-/// by then this program has been replaced by the one it was asked to become.
-#[cfg(unix)]
-fn hand_over(registry: &Registry, exe: &std::path::Path) -> anyhow::Error {
-    // Before anything is given up: the native-SSH panes below are hung up on
-    // the promise that this process is about to stop existing, and an exec
-    // that was never going to work must not collect on it. `execve` can still
-    // fail after this — a wrong architecture, a permission the metadata does
-    // not show — but the everyday failures, a path that is not there or not a
-    // program, are caught while everything is still intact.
-    match std::fs::metadata(exe) {
-        Err(e) => return anyhow::anyhow!("cannot become {}: {e}", exe.display()),
-        Ok(meta) => {
-            use std::os::unix::fs::PermissionsExt as _;
-            if !meta.is_file() || meta.permissions().mode() & 0o111 == 0 {
-                return anyhow::anyhow!("cannot become {}: not an executable file", exe.display());
-            }
-        }
-    }
-
-    let mut carried = Vec::new();
-    for pane in registry.all() {
-        match pane.carry() {
-            Some(c) => carried.push(c),
-            None => {
-                // A native-SSH pane's session is cipher state in this process's
-                // memory; the socket would cross and nothing able to speak on
-                // it would. Hanging it up here means the far end sees a close
-                // rather than a connection that has stopped answering.
-                log::info!("pane {} cannot cross a handoff; closing it", pane.id);
-                kill_pane(registry, pane.id);
-            }
-        }
-    }
-
-    // The tree is what the window rebuilds itself from when it reconnects, and
-    // the reconnect happens milliseconds from now.
-    if let Some(store) = crate::core::machine::observed_store() {
-        store.flush();
-    }
-
-    let failed = crate::daemon::handoff::take_over(
-        exe,
-        carried,
-        registry.alloc_id(),
-        crate::daemon::singleton::held_fd(),
-    );
-    failed
-}
-
-#[cfg(not(unix))]
-fn hand_over(_registry: &Registry, _exe: &std::path::Path) -> anyhow::Error {
-    anyhow::anyhow!(
-        "this platform has no way to replace a running program while keeping its \
-         open consoles, so the daemon has to be stopped and started"
-    )
-}
-
-/// What a pane does to the registry when its shell dies.
-#[cfg(unix)]
-fn reaper(registry: Arc<Registry>, id: u64) -> impl FnOnce() + Send + 'static {
-    move || {
-        std::thread::Builder::new()
-            .name("tty7-daemon-pane-reap".to_string())
-            .spawn(move || {
-                registry.remove(id);
-            })
-            .ok();
-    }
 }
 
 pub fn control_services() -> crate::host::server::Services {
@@ -792,12 +611,12 @@ fn on_shutdown() {
     // The pidfile stays. Once the endpoint above is unlinked it is the only
     // name anything has for this process, and the process is not gone yet —
     // a stalled exit after this point used to leave a daemon holding the
-    // singleton lock with no pidfile, which `spawn::stop` and
-    // `ensure_running` could then never find or reap: every later launch
-    // stood down against a server serving nobody (#653). A pidfile that
-    // outlives a clean exit is already handled — `recorded_daemon_is_dead`
-    // reads a dead pid as stale, and `reap_recorded_daemon` deletes the file
-    // once the process is confirmed gone.
+    // singleton lock with no pidfile, which `spawn::stop` could then never
+    // find or reap: every later launch stood down against a server serving
+    // nobody (#653). A pidfile that outlives a clean exit is already handled —
+    // `recorded_daemon_is_dead` reads a dead pid as stale, and
+    // `reap_recorded_daemon` deletes the file once the process is confirmed
+    // gone.
 }
 
 /// Ends the daemon immediately, skipping libc `exit`'s atexit handlers and
@@ -1021,16 +840,6 @@ fn handle_conn(stream: Stream, registry: Arc<Registry>) -> anyhow::Result<()> {
 
         ClientMsg::Kill { pane_id } => {
             kill_pane(&registry, pane_id);
-            Ok(())
-        }
-
-        ClientMsg::Handoff { exe } => {
-            let mut w = write_stream;
-            // Only ever returns having failed: a handoff that works replaces
-            // this program mid-call, and there is nobody left to write a reply.
-            let failure = hand_over(&registry, &exe);
-            log::error!("handoff to {} did not happen: {failure}", exe.display());
-            DaemonMsg::Error(failure.to_string()).encode(&mut w)?;
             Ok(())
         }
 

@@ -3659,8 +3659,8 @@ mod tests {
     }
 
     /// Serializes the tests that touch the real `update.json` under the
-    /// pinned per-process config dir (the pattern `update_guard`'s tests
-    /// document: one shared state file, parallel tests, one lock).
+    /// pinned per-process config dir (one shared state file, parallel tests,
+    /// one lock).
     static UPDATE_STATE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     #[test]

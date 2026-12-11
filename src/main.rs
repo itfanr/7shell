@@ -302,8 +302,8 @@ fn explorer_menu_action_from(args: &[std::ffi::OsString]) -> Option<bool> {
 /// `daemon_gone` reports whether the recorded daemon process is known dead.
 /// The probe connects to that daemon's control listener, so a dead daemon
 /// guarantees the request cannot reach a GUI — and the connect would only pay
-/// the OS's refusal delay on the stale `control.port` that `ensure_running`
-/// clears later. The probe is skipped instead of run.
+/// the OS's refusal delay on the stale `control.port` that the server's
+/// startup clears. The probe is skipped instead of run.
 fn forward_open_path_with(
     open_path: Option<&std::path::Path>,
     daemon_gone: impl FnOnce() -> bool,
@@ -609,12 +609,8 @@ fn main() {
 
     apply_config_dir_arg(&args);
 
-    let daemon = args
-        .iter()
-        .any(|arg| arg == std::ffi::OsStr::new("--daemon"));
-    let role = if daemon { "daemon" } else { "gui" };
-    crate::core::crash::install(role);
-    crate::core::logfile::install(role);
+    crate::core::crash::install("gui");
+    crate::core::logfile::install("gui");
 
     // The Windows installer owns the Explorer context menu: a task checkbox
     // runs these, and the uninstaller always runs the unregister half. Keeping
@@ -641,13 +637,6 @@ fn main() {
         return;
     }
 
-    if daemon {
-        if crate::daemon::server::run_daemon().is_err() {
-            std::process::exit(1);
-        }
-        return;
-    }
-
     if args
         .iter()
         .any(|arg| arg == std::ffi::OsStr::new("--stop-daemon"))
@@ -659,12 +648,6 @@ fn main() {
         // not). Invoked by the Inno PrepareToInstall step and the updater.
         #[cfg(windows)]
         if let Some(dir) = update_install_dir_from(args.iter().cloned()) {
-            // Held in the *parent's* name: this helper returns in seconds,
-            // but the Setup (or uninstaller) that invoked it keeps replacing
-            // files in `dir` until it exits — and a daemon spawned in that
-            // window would relock them. The guard needs no clearing; it goes
-            // stale the moment that parent is gone.
-            tty7_core::daemon::update_guard::hold_for_parent();
             if let Err(error) = crate::daemon::spawn::stop_for_update(&dir) {
                 log::error!(
                     "preparing {} for replacement failed: {error}",
@@ -1151,7 +1134,7 @@ mod argument_tests {
     fn early_dispatch_is_skipped_when_the_recorded_daemon_is_dead() {
         // A dead recorded daemon cannot be routing for a registered GUI, so the
         // probe must not run — the connect would only wait out the OS's refusal
-        // delay on the stale control port before `ensure_running` clears it.
+        // delay on the stale control port before the server's startup clears it.
         assert!(!forward_open_path_with(
             None,
             || true,

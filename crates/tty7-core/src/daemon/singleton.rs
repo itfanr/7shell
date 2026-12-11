@@ -52,12 +52,12 @@ fn lock_path() -> Option<PathBuf> {
     crate::core::config::config_path("daemon.lock")
 }
 
-/// The descriptor the seat is held on, for the one caller that needs it after
-/// the fact: a handoff, which has to pass it to the image it is becoming.
+/// The descriptor the seat is held on, so a test can see the recording the
+/// seat does while it is held.
 ///
 /// Recorded rather than threaded through because the seat is deliberately owned
-/// by `run_daemon`'s stack frame — it is released when the server stops serving,
-/// and that is the property worth keeping. `-1` means no seat is held.
+/// by the server loop's stack frame — it is released when the server stops
+/// serving, and that is the property worth keeping. `-1` means no seat is held.
 #[cfg(unix)]
 static HELD: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
 
@@ -79,37 +79,6 @@ fn note_held(file: &File) {
 
 #[cfg(not(unix))]
 fn note_held(_file: &File) {}
-
-/// Take back a seat this process never gave up.
-///
-/// After `execve` the lock is still held — by this process, which is the same
-/// process, wearing a new program. Calling [`claim`] here would open the file a
-/// second time and ask the kernel for a lock the first descriptor still has, be
-/// told `Taken`, and stand down in favour of itself: the one way to end up with
-/// no daemon at all is to be too careful here.
-///
-/// # Safety
-///
-/// `fd` must be an open descriptor on the lock file, inherited across the exec
-/// and not owned by anything else.
-#[cfg(unix)]
-pub unsafe fn adopt(fd: std::os::fd::RawFd) -> Singleton {
-    // The exec this descriptor crossed required stripping close-on-exec; put it
-    // back before anything is spawned. A child inheriting the seat holds the
-    // flock as long as it lives — an ssh transport that outlives a killed
-    // daemon would then keep every future daemon standing down in favour of a
-    // process that is not serving anyone.
-    if let Err(e) = crate::daemon::handoff::close_on_exec_again(fd) {
-        log::warn!("could not restore close-on-exec on the seat descriptor {fd}: {e}");
-    }
-    let file = unsafe { <File as std::os::fd::FromRawFd>::from_raw_fd(fd) };
-    note_held(&file);
-    // The exec kept the pid, so this rewrites the same number — done anyway,
-    // so the recorded pid stays an invariant of holding the seat rather than
-    // a property of how the seat was acquired.
-    record_holder_pid(&file);
-    Singleton { _file: file }
-}
 
 /// Claims the right to be this machine's server.
 pub fn claim() -> Claim {
