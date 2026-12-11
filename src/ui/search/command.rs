@@ -73,8 +73,6 @@ pub enum CommandKind {
     OpenDiscord,
     ReportIssue,
     Quit,
-    RestartDaemon,
-    UpdateLocalServer,
     ToggleSftp,
     ShowSshForwards,
     ToggleCodePanel,
@@ -213,8 +211,6 @@ impl CommandKind {
             OpenDiscord => "discord",
             ReportIssue => "report-issue",
             Quit => "quit",
-            RestartDaemon => "restart-daemon",
-            UpdateLocalServer => "update-local-server",
             ToggleSftp => "ssh-remote-files",
             ShowSshForwards => "ssh-port-forwarding",
             ToggleCodePanel => "code-panel",
@@ -326,7 +322,6 @@ impl CommandKind {
             OpenDiscord => "OpenDiscord",
             ReportIssue => "ReportIssue",
             Quit => "Quit",
-            RestartDaemon => "RestartDaemon",
             ToggleSftp => "ToggleSftp",
             ShowSshForwards => "ShowSshForwards",
             ToggleCodePanel => "ToggleCodePanel",
@@ -356,7 +351,6 @@ impl CommandKind {
             | SelectAllText
             | NewGroup
             | OpenFolderAsGroup
-            | UpdateLocalServer
             | OpenWorkspacePicker
             | OpenThemePicker
             | SearchHosts
@@ -647,10 +641,6 @@ impl Item {
             Item::localized(L10nKey::CmdDocumentation, OpenDocumentation),
             Item::localized(L10nKey::CmdJoinDiscord, OpenDiscord),
             Item::localized(L10nKey::CmdReportIssue, ReportIssue),
-            Item::localized(L10nKey::CmdRestartServer, RestartDaemon)
-                .with_subtitle(t(L10nKey::CmdRestartServerSubtitle)),
-            Item::localized(L10nKey::CmdUpdateLocalServer, UpdateLocalServer)
-                .with_subtitle(t(L10nKey::CmdUpdateLocalServerSubtitle)),
             // Beside Quit, because the pair is the whole point of the action:
             // both end the window you are looking at, and only one of them
             // takes your shells with it. Read together the subtitles say which.
@@ -798,32 +788,6 @@ mod gpui_tests {
                     .unwrap_or_else(|| panic!("`{}` has no stable id", cmd.title));
                 assert!(seen.insert(id), "two commands claim the id {id:?}");
             }
-        });
-    }
-
-    fn chrome() -> ChromeState {
-        ChromeState {
-            rail_collapsed: false,
-            right_panel_visible: false,
-            document_filled: false,
-        }
-    }
-
-    /// Updating this computer's server is always on offer.
-    #[gpui::test]
-    fn the_local_update_is_always_on_offer(cx: &mut TestAppContext) {
-        crate::core::config::pin_test_config_dir();
-        cx.update(|cx| {
-            cx.set_global(Config::default());
-            crate::ui::i18n::set_locale("en");
-
-            let local = Item::actions(cx, chrome());
-            assert!(
-                local
-                    .iter()
-                    .any(|c| c.kind == CommandKind::UpdateLocalServer),
-                "this computer's server can always be updated"
-            );
         });
     }
 }

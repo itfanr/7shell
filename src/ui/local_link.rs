@@ -215,26 +215,6 @@ impl LocalLink {
             .is_some_and(|c| c.is_connected() && c.hello().has_feature(feature))
     }
 
-    /// Drops the cached client without waiting for its reader to notice.
-    ///
-    /// `ControlClient::is_connected` only flips once the reader sees EOF, so
-    /// for a moment after we kill the daemon ourselves the dead link still
-    /// hands itself out and every call on it fails. Callers that know the far
-    /// end is gone say so here, and the next tick reconnects.
-    ///
-    /// The remembered hello `instance` deliberately survives: the reconnect
-    /// compares against it to tell "same daemon, link hiccuped" from "new
-    /// daemon process" (#553), and forgetting it here — the restart path's
-    /// own first move — would blind exactly that comparison.
-    pub fn invalidate(cx: &mut App) {
-        let link = cx.default_global::<LocalLink>();
-        if link.client.take().is_some() {
-            log::info!("dropped the control link to the local daemon; it was restarted");
-        }
-        link.backoff.reset();
-        link.next_attempt = None;
-    }
-
     fn tick(cx: &mut App) {
         let now = std::time::Instant::now();
         let link = cx.default_global::<LocalLink>();
@@ -323,20 +303,12 @@ impl LocalLink {
                             crate::ui::tree_sync::on_link_up(cx, tty7_core::host::HostId::LOCAL);
                         }
                     }
-                    Err(e) => match dialect_refusal(&e) {
-                        // Retrying will not talk this server round, and the
-                        // window already on screen has no tabs to show. Arm the
-                        // prompt so the next window built offers the restart.
-                        Some(refusal) => {
-                            log::warn!(
-                                "the local server refused this build's control dialect: {e}"
-                            );
-                            crate::daemon::spawn::note_daemon_mismatch(
-                                crate::daemon::spawn::DaemonMismatch::Dialect(refusal),
-                            );
-                        }
-                        None => log::debug!("local control link attempt failed: {e}"),
-                    },
+                    Err(e) => {
+                        // The control listener comes up with the embedded
+                        // server; a refusal here would be a bug in our own
+                        // process, and anything else the pump retries.
+                        log::debug!("local control link attempt failed: {e}");
+                    }
                 }
             });
         })
@@ -799,7 +771,6 @@ fn due(
 fn connect_blocking() -> std::io::Result<Arc<ControlClient>> {
     use tty7_core::daemon::control::ControlHello;
 
-    crate::daemon::spawn::ensure_running().map_err(std::io::Error::other)?;
     // The machine's real name, not "this computer": it is what a remote client
     // this window takes a workspace from is told ("opened on …"), and from over
     // there "this computer" names the wrong machine.
@@ -825,14 +796,6 @@ fn connect_blocking() -> std::io::Result<Arc<ControlClient>> {
     let client =
         ControlClient::over_tcp(tty7_core::host::server::connect_control()?, &hello, sink)?;
     Ok(Arc::new(client))
-}
-
-/// The dialect mismatch behind a failed connect, if that is what it was.
-///
-/// It arrives as the handshake's own wording rather than a typed error, so this
-/// is where the string becomes the fact again.
-fn dialect_refusal(e: &std::io::Error) -> Option<tty7_core::daemon::control::DialectRefusal> {
-    tty7_core::daemon::control::parse_dialect_refusal(&e.to_string())
 }
 
 fn local_event_sink(event: tty7_core::daemon::control::ControlEvent) {

@@ -157,8 +157,6 @@ pub(crate) fn set_menus(cx: &mut App) {
             MenuItem::separator(),
             MenuItem::action(t(L10nKey::AppMenuJoinDiscord), OpenDiscord),
             MenuItem::action(t(L10nKey::AppMenuReportIssue), ReportIssue),
-            MenuItem::separator(),
-            MenuItem::action(t(L10nKey::AppMenuRestartServer), RestartDaemon),
         ]),
     ]);
 }

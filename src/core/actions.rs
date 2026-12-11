@@ -87,7 +87,6 @@ actions!(
         OpenDocumentation,
         OpenDiscord,
         ReportIssue,
-        RestartDaemon,
         ToggleSftp,
         ShowSshForwards,
         ToggleCodePanel,

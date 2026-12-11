@@ -3070,24 +3070,6 @@ pub(crate) fn note_instance(seen: &mut String, instance: &str) -> bool {
     false
 }
 
-/// Drops the link to the local daemon and rebuilds every local window from the
-/// machine tree, for a caller that killed that daemon itself (#553).
-///
-/// The invalidate half comes first on purpose: the link still holds the client
-/// that pointed at the server that is now gone, and a pull sent down it dies on
-/// a dead socket before the reader notices. With it dropped, `hydrate` waits for
-/// the reconnect `LocalLink::tick` is already driving and pulls the layout the
-/// daemon actually has.
-///
-/// Only for the caller that has no live link left. One that just handshaked a
-/// *new* daemon calls [`resync_local_windows_from_tree`] with that link in hand:
-/// dropping it there would throw away a working link and make every window wait
-/// out another connect for no reason.
-pub(crate) fn resync_after_local_daemon_change(cx: &mut App) {
-    crate::ui::local_link::LocalLink::invalidate(cx);
-    resync_local_windows_from_tree(cx);
-}
-
 /// Rebuilds every local window from the machine tree, because the daemon behind
 /// the local link became a different process — it died and the reconnect found a
 /// new one, whose registry knows nothing about the panes on screen (#553).
@@ -4165,10 +4147,9 @@ mod tests {
     /// a `WorkspaceRemove` outright — the shells stay alive, but their records
     /// go, and nothing tree-driven can ever reach them again.
     ///
-    /// Tested on `resync_window_from_tree`, which is the per-window step both
-    /// [`resync_after_local_daemon_change`] and [`resync_local_windows_from_tree`]
-    /// do their work through — the pair above it only decides whether the link
-    /// is dropped first and which windows are walked, neither of which is what
+    /// Tested on `resync_window_from_tree`, which is the per-window step
+    /// [`resync_local_windows_from_tree`] does its work through — the wrapper
+    /// only decides which windows are walked, which is not what
     /// keeps the emptied window quiet.
     #[gpui::test]
     fn a_failed_daemon_change_stops_the_emptied_window_speaking_for_the_machine(
