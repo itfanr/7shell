@@ -1,16 +1,15 @@
 ---
 title: "The sidebar"
-description: "Tabs grouped by repository automatically, groups you pin kept above them, and branch, diff counts, and agent status on every row."
+description: "Tabs grouped by repository automatically, and groups you pin kept above them."
 ---
 
 The left sidebar is tty7's tab bar, and it is the default because a vertical row
 has room for things a horizontal chip does not: the repository a tab belongs to,
-the branch it is on, how much has changed there, and what a coding agent in it
-is doing.
+read straight off its working directory.
 
 <kbd>⌘ B</kbd> shows and hides it. Drag its right edge to resize.
 
-<Frame caption="Tabs grouped by repository, with agent avatars, status dots, branch, and +N −M">
+<Frame caption="Tabs grouped by repository">
   <img src="/images/sidebar.webp" alt="The tty7 tab sidebar" />
 </Frame>
 
@@ -19,13 +18,12 @@ is doing.
 The sidebar groups tabs by repository automatically. Pin what you want to keep.
 
 **Auto groups** sit below the pinned ones. Every tab you have not pinned is
-filed under the git repository its working directory is in — a linked worktree
-under the repository it belongs to, a submodule under itself — and an SSH tab
+filed under the folder its working directory is in — and an SSH tab
 under the host it is connected to, so `/home/ubuntu` on two machines is two
 groups.
 Everything else collects in a trailing **Ungrouped** section. An auto group
-follows the tab's working directory, not its history: `cd` into another
-repository and the row moves; switching branches never does. When its last tab
+follows the tab's working directory: `cd` into another
+repository and the row moves. When its last tab
 leaves, the group is gone.
 
 **Pinned groups** sit at the top, each marked ◆ beside its name, in the order
@@ -34,8 +32,8 @@ with a **+ New Tab** row.
 A tab in a pinned group never leaves it on its own. There are two kinds:
 
 - A **folder group** keeps a directory. A tab whose working directory *enters*
-  the folder joins it — a tab opened there, a `cd` into it, or a worktree of the
-  repository the folder is. When folders nest, the deepest one wins, so pinning
+  the folder joins it — a tab opened there, or a `cd` into it. When folders nest,
+  the deepest one wins, so pinning
   a monorepo and one package in it files the package's tabs under the package.
   A tab you drag out while it is still inside stays out until it leaves the
   folder and comes back. Hover the header for the folder's path. To unpin it,
@@ -67,27 +65,6 @@ every window onto it — and the next launch — shows the same thing.
 have not pinned then sit in one flat list below your pinned groups, which show
 either way.
 
-## What a row tells you
-
-<CardGroup cols={2}>
-  <Card title="Who is running there" icon="robot">
-    A brand avatar when a coding agent is in the tab, plus a status dot —
-    blue for working, amber for needs-your-input, green for done.
-  </Card>
-  <Card title="Where it is" icon="code-branch">
-    The pane's git branch, refreshed on `cd` and whenever a command finishes.
-  </Card>
-  <Card title="What changed" icon="plus-minus">
-    The working-tree diff as `+N −M`. Click the counts to open the
-    [diff overlay](/git/diffs).
-  </Card>
-  <Card title="Whether you have looked" icon="circle-dot">
-    An unread marker on tabs where a coding agent finished its turn while you
-    were elsewhere. Agent tabs also carry *Mark as Unread* in the right-click
-    menu, once there is a finished turn to mark.
-  </Card>
-</CardGroup>
-
 ## Rearranging
 
 Drag a row to reorder it within its group, or drag a group header to move the
@@ -109,12 +86,6 @@ Almost no tab has a name of its own, so the sidebar falls back:
 1. a name you set (right-click → **Rename Tab…**)
 2. the title the shell is reporting — the running command, usually
 3. **Shell 3**, numbered by position, when there is no title at all
-
-`tty7 tab ls` answers the same question with more evidence, because a script has
-no screen to look at. Its `label` falls back through the name, then the coding
-agent running in the tab ("Claude Code"), then the last segment of the working
-directory, then the foreground process — while `name` stays literal, so a script
-can tell a real name from a stand-in.
 
 ## The switcher
 

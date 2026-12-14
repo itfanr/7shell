@@ -33,6 +33,7 @@ fn file_uris_round_trip_including_spaces_and_non_ascii() {
 }
 
 #[test]
+#[allow(clippy::mutable_key_type)]
 fn a_workspace_edit_is_grouped_by_file_from_either_shape() {
     let mut changes = HashMap::new();
     changes.insert(uri("/b.rs"), vec![edit(1, "b")]);
@@ -456,6 +457,7 @@ fn an_edit_is_stale_when_a_file_it_touches_changed_opened_or_closed() {
 /// since moved on from, is dropped whole; answered against the text it
 /// still holds, it is applied.
 #[gpui::test]
+#[allow(clippy::mutable_key_type)]
 fn a_workspace_edit_for_a_changed_buffer_is_not_applied(cx: &mut gpui::TestAppContext) {
     let s = harness::setup(cx);
     let rename = |cx: &mut gpui::App, baseline| {

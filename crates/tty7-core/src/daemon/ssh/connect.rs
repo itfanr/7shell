@@ -836,12 +836,12 @@ mod tests {
             .await
             .expect("bind a loopback port");
         let addr = listener.local_addr().expect("bound address");
-        let mut server_config = russh::server::Config::default();
-        server_config.inactivity_timeout = None;
-        server_config.preferred = preferred.clone();
-        server_config
-            .keys
-            .push(PrivateKey::from(Ed25519Keypair::from_seed(&[7; 32])));
+        let server_config = russh::server::Config {
+            inactivity_timeout: None,
+            preferred: preferred.clone(),
+            keys: vec![PrivateKey::from(Ed25519Keypair::from_seed(&[7; 32]))],
+            ..russh::server::Config::default()
+        };
         let server = tokio::spawn(async move {
             let (socket, _) = listener.accept().await.expect("accept the test client");
             let running = russh::server::run_stream(Arc::new(server_config), socket, ZlibSshd)

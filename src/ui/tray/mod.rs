@@ -162,57 +162,6 @@ pub(crate) fn action_from_id(id: &str) -> Option<TrayAction> {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_menu_id_decodes_to_an_action() {
-        fn check(items: &[SpecItem]) {
-            for item in items {
-                match item {
-                    SpecItem::Item { id, label, .. } => assert!(
-                        action_from_id(id).is_some(),
-                        "menu item {label:?} has undecodable id {id:?}"
-                    ),
-                    SpecItem::Separator => {}
-                    SpecItem::Submenu { items, .. } => check(items),
-                }
-            }
-        }
-        check(&menu_spec(&TraySnapshot::default()));
-    }
-
-    #[test]
-    fn menu_spec_shape() {
-        crate::ui::i18n::set_locale("en");
-        let empty = menu_spec(&TraySnapshot::default());
-        let labels: Vec<_> = empty
-            .iter()
-            .filter_map(|i| match i {
-                SpecItem::Item { label, .. } => Some(label.as_str()),
-                SpecItem::Submenu { label, .. } => Some(label.as_str()),
-                SpecItem::Separator => None,
-            })
-            .collect();
-        assert_eq!(
-            labels,
-            [
-                t(L10nKey::TrayShowTty7),
-                t(L10nKey::TrayNotifications),
-                t(L10nKey::AppMenuSettings),
-                t(L10nKey::AppMenuCheckForUpdates),
-                t(L10nKey::AppMenuQuit),
-            ]
-        );
-        assert!(
-            !empty
-                .windows(2)
-                .any(|w| matches!(w, [SpecItem::Separator, SpecItem::Separator]))
-        );
-    }
-}
-
 fn app_snapshot(cx: &mut App) -> TraySnapshot {
     TraySnapshot {
         notify_mode: cx.global::<Config>().notify_on_command_finish,
@@ -259,7 +208,7 @@ fn dispatch(action: TrayAction, cx: &mut App) {
                 cx.spawn(async move |cx| {
                     cx.background_spawn(async { crate::daemon::spawn::stop() })
                         .await;
-                    let _ = cx.update(|cx| cx.quit());
+                    cx.update(|cx| cx.quit());
                 })
                 .detach();
             }
@@ -336,8 +285,8 @@ pub(crate) fn init(cx: &mut App) {
                 // tray is its window. If the icon is turned off while no
                 // window is up (a config edit is the only way there), staying
                 // would leave an invisible process that can never be reached.
-                if cx.update(|cx| crate::ui::windows::WindowRegistry::count(cx)) == 0 {
-                    let _ = cx.update(|cx| cx.quit());
+                if cx.update(crate::ui::windows::WindowRegistry::count) == 0 {
+                    cx.update(|cx| cx.quit());
                     continue;
                 }
                 continue;
@@ -370,4 +319,55 @@ pub(crate) fn init(cx: &mut App) {
         }
     })
     .detach();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_menu_id_decodes_to_an_action() {
+        fn check(items: &[SpecItem]) {
+            for item in items {
+                match item {
+                    SpecItem::Item { id, label, .. } => assert!(
+                        action_from_id(id).is_some(),
+                        "menu item {label:?} has undecodable id {id:?}"
+                    ),
+                    SpecItem::Separator => {}
+                    SpecItem::Submenu { items, .. } => check(items),
+                }
+            }
+        }
+        check(&menu_spec(&TraySnapshot::default()));
+    }
+
+    #[test]
+    fn menu_spec_shape() {
+        crate::ui::i18n::set_locale("en");
+        let empty = menu_spec(&TraySnapshot::default());
+        let labels: Vec<_> = empty
+            .iter()
+            .filter_map(|i| match i {
+                SpecItem::Item { label, .. } => Some(label.as_str()),
+                SpecItem::Submenu { label, .. } => Some(label.as_str()),
+                SpecItem::Separator => None,
+            })
+            .collect();
+        assert_eq!(
+            labels,
+            [
+                t(L10nKey::TrayShowTty7),
+                t(L10nKey::TrayNotifications),
+                t(L10nKey::AppMenuSettings),
+                t(L10nKey::AppMenuCheckForUpdates),
+                t(L10nKey::AppMenuQuit),
+            ]
+        );
+        assert!(
+            !empty
+                .windows(2)
+                .any(|w| matches!(w, [SpecItem::Separator, SpecItem::Separator]))
+        );
+    }
 }

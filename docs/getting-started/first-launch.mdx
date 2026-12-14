@@ -52,23 +52,10 @@ done. On, it sends the escape chord shells expect, so <kbd>⌥ B</kbd> moves bac
 a word and <kbd>⌥ ⌫</kbd> deletes one. Turn it on if you live in readline;
 leave it off if you type accented characters.
 
-## 4. If you use coding agents, install the hooks
-
-**Settings → Integrations.** tty7 detects 25 coding CLIs by process name on its own —
-you get brand avatars and tab labels for free. The *status dots*, the "needs
-your permission" notifications, and `tty7 wait` all need one more thing: a small
-hook the agent calls to report what it is doing.
-
-Click **Install** next to Claude Code, Codex, TraeCode, Copilot CLI, OpenCode,
-Pi, Grok Build, or Oh My Pi. It writes into that agent's own config directory and can be
-removed from the same row.
-
-[More about agents →](/agents/status)
-
-## 5. Know what Quit does
+## 4. Know what Quit does
 
 Plain **Quit** closes the window and leaves the background server running.
-Your shells, builds, and agent turns keep going, and reopening tty7 reattaches
+Your shells and builds keep going, and reopening tty7 reattaches
 to them.
 
 To actually stop everything, use **Quit and Stop Server…** from the tray icon's
@@ -82,7 +69,7 @@ shells.
   [Core concepts →](/getting-started/concepts)
 </Note>
 
-## 6. Tune the notifications
+## 5. Tune the notifications
 
 **Settings → General → Notifications.** By default tty7 posts a desktop
 notification when a foreground command that ran longer than 10 seconds
@@ -90,10 +77,7 @@ finishes — but only while the window is unfocused. Set **Notify on command
 finish** to *Never* or *Always*, and move the threshold if 10 seconds is the
 wrong number for your work.
 
-Agent notifications ("needs your permission…", "finished after 42s") follow the
-same policy.
-
-## 7. Coming from tmux?
+## 6. Coming from tmux?
 
 **Settings → Keyboard & Mouse → Keyboard shortcuts → Preset → tmux** remaps pane and tab actions onto a
 prefix, <kbd>⌃ B</kbd> by default. <kbd>⌃ B</kbd> <kbd>C</kbd> opens a tab,

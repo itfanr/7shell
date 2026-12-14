@@ -705,9 +705,7 @@ fn main() {
             if forward_to_running_instance(open_path.as_deref()) {
                 return;
             }
-            log::error!(
-                "another tty7 instance holds the server seat and did not answer; exiting"
-            );
+            log::error!("another tty7 instance holds the server seat and did not answer; exiting");
             std::process::exit(1);
         }
         claim => {
@@ -745,7 +743,7 @@ fn main() {
     // delegate stack, which is also how Zed's own reopen handler runs.
     application.on_reopen(|cx| {
         cx.spawn(async move |cx| {
-            let _ = cx.update(crate::ui::windows::reopen);
+            cx.update(crate::ui::windows::reopen);
         })
         .detach();
     });
@@ -755,7 +753,7 @@ fn main() {
         // AppKit's delegate call stack.
         cx.spawn(async move |cx| {
             while let Ok(urls) = external_open_rx.recv().await {
-                let _ = cx.update(|cx| handle_external_opens(urls, cx));
+                cx.update(|cx| handle_external_opens(urls, cx));
             }
         })
         .detach();

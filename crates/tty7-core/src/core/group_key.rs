@@ -595,10 +595,7 @@ mod tests {
             groups.toggle_folded(key);
             assert!(groups.is_folded(key));
         }
-        assert_eq!(
-            groups.auto_collapsed,
-            vec![AutoKey::SshHost("u@h".into())]
-        );
+        assert_eq!(groups.auto_collapsed, vec![AutoKey::SshHost("u@h".into())]);
         assert!(groups.pinned[0].collapsed);
         assert!(groups.ungrouped_collapsed);
         groups.toggle_folded(Some(&host));

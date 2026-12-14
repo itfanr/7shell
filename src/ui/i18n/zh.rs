@@ -50,20 +50,10 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsEditHost => "编辑",
         L10nKey::SettingsLive => "已连接",
         L10nKey::SettingsPressKeysShort => "按下按键…",
-        L10nKey::SettingsConnectedMachines => "已连接",
-        L10nKey::SettingsInstalledCount => "已安装 {count} 个",
-        L10nKey::SettingsMachine => "机器",
-        L10nKey::SettingsMachineLocalDesc => "钩子按机器安装。远程机器在连接期间会出现在这里。",
-        L10nKey::SettingsMachineRemoteDesc => "通过当前与 {name} 的连接安装。",
-        L10nKey::SettingsShowInstalledOnly => "只显示已安装",
-        L10nKey::SettingsWorking => "处理中…",
-        L10nKey::SettingsUpdateAvailable => "有可用更新",
-        L10nKey::SettingsRevealHookFile => "显示钩子文件",
         L10nKey::SettingsNavGeneral => "常规",
         L10nKey::SettingsEditShortcuts => "编辑快捷键…",
         L10nKey::SettingsModifiedOnly => "仅显示已修改",
         L10nKey::SettingsModified => "已修改",
-        L10nKey::SettingsResetValue => "恢复默认值",
         L10nKey::SettingsSearchResults => "搜索结果",
         L10nKey::SettingsOpenSetting => "打开设置",
         L10nKey::SettingsNoModified => "没有符合筛选条件的已修改设置。",
@@ -78,7 +68,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
 
         L10nKey::SearchTabs => "搜索标签页…",
         L10nKey::SearchFiles => "搜索文件…",
-        L10nKey::PanelSearchPlaceholder => "在文件中搜索…",
         L10nKey::PanelSearchWholeWord => "全字匹配",
         L10nKey::PanelSearchIdle => "搜索以下目录中所有文件的内容：",
         L10nKey::PanelSearchNoFolder => "没有可搜索的文件夹。",
@@ -93,11 +82,9 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::PanelSearchFailed => "搜索失败：{e}",
         L10nKey::PanelSearchResultCount => "{count} 个结果",
         L10nKey::PanelSearchFileCount => "{count} 个文件",
-        L10nKey::PanelSearchSummary => "{files}中有 {results}",
         L10nKey::PanelSearchTruncated => "未显示全部匹配项。缩小搜索范围以查看其余结果。",
         L10nKey::PanelSearchLineTooltip => "第 {line} 行，第 {column} 列",
         L10nKey::PanelSearchHostGone => "该项目所在的机器未连接。",
-        L10nKey::SearchThemes => "搜索主题…",
         L10nKey::SearchSettings => "搜索设置…",
         L10nKey::FilterHosts => "筛选主机…",
         L10nKey::SearchTheme => "搜索…",
@@ -124,16 +111,10 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SearchFilesGoToLine => "第 {line} 行",
         L10nKey::SearchFilesCapped => "大型项目——只搜索前 {count} 个文件",
         L10nKey::CmdGoToFile => "转到文件…",
-        L10nKey::SearchTabSessions => "会话",
-        L10nKey::SearchSectionSessionsHere => "在 {dir}",
-        L10nKey::SearchSectionSessionsRecent => "最近",
-        L10nKey::AppSessionNotResumable => "{name} 不支持按 ID 恢复会话。",
-        L10nKey::AppSessionDirectoryGone => "会话所在的目录已不存在：{path}",
         L10nKey::SearchMoreIn => "{tab}中还有 {count} 项",
         L10nKey::SearchNoResults => "没有结果",
         L10nKey::SearchSectionNewTerminal => "新建终端",
         L10nKey::SearchWorkspacesAndMachines => "搜索工作区、标签页和机器…",
-        L10nKey::SearchFonts => "搜索字体…",
         L10nKey::SearchFind => "查找…",
         L10nKey::SearchMatchCase => "区分大小写",
         L10nKey::SearchUseRegex => "使用正则表达式",
@@ -146,12 +127,8 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::HomeSplitRight => "向右分屏",
         L10nKey::HomeSplitDown => "向下分屏",
         L10nKey::HomeSettings => "设置…",
-        L10nKey::TrayQuitStopServer => "退出并停止 server…",
         L10nKey::Reconnect => "重新连接",
         L10nKey::None => "无。",
-        L10nKey::TryAgain => "重试",
-        L10nKey::Refreshing => "正在刷新…",
-        L10nKey::Binary => "二进制文件",
         L10nKey::Delete => "删除",
         L10nKey::ConnectSshHint => "输入 user@host 改为通过 SSH 连接。",
         L10nKey::EditHint => "编辑",
@@ -197,7 +174,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsNavSsh => "SSH",
         L10nKey::SettingsNavKeybindings => "快捷键",
         L10nKey::SettingsNavAbout => "关于",
-        L10nKey::SettingsHeader => "设置",
         L10nKey::SettingsWindowTitle => "设置",
         L10nKey::Reset => "重置",
         L10nKey::Save => "保存",
@@ -205,8 +181,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::Download => "下载",
         L10nKey::Link => "关联",
         L10nKey::SettingsThemeIntroTitle => "主题",
-        L10nKey::SettingsThemeIntroDesc => "每个主题自带浅色或深色外观。",
-        L10nKey::SettingsTypography => "字体排版",
         L10nKey::SettingsFontSize => "终端字号",
         L10nKey::SettingsFontSizeDesc => "终端文字大小（磅）。",
         L10nKey::SettingsUiFontSize => "界面字号",
@@ -289,26 +263,13 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::OpenInFileManagerFailed => "无法打开 {path}",
         L10nKey::ExplorerMenuOpenIn => "在 tty7 中打开",
         L10nKey::ExplorerMenuOpenHere => "在此处打开 tty7",
-        L10nKey::SettingsCustomThemesIntro => {
-            "复制主题后即可编辑，或把 YAML、.itermcolors 文件放进主题文件夹。"
-        }
         L10nKey::SettingsDuplicateToEdit => "复制以编辑",
         L10nKey::SettingsHosts => "主机",
-        L10nKey::SettingsDefaults => "默认值",
-        L10nKey::SettingsInheritedByEveryHost => "对所有主机生效",
-        L10nKey::SettingsNoSavedHosts => "还没有保存的主机。",
         L10nKey::SettingsNothingMatches => "没有匹配 {query} 的内容。",
         L10nKey::SettingsInTty7 => "tty7 设置",
         L10nKey::SettingsImportFromSshConfig => "从 ~/.ssh/config 导入",
-        L10nKey::SettingsExpandAllGroups => "展开所有分组",
         L10nKey::SettingsNoHostsYet => "还没有主机",
-        L10nKey::SettingsNothingSelected => "未选择任何内容",
-        L10nKey::SettingsTypeAddressToConnect => "输入地址即可立刻连接，之后 tty7 会提示保存。",
-        L10nKey::SettingsMoreInSshConfig => "~/.ssh/config 中还有 {count} 个",
         L10nKey::SettingsAliasesLinked => "已关联 {count} 个别名。",
-        L10nKey::SettingsImportAliases => "导入别名",
-        L10nKey::SettingsImportAliasesDesc => "重新读取文件并添加新条目，不会改动文件本身。",
-        L10nKey::SettingsImportNow => "立即导入",
         L10nKey::SettingsImportUnreadable => "无法读取 {path}——没有导入任何内容。",
         L10nKey::SettingsImportNoHosts => "{path} 中没有可导入的主机——只有通配符或 Match 规则。",
         L10nKey::SettingsImportSummary => {
@@ -318,20 +279,8 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
             "有 {count} 个选项在 tty7 中没有对应设置，仍留在文件里：{options}"
         }
         L10nKey::SettingsImportMoreOptions => "还有 {count} 个",
-        L10nKey::SettingsDefaultsIntro => "所有主机都以此为默认值，可在各自的高级选项中覆盖。",
-        L10nKey::SettingsCopyAddress => "复制地址",
-        L10nKey::SettingsDuplicate => "复制",
-        L10nKey::SettingsForgetPassword => "清除已保存的密码",
-        L10nKey::SettingsForgetPasswordTitle => "要清除 {endpoint} 的已保存密码吗？",
-        L10nKey::SettingsForgetPasswordBody => {
-            "下次连接它时会重新询问密码。这台主机的其他设置不受影响。"
-        }
         L10nKey::SettingsForgetPasswordSharedBody => {
             "还有 {count} 个主机配置同样使用 {endpoint}，那些连接也需要重新输入密码。"
-        }
-        L10nKey::SettingsForgotPasswordFor => "已清除 {endpoint} 的已保存密码",
-        L10nKey::SettingsDeleteProfileBody => {
-            "为它保存的密码也会一并删除，除非还有别的连接用着同一个地址。"
         }
         L10nKey::SettingsDeleteProfileCascade => {
             "有 {count} 个已保存的远程工作区条目指向 {endpoint}，会一并从本机清除。远端机器上的会话照常跑——新建配置连上去就能在工作区列表里找回。"
@@ -346,102 +295,26 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::WarnBeforeClosing => "关闭前警告",
         L10nKey::SettingsWarnBeforeClosingDesc => "关闭有活动 SSH 会话的标签页前确认。",
         L10nKey::SettingsNewHost => "新主机",
-        L10nKey::SettingsDiscardChangesTitle => "放弃未保存的更改？",
-        L10nKey::SettingsDiscardChangesBody => "当前连接有未保存的更改。",
         L10nKey::SettingsKeepEditing => "继续编辑",
-        L10nKey::SettingsName => "名称",
-        L10nKey::SettingsHost => "主机",
         L10nKey::SettingsHostRequired => "需要填写主机——不会被保存。",
         L10nKey::SettingsPortInvalid => "端口必须在 1-65535 之间——留空表示 22。",
-        L10nKey::SettingsUser => "用户",
-        L10nKey::SettingsAuth => "认证",
-        L10nKey::SettingsAuthDesc => "认证方式。自动会依次尝试所有适用的方式。",
-        L10nKey::SettingsAuthModeAuto => "自动",
-        L10nKey::SettingsAuthModePassword => "密码",
-        L10nKey::SettingsAuthModeKey => "密钥",
-        L10nKey::SettingsAuthModeAgent => "ssh-agent",
         L10nKey::SettingsAuthMode2Fa => "2FA",
         L10nKey::SettingsPassword => "密码",
         L10nKey::SettingsNameHint => "可不填",
         L10nKey::SettingsHostHint => "主机名或 IP",
         L10nKey::SettingsUserHint => "连接时再定",
-        L10nKey::SettingsPasswordDesc => "存在系统钥匙串里，不会写进配置文件。",
         L10nKey::SettingsPasswordHint => "连接时再问",
         L10nKey::SettingsKeyPassphrase => "密钥口令",
-        L10nKey::SettingsKeyPassphraseDesc => "用来解锁上面那个密钥，存在系统钥匙串里。",
         L10nKey::SettingsPassphraseNeedsKey => "先填一个密钥文件——口令是跟着它解锁的那个密钥存的。",
-        L10nKey::SettingsBrowseKey => "浏览…",
         L10nKey::SettingsCouldntSavePassword => "无法保存 {endpoint} 的密码：{error}",
         L10nKey::SettingsCouldntSavePassphrase => "无法保存 {key} 的口令：{error}",
-        L10nKey::SettingsJumpHost => "跳板主机",
-        L10nKey::SettingsJumpHostDesc => "用于中转的另一个主机配置的名称（留空 = 直连）。",
         L10nKey::SettingsJumpHostUnknown => "没有名为 {jump_name} 的主机配置——不会被保存。",
         L10nKey::SettingsJumpHostSelf => "主机不能把自己当作跳板——不会被保存。",
-        L10nKey::SettingsNoneSummary => "（无）",
-        L10nKey::SettingsPortForwarding => "端口转发",
         L10nKey::SettingsRulesOpenedWithConnection => "1 条规则，随连接打开",
-        L10nKey::SettingsAddRule => "+ 添加规则",
-        L10nKey::SettingsRemoveRule => "删除规则",
-        L10nKey::SettingsFwdLegendLocal => "L — 本地端口可达远程侧",
-        L10nKey::SettingsFwdLegendRemote => "R — 远程端口可达本机",
-        L10nKey::SettingsFwdLegendDynamic => "D — 动态 SOCKS 代理",
         L10nKey::SettingsFwdNeedsBoth => "需要监听端口和目标 host:port——不会被保存。",
         L10nKey::SettingsFwdNeedsListen => "需要监听端口——不会被保存。",
-        L10nKey::SettingsAdvanced => "高级",
-        L10nKey::SettingsAdvancedSummary => "算法 / 保活 / 代理 / X11 / 登录脚本",
-        L10nKey::SettingsGroupAuthentication => "认证",
-        L10nKey::SettingsGroupProxies => "代理",
-        L10nKey::SettingsGroupAlgorithms => "算法",
-        L10nKey::SettingsGroupConnection => "连接",
-        L10nKey::SettingsGroupSession => "会话",
-        L10nKey::SettingsGroupSecurity => "安全",
-        L10nKey::SettingsRemoteClipboardWrite => "远端剪贴板图片",
-        L10nKey::SettingsRemoteClipboardWriteDesc => "允许此主机通过 OSC 5522 写入图片到剪贴板。",
-        L10nKey::SettingsIdentityFiles => "身份文件",
-        L10nKey::SettingsIdentityFilesDesc => "私钥路径，每行一个（支持 %h/%r 展开）。",
-        L10nKey::SettingsAgentForwarding => "ssh-agent 转发",
-        L10nKey::SettingsAgentForwardingDesc => "将本机 ssh-agent 转发到该连接。",
         L10nKey::SettingsProxyCommand => "代理命令",
-        L10nKey::SettingsProxyCommandDesc => "传输命令（%h/%p/%r 会被替换）。",
-        L10nKey::SettingsSocks5Proxy => "SOCKS5 代理",
-        L10nKey::SettingsSocks5ProxyDesc => "host:port（留空 = 无）。",
-        L10nKey::SettingsHttpProxy => "HTTP 代理",
-        L10nKey::SettingsHttpProxyDesc => "host:port（留空 = 无）。",
-        L10nKey::SettingsProxyOverridden => "不会生效：优先用{winner}。",
-        L10nKey::SettingsTestConnection => "测试",
-        L10nKey::SettingsTestRunning => "正在测试连接…",
-        L10nKey::SettingsTestReached => "已连接并通过认证，用时 {time}。",
-        L10nKey::SettingsTestNeedsPassword => "已连到服务器：它要求输入密码，点连接后再输入。",
-        L10nKey::SettingsTestNeedsPassphrase => "已连到服务器：私钥要求输入口令，点连接后再输入。",
-        L10nKey::SettingsTestNeedsInteractive => {
-            "已连到服务器：它要求交互式验证（如 2FA），点连接后再作答。"
-        }
-        L10nKey::SettingsTestNeedsHostKey => "已连到服务器：它的主机密钥还没被接受，先连一次确认。",
-        L10nKey::SettingsTestHostKeyChanged => {
-            "已连到服务器：它的主机密钥和上次不一样了，先连一次核对这次变更。"
-        }
-        L10nKey::SettingsTestFailed => "没连上：{reason}",
         L10nKey::SettingsProxyPortInvalid => "端口必须在 1-65535 之间——只写主机则使用默认端口。",
-        L10nKey::SettingsKexAlgorithms => "KEX 算法",
-        L10nKey::SettingsKexAlgorithmsDesc => "逗号分隔（留空 = 库默认值）。",
-        L10nKey::SettingsCiphers => "加密算法",
-        L10nKey::SettingsCiphersDesc => "逗号分隔（留空 = 默认值）。",
-        L10nKey::SettingsMacs => "MAC 算法",
-        L10nKey::SettingsMacsDesc => "逗号分隔（留空 = 默认值）。",
-        L10nKey::SettingsHostKeyAlgorithms => "主机密钥算法",
-        L10nKey::SettingsHostKeyAlgorithmsDesc => "逗号分隔（留空 = 默认值）。",
-        L10nKey::SettingsCompression => "压缩算法",
-        L10nKey::SettingsJumpHostVia => "经由 {jump_name}",
-        L10nKey::SettingsConnected => "已连接",
-        L10nKey::SettingsProfileCopied => "{name}（副本）",
-        L10nKey::SettingsCompressionDesc => "逗号分隔（留空 = 默认值）。",
-        L10nKey::SettingsKeepaliveInterval => "保活间隔（秒）",
-        L10nKey::SettingsKeepaliveIntervalDesc => "留空 = 库默认值。",
-        L10nKey::SettingsKeepaliveCountMax => "最大保活次数",
-        L10nKey::SettingsKeepaliveCountMaxDesc => "判定断连前允许丢失的保活次数。",
-        L10nKey::SettingsConnectTimeout => "连接超时（秒）",
-        L10nKey::SettingsConnectTimeoutDesc => "留空 = 库默认值。",
-        L10nKey::SettingsX11Forwarding => "X11 转发",
         L10nKey::SettingsX11ForwardingDesc => {
             if cfg!(target_os = "macos") {
                 "请求 X11 转发（需要 XQuartz）。"
@@ -451,18 +324,7 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
                 "请求 X11 转发。"
             }
         }
-        L10nKey::SettingsShellIntegration => "Shell 集成",
-        L10nKey::SettingsShellIntegrationDesc => "让远程 shell 报告提示符、退出码和工作目录。",
-        L10nKey::SettingsLoginScripts => "登录脚本",
-        L10nKey::SettingsLoginScriptsDesc => "shell 打开后发送的命令，每行一个。",
-        L10nKey::SettingsSkipBanner => "跳过横幅",
-        L10nKey::SettingsSkipBannerDesc => "抑制服务器登录横幅。",
-        L10nKey::SettingsDefaultFollowsDefaults => "沿用全局默认设置（当前为 {value}）。",
-        L10nKey::SettingsValueOn => "开",
-        L10nKey::SettingsValueOff => "关",
         L10nKey::SettingsDefault => "默认",
-        L10nKey::SettingsOn => "开",
-        L10nKey::SettingsOff => "关",
         L10nKey::SettingsShell => "Shell",
         L10nKey::SettingsShellIntro => "新终端启动的程序，留空则使用{default}。",
         L10nKey::SettingsProgram => "Shell 程序",
@@ -553,13 +415,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsKeyboard => "键盘",
         L10nKey::SettingsOptionAsMeta => "Option (⌥) 作为 Meta",
         L10nKey::SettingsOptionAsMetaDesc => "⌥+按键 作为 Meta，如 ⌥B 后退一词。",
-        L10nKey::SettingsStatusNotInstalled => "未安装",
-        L10nKey::SettingsStatusInstalled => "已安装",
-        L10nKey::SettingsStatusOutdated => "已过时",
-        L10nKey::SettingsInstall => "安装",
-        L10nKey::SettingsReinstall => "重新安装",
-        L10nKey::SettingsUpdate => "更新",
-        L10nKey::SettingsUninstall => "卸载",
         L10nKey::SettingsOfflineMachines => {
             "还有 {count} 台已保存的机器未连接——在其中一台上打开工作区，即可在那台机器上安装 hook。"
         }
@@ -567,20 +422,10 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsSyncWithSystemDesc => "跟随操作系统外观，并分别使用浅色与深色主题。",
         L10nKey::SettingsLegiblePalette => "低对比度颜色纠偏",
         L10nKey::SettingsLegiblePaletteDesc => "自动调整在背景上看不清的亮色。",
-        L10nKey::SettingsChangeTheme => "更换主题",
-        L10nKey::SettingsThemes => "主题",
-        L10nKey::SettingsThemesCloseTooltip => "关闭主题面板 (Esc)",
-        L10nKey::SettingsThemePanelManual => "更改当前主题。",
-        L10nKey::SettingsThemePanelLight => "选择浅色模式的主题。",
-        L10nKey::SettingsThemePanelDark => "选择深色模式的主题。",
         L10nKey::SettingsCustom => "自定义",
         L10nKey::SettingsCustomValue => "自定义 ({value})",
-        L10nKey::SettingsBuiltIn => "内置",
         L10nKey::SettingsDark => "深色",
         L10nKey::SettingsLight => "浅色",
-        L10nKey::SettingsLightMode => "浅色模式",
-        L10nKey::SettingsDarkMode => "深色模式",
-        L10nKey::SettingsActive => "使用中",
         L10nKey::SettingsStartupWindow => "启动窗口",
         L10nKey::SettingsStartupWindowDesc => "tty7 启动时的窗口状态。",
         L10nKey::SettingsRememberWindowSize => "记住窗口大小与位置",
@@ -612,7 +457,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsNotifyOnCommandFinishDesc => "较长的前台命令完成后发出桌面提醒。",
         L10nKey::SettingsNotifyThreshold => "最短命令运行时间",
         L10nKey::SettingsNotifyThresholdDesc => "仅在命令运行达到此时长后发送完成通知。",
-        L10nKey::SettingsWindow => "启动与恢复",
         L10nKey::NotifyModeNever => "从不",
         L10nKey::NotifyModeUnfocused => "窗口未聚焦时",
         L10nKey::NotifyModeAlways => "总是",
@@ -624,24 +468,13 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsAtEnd => "末尾",
         L10nKey::SettingsTop => "顶部",
         L10nKey::SettingsLeft => "左侧",
-        L10nKey::SettingsPreset => "预设",
-        L10nKey::SettingsPresetDesc => "tmux 预设把操作映射为前缀键（如 Ctrl-B C）。",
         L10nKey::SettingsPrefix => "前缀",
-        L10nKey::SettingsPressKeys => "按下按键… · ⌫ 表示不设快捷键",
-        L10nKey::SettingsPauseToSaveEsc => "暂停以保存 · Esc",
         L10nKey::SettingsKeybindingsIntroDesc => {
             "点击快捷键后按新按键，连按可组成序列（如 Ctrl-B X）。Esc 取消，Backspace 清除。"
         }
-        L10nKey::SettingsPrefixNote => "单独按前缀键，约 1 秒后传给 shell。",
-        L10nKey::SettingsRestoreAllDefaults => "恢复全部默认值",
-        L10nKey::SettingsRestoreAllDefaultsBody => "你改过的每一个按键都会退回默认值，且无法撤销。",
         L10nKey::KeybindGoToTab => "跳到第 {n} 个标签页",
         L10nKey::KeybindGoToWorkspace => "跳到第 {n} 个工作区",
         L10nKey::KeybindInsertNewline => "插入换行",
-        L10nKey::KeybindForkSessionRight => "向右 Fork 会话",
-        L10nKey::KeybindForkSessionLeft => "向左 Fork 会话",
-        L10nKey::KeybindForkSessionDown => "向下 Fork 会话",
-        L10nKey::KeybindForkSessionUp => "向上 Fork 会话",
         L10nKey::SettingsAboutDesc1 => {
             "为长时间工作打造的终端工作台。会话不随窗口关闭而结束，远程主机用起来和本地一样。"
         }
@@ -680,10 +513,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsUpdateChannelDesc => "Nightly 每晚从最新代码构建，未经发布测试。",
         L10nKey::SettingsUpdateChannelStable => "稳定版",
         L10nKey::SettingsUpdateChannelNightly => "每夜构建",
-        L10nKey::SettingsDaemonStale => "tty7 server 仍运行在 {build}。",
-        L10nKey::SettingsDaemonStaleDesc => {
-            "tty7 已更新，但窗格仍跑在旧版 server 上。重启后换用新版，窗格中运行的进程会全部结束。"
-        }
         L10nKey::UpdateDialogTitle => "有可用更新",
         L10nKey::UpdateDialogDetail => {
             "tty7 {version} 已发布，你现在是 {current}。安装会重启应用；tty7 server 不动，窗格里的东西都还在。"
@@ -726,15 +555,11 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsVersionAvailable => "新版本 {version} 可用。",
         L10nKey::SettingsCheckUpdatesDesc => "无法就地更新的安装方式会改为打开发布页面。",
         L10nKey::SettingsCheckUpdatesOnLaunch => "启动时检查更新",
-        L10nKey::SettingsCommandLine => "命令行",
-        L10nKey::SettingsCommandLineDesc => "把 tty7 命令加入 PATH，下次启动生效。",
         L10nKey::SettingsServer => "tty7 server",
         L10nKey::SettingsServerDesc => "让终端会话在后台持续运行。",
-        L10nKey::SettingsRestartServer => "重启 tty7 server…",
         L10nKey::SettingsAppHttpProxy => "更新代理",
         L10nKey::SettingsAppHttpProxyDesc => "仅用于 tty7 的更新检查，留空跟随系统。",
         L10nKey::SettingsAppHttpProxyInvalid => "不是有效的代理地址，该值未保存。",
-        L10nKey::SettingsMuseManualInstall => "需要手动安装",
         L10nKey::SettingsSearchAboutKeywords => {
             "关于 版本 许可证 致谢 构建 更新 检查 github about version license credits update"
         }
@@ -840,9 +665,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsSearchOptionAsMetaKeywords => {
             "Option作为Meta 修饰键 alt option meta 转义 escape macos keyboard modifier"
         }
-        L10nKey::SettingsSearchPortForwardingKeywords => {
-            "端口转发 SSH 隧道 本地 远程 动态 SOCKS 转发 port forwarding ssh tunnel local remote"
-        }
         L10nKey::SettingsSearchProgramKeywords => {
             "程序 shell 二进制 zsh bash fish nu nushell pwsh powershell 可执行文件 启动 program shell binary launch"
         }
@@ -919,9 +741,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
             "启动窗口 启动 最大化 全屏 普通 startup window launch maximized fullscreen normal"
         }
         L10nKey::SwitcherNoMatch => "没有匹配的工作区或机器。",
-        L10nKey::AddSshHost => "添加 SSH 主机…",
-        L10nKey::RestartServer => "重启 tty7 server",
-        L10nKey::OtherMachines => "其他机器",
         L10nKey::Ok => "确定",
         L10nKey::SftpNoTransfers => "还没有传输任务。",
         L10nKey::SftpPanelTitleFiles => "文件",
@@ -965,7 +784,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::ForwardTooltipTurnOff => "关闭——规则会保留",
         L10nKey::ForwardCopyError => "复制错误信息",
         L10nKey::ForwardSwitchFailed => "无法切换这条转发——{error}",
-        L10nKey::SettingsFwdEnabled => "连接时开启这条规则",
         L10nKey::ForwardLocal => "本地",
         L10nKey::ForwardRemote => "远程",
         L10nKey::ForwardDynamic => "动态",
@@ -1030,7 +848,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SshPromptTypeYesToOverride => "输入 yes 才能启用“覆盖”。",
         L10nKey::EditorCantOpen => "无法打开 {path}：{e}",
         L10nKey::EditorCantRead => "无法读取 {path}：{e}",
-        L10nKey::EditorNotUtf8 => "“{path}”不是有效的 UTF-8",
         L10nKey::EditorSaveFailed => "保存 {name} 失败",
         L10nKey::EditorUnsavedChanges => "“{name}”有未保存的更改",
         L10nKey::EditorDiscard => "放弃",
@@ -1074,22 +891,11 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::EditorDuplicateLine => "复制行",
         L10nKey::EditorDeleteLine => "删除行",
         L10nKey::EditorCopyRelativePath => "复制相对路径",
-        L10nKey::EditorGitNextChange => "转到下一处更改",
-        L10nKey::EditorGitPrevChange => "转到上一处更改",
-        L10nKey::EditorGitRevertChange => "还原此处更改",
-        L10nKey::EditorGitToggleGutter => "切换 Git 更改标记",
-        L10nKey::EditorGitPeekRevert => "还原",
-        L10nKey::EditorGitPeekSummary => "与暂存版本相比 −{removed} +{added} 行",
-        L10nKey::EditorGitPeekAddedOnly => "这些是新增的行：暂存版本中此处没有内容。",
-        L10nKey::EditorGitPeekChange => "查看更改",
-        L10nKey::EditorGitPeekKeys => "回车还原 · Esc 关闭",
         L10nKey::EditorProblemsTitle => "问题",
         L10nKey::EditorProblemsToggle => "切换问题列表",
         L10nKey::EditorProblemsNone => "打开的文件中没有问题。",
         L10nKey::EditorProblemsMore => "……另有 {n} 项",
         L10nKey::SettingsEditor => "编辑器",
-        L10nKey::SettingsEditorGitGutter => "Git 更改标记",
-        L10nKey::SettingsEditorGitGutterDesc => "在行号旁和滚动条上标出与暂存版本不同的行。",
         L10nKey::SettingsEditorLsp => "语言服务器",
         L10nKey::SettingsEditorLspDesc => {
             "为支持的文件启动语言服务器，提供错误提示、补全和跳转到定义。仅限本机文件。"
@@ -1101,9 +907,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsEditorMarkdownPreview => "以渲染形式打开 Markdown",
         L10nKey::SettingsEditorMarkdownPreviewDesc => {
             "打开 Markdown 文件时显示渲染后的预览而不是源码。"
-        }
-        L10nKey::SettingsSearchEditorGitGutterKeywords => {
-            "git 更改 标记 差异 暂存 修改 新增 删除 gutter diff"
         }
         L10nKey::SettingsSearchEditorLspKeywords => "lsp 语言服务器 诊断 错误 警告 补全 定义",
         L10nKey::SettingsSearchEditorSoftWrapKeywords => "换行 自动换行 长行 wrap",
@@ -1157,23 +960,9 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SearchLocationsNone => "未找到任何位置",
         L10nKey::LspFindReferences => "查找所有引用",
         L10nKey::PanelInfoTitle => "信息",
-        L10nKey::PanelChangesTitle => "更改",
-        L10nKey::PanelScmTitle => "更改",
         L10nKey::PanelFilesTitle => "文件",
-        L10nKey::PanelSearchTitle => "搜索",
         L10nKey::PanelNoSession => "没有活动会话。",
         L10nKey::PanelNoSessionHint => "打开一个标签页以在此处查看其 shell、目录和进程。",
-        L10nKey::PanelNoWorkingDirectory => "没有工作目录。",
-        L10nKey::PanelNoWorkingDirectoryHint => "此窗格尚未报告工作目录。",
-        L10nKey::PanelLoading => "加载中…",
-        L10nKey::PanelNotAGitRepo => "不是 git 仓库。",
-        L10nKey::PanelNotAGitRepoHint => "进入 git 仓库后，此标签页会列出未提交的变更。",
-        L10nKey::PanelInitRepo => "初始化仓库",
-        L10nKey::PanelScmStatusFailed => "无法读取 git 状态",
-        L10nKey::PanelScmStatusRetry => "重试",
-        L10nKey::PanelCopyError => "复制错误信息",
-        L10nKey::PanelNoChanges => "没有未提交的变更。",
-        L10nKey::PanelNoChangesHint => "worktree 是干净的。",
         L10nKey::PanelSessionSubtitle => "会话",
         L10nKey::PanelProcessesSubtitle => "进程",
         L10nKey::PanelProcessesTotal => "合计",
@@ -1188,104 +977,16 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::PanelPane => "面板",
         L10nKey::PanelShell => "shell",
         L10nKey::PanelSsh => "ssh",
-        L10nKey::PanelBranch => "分支",
-        L10nKey::PanelChangesRow => "变更",
         L10nKey::PanelRevealInFinder => "在访达中显示",
         L10nKey::PanelOpenFolder => "打开文件夹",
         L10nKey::PanelOpenInBrowser => "在浏览器中打开",
-        L10nKey::ScmGroupMerge => "合并冲突",
-        L10nKey::ScmGroupStaged => "暂存的更改",
-        L10nKey::ScmGroupChanges => "更改",
-        L10nKey::ScmGroupUntracked => "未跟踪",
-        L10nKey::ScmCommitPlaceholder => "说说改了什么…",
-        L10nKey::ScmCommitButton => "提交",
-        L10nKey::ScmCommitAllButton => "提交全部",
-        L10nKey::ScmCommitAmendButton => "提交（修订）",
-        L10nKey::ScmCommitAndPush => "提交并推送",
-        L10nKey::ScmCommitAndSync => "提交并同步",
-        L10nKey::ScmAmendLastCommit => "修订上一次提交",
         L10nKey::ScmCommitStaged => "提交已暂存的更改",
-        L10nKey::ScmStashAll => "全部贮藏",
-        L10nKey::ScmNothingToCommit => "没有可提交的内容",
-        L10nKey::ScmNetworkBusy => "这个仓库还有一个网络操作在进行中",
-        L10nKey::ScmCommitNeedsMessage => "先写一条提交信息",
-        L10nKey::ScmDetailFilesFailed => "无法读取文件列表",
-        L10nKey::ScmTimeNow => "刚刚",
-        L10nKey::ScmTimeMinutes => "{n}分",
-        L10nKey::ScmTimeHours => "{n}时",
-        L10nKey::ScmTimeDays => "{n}天",
         // "个月" 而不是 "月":"3月" 会被读成月份名。
-        L10nKey::ScmTimeMonths => "{n}个月",
-        L10nKey::ScmTimeYears => "{n}年",
-        L10nKey::ScmResetHardConfirm => {
-            "把分支重置到这个提交？之后的提交会从分支上消失，未提交的更改会被丢弃。"
-        }
-        L10nKey::ScmReset => "重置",
-        L10nKey::ScmChipStaged => "已暂存",
-        L10nKey::ScmStage => "暂存更改",
-        L10nKey::ScmStageAll => "暂存全部更改",
-        L10nKey::ScmUnstage => "取消暂存",
-        L10nKey::ScmUnstageAll => "取消暂存全部更改",
-        L10nKey::ScmDiscard => "放弃更改",
-        L10nKey::ScmDiscardAll => "放弃全部更改",
-        L10nKey::ScmDiscardConfirm => "放弃对 {path} 的更改？此操作无法撤销。",
-        L10nKey::ScmOpenConflict => "解决冲突",
-        L10nKey::ScmMarkResolved => "标记为已解决",
-        L10nKey::ScmUnrepresentablePath => "该路径不是合法的 UTF-8，无法传给 git，仅可查看。",
-        L10nKey::ScmPublishBranch => "发布分支",
-        L10nKey::ScmDetached => "游离头指针",
-        L10nKey::ScmPushDetached => "HEAD 游离——请先切换到一个分支再推送",
-        L10nKey::ScmPushNoCommits => "还没有可推送的提交",
-        L10nKey::ScmAmendBadge => "修订",
-        L10nKey::ScmSync => "同步更改",
-        L10nKey::ScmPush => "推送",
-        L10nKey::ScmPull => "拉取",
-        L10nKey::ScmFetch => "获取",
         L10nKey::ScmCheckoutBranch => "切换到…",
-        L10nKey::ScmCreateBranch => "新建分支…",
         L10nKey::ScmSearchBranches => "搜索分支…",
         L10nKey::ScmStashAndSwitch => "贮藏并切换",
-        L10nKey::ScmGraphTitle => "提交历史",
-        L10nKey::ScmGraphLoadMore => "加载更多",
-        L10nKey::ScmGraphFilterPlaceholder => "筛选提交…",
-        L10nKey::ScmGraphAllBranches => "全部分支",
-        L10nKey::ScmGraphEmpty => "还没有提交",
-        L10nKey::ScmGraphCurrentBranch => "当前分支",
-        L10nKey::ScmCheckoutCommit => "检出此提交",
-        L10nKey::ScmCreateBranchHere => "在此创建分支…",
-        L10nKey::ScmResetSoft => "重置（保留暂存）",
-        L10nKey::ScmResetMixed => "重置（保留工作区）",
-        L10nKey::ScmResetHard => "重置（丢弃更改）",
         L10nKey::ScmCommitDetailTitle => "提交",
-        L10nKey::ScmCopyCommitSha => "复制提交 SHA",
-        L10nKey::ScmCherryPick => "拣选提交",
-        L10nKey::ScmRevertCommit => "还原提交",
         L10nKey::ScmResetToCommit => "重置到该提交",
-        L10nKey::ScmRefresh => "刷新",
-        L10nKey::ScmBackToChanges => "返回",
-        L10nKey::ScmCommitParents => "父提交",
-        L10nKey::ScmShowMore => "展开",
-        L10nKey::ScmShowLess => "收起",
-        L10nKey::ScmCommitNotFound => "本仓库中没有这个提交。",
-        L10nKey::ScmFilterChanges => "筛选变更文件…",
-        L10nKey::ScmViewAsTree => "以树形显示",
-        L10nKey::ScmViewAsList => "以列表显示",
-        L10nKey::ScmNoMatchingChanges => "没有匹配筛选的变更文件。",
-        L10nKey::ScmTooManyChanges => "改动过多，仅显示前 {shown} 项（共 {total} 项）。",
-        L10nKey::ScmOpenChanges => "查看改动",
-        L10nKey::ScmDiscardAllConfirm => {
-            "放弃所有未暂存的改动和未跟踪的文件？已暂存的改动会保留。此操作无法撤销。"
-        }
-        L10nKey::ScmAmendConfirm => {
-            "修补上一次提交？它会被一个新提交取代，已经获取旧提交的协作者需要自行同步。"
-        }
-        L10nKey::ScmOpMerge => "合并中",
-        L10nKey::ScmOpRebase => "变基中",
-        L10nKey::ScmOpCherryPick => "拣选中",
-        L10nKey::ScmOpRevert => "还原中",
-        L10nKey::ScmOpBisect => "二分查找中",
-        L10nKey::ScmOpAm => "应用补丁中",
-        L10nKey::ScmSwitchRepository => "切换仓库",
         L10nKey::WindowStop => "停止",
         L10nKey::WindowDelete => "删除",
         L10nKey::WindowThisWorkspace => "此工作区",
@@ -1296,45 +997,12 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         }
         L10nKey::WindowStopShells => "{count} 个正在运行的 shell 将会被终止。",
         L10nKey::WindowDeleteShells => "{count} 个正在运行的 shell 将会被终止，布局也将被清除。",
-        L10nKey::DiffReading => "正在读取 diff…",
-        L10nKey::DiffNotARepo => "不是 git 仓库",
-        L10nKey::DiffReadFailed => "无法读取 worktree diff——下次刷新时重试。",
-        L10nKey::DiffWorkingTreeClean => "worktree 干净",
-        L10nKey::DiffCloseTooltip => "关闭 diff (Esc)",
         L10nKey::DiffChangedFiles => "{count} 个变更文件",
         L10nKey::DiffUntrackedCount => " · {count} 个未跟踪文件",
         L10nKey::DiffMoreFiles => "…还有 {count} 个变更文件——在终端中运行 git diff 查看。",
-        L10nKey::DiffOversizedNotice => {
-            "此 worktree 太大，渲染不动（{summary}）。每个文件都已折叠——可逐个展开，或在终端运行 git diff。"
-        }
-        L10nKey::DiffTruncatedPerFile => {
-            "diff 在 {limit} 行处截断——在终端中运行 git diff 查看其余部分。"
-        }
-        L10nKey::DiffTruncatedBudget => {
-            "内容未加载——已超出 tty7 的 diff 预算。在终端运行 git diff 查看此文件。"
-        }
-        L10nKey::DiffNoContentChanges => "内容无变化",
         L10nKey::DiffUntrackedHeader => "未跟踪文件 ({count})",
         L10nKey::DiffMoreUntracked => "…还有 {count} 个——在终端中运行 git status 查看。",
-        L10nKey::DiffLines => "{count} 行 diff",
-        L10nKey::DiffChangedLines => "{total} 行变更，在 {cap} 截断前已加载 {loaded} 行 diff",
-        L10nKey::DiffBudgetAndCap => "tty7 的预算和单文件上限",
-        L10nKey::DiffBudget => "tty7 的预算",
-        L10nKey::DiffPerFileCap => "单文件上限",
         L10nKey::DiffUntrackedSummary => "{count} 个未跟踪",
-        L10nKey::DiffViewSplit => "并排",
-        L10nKey::DiffViewUnified => "统一",
-        L10nKey::DiffCopySelection => "复制选中的行",
-        L10nKey::PendingConnecting => "正在连接 {machine}…",
-        L10nKey::PendingUnreachable => "无法连接到 {machine}",
-        L10nKey::WorktreePromptNeedsName => "worktree 需要一个名称",
-        L10nKey::WorktreePromptTitle => "新建 worktree 标签页",
-        L10nKey::WorktreePromptName => "worktree 名称",
-        L10nKey::WorktreePromptBranch => "新分支",
-        L10nKey::WorktreePromptBase => "起始分支",
-        L10nKey::WorktreePromptCreating => "正在创建…",
-        L10nKey::WorktreePromptCreate => "创建",
-        L10nKey::AppNewWorktreeFailed => "新建 worktree 失败：{error}",
         L10nKey::HomeTimeJustNow => "刚刚",
         L10nKey::HomeTimeMinutesAgo => "{count} 分钟前",
         L10nKey::HomeTimeHourAgo => "1 小时前",
@@ -1345,109 +1013,11 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::HomeTimeMonthsAgo => "{count} 个月前",
         L10nKey::HomeTimeOverYearAgo => "一年多前",
         L10nKey::HomeReopenNamed => "重新打开“{name}”",
-        L10nKey::RemoteStripDisconnected => "未连接到 {machine}",
-        L10nKey::RemoteStripConnecting => "正在连接 {machine}…",
-        L10nKey::RemoteStripReconnecting => "正在重新连接 {machine}…",
-        L10nKey::RemoteStripReconnectingAttempt => "正在重新连接 {machine}…（第 {count} 次尝试）",
-        L10nKey::RemoteStripReconnectingWhy => "正在重新连接 {machine}…（上次失败：{error}）",
-        L10nKey::RemoteStripReconnectingAttemptWhy => {
-            "正在重新连接 {machine}…（第 {count} 次尝试，上次失败：{error}）"
-        }
-        L10nKey::RemoteStripPreempted => "此工作区已在 {by} 上打开",
-        L10nKey::RemoteStripFailed => "未连接到 {machine}——{error}",
-        L10nKey::RemoteStripRouteLost => "{machine} 的连接配置已不存在，无法重连",
-        L10nKey::RemoteRouteParkedHint => {
-            "其连接配置已不存在，不会再自动重连。远端会话仍在——新建配置连上去就能在工作区列表里找回。"
-        }
-        L10nKey::RemoteNoticePreempted => "已在别处打开——输入无效",
-        L10nKey::RemoteNoticeDisconnected => "未连接——输入无效",
-        L10nKey::RemoteActionRetryNow => "立即重试",
         L10nKey::RemoteActionTakeBack => "收回",
         L10nKey::PaneLeasedBy => "正在 {by} 上使用，按它的屏幕尺寸显示",
-        L10nKey::RemoteActionConnect => "连接",
-        L10nKey::RemoteActionRetry => "重试",
-        L10nKey::RemoteActionRemoveEntry => "移除条目",
-        L10nKey::RemoteNoConnectionDetails => {
-            "此窗口是 {machine} 上的工作区，但 tty7 没有它的连接信息了——检查其 SSH 配置或 ~/.ssh/config 条目是否还在。"
-        }
-        L10nKey::RemoteThisComputer => "本机",
-        L10nKey::RemoteProfileGone => "已删除的配置",
-        L10nKey::RemoteRestartTitle => "重启“{machine}”上的 tty7 server？",
-        L10nKey::RemoteRestartBody => {
-            "这会结束 {machine} 上的所有 shell，包括此窗口没显示的。工作区和布局会保留，并以全新的 shell 恢复。"
-        }
-        L10nKey::RemoteReplaceBody => {
-            "tty7 会在 {machine} 上安装匹配的 server 并启动它。\n\
-             \n\
-             {machine} 上运行的所有会话都会结束，包括此窗口未连接的会话。"
-        }
-        L10nKey::RemoteRestartFailedTitle => "“{machine}”上的 tty7 server 未被重启",
-        L10nKey::RemoteRestartFailedBody => {
-            "{error}\n\
-             \n\
-             那里仍在运行的会话用的还是旧版本。如果它们已经结束，重新连接就会启动此版本的 server。"
-        }
-        L10nKey::RemoteHostUnreachable => "无法连接到 {machine}：{error}",
-        L10nKey::RemoteInstallTitle => "在“{machine}”上安装 tty7 server？",
-        L10nKey::RemoteInstallDetail => {
-            "tty7 会将其 server 二进制文件写入 {machine}，以便本机可以在那里托管\
-             工作区。{machine} 上的其他内容不会被修改，也不会使用 sudo。\n\
-             \n\
-             {path_label}\u{2003}{path}\n\
-             {version_label}\u{2003}{version}\n\
-             {size_label}\u{2003}{size}\n\
-             {from_label}\u{2003}{from}\n\
-             {sha_label}\u{2003}{sha256}\n\
-             \n\
-             {silent_upgrades}"
-        }
-        L10nKey::RemoteInstallPathLabel => "路径",
-        L10nKey::RemoteInstallVersionLabel => "版本",
-        L10nKey::RemoteInstallSizeLabel => "大小",
-        L10nKey::RemoteInstallFromLabel => "来源",
         L10nKey::RemoteInstallShaLabel => "SHA-256",
-        L10nKey::RemoteInstallSilentUpgrades => "此后在该机器上的升级将静默安装。",
-        L10nKey::RemoteInstallBytes => "字节",
-        L10nKey::RemoteMismatchTitle => "更新“{machine}”上的 tty7 server？",
-        L10nKey::RemoteMismatchDetail => {
-            "{machine} 上正在运行的 server（{running}）与此客户端（{wanted}）的协议不兼容。匹配的 server 已经安装，但你的会话仍在当前运行的 server 上。\n\n{replace_server}\u{2003}换成 {wanted}，并结束它托管的所有会话。\n{cancel}\u{2003}保持 {machine} 现状。此窗口不会连接。"
-        }
-        L10nKey::RemoteMismatchReplaceServer => "更新 server",
-        L10nKey::RemoteMismatchDowngradeServer => "替换 server",
-        L10nKey::RemoteMismatchUnknownBuild => "未知构建",
-        L10nKey::RemoteMismatchUnknownBuildFromExe => "未知构建（来自 {exe}）",
-        L10nKey::RemoteServerOutdated => {
-            "{machine} 上的 tty7 server 太旧（{build}），当前这份 tty7 连不上它。\
-             更新它才能连接。"
-        }
-        L10nKey::RemoteServerTooNew => {
-            "{machine} 上的 tty7 server（{build}）比当前这份 tty7 还新。\
-             请更新本机的 tty7，或把那边的 server 替换成匹配的版本。"
-        }
-        L10nKey::RemoteDaemonStartFailed => "无法启动 tty7 本地 server：{error}",
-        L10nKey::RemoteDaemonUnreachable => "无法连接到 tty7 本地 server：{error}",
-        L10nKey::RemoteDaemonTooOld => {
-            "本机的 tty7 本地 server 版本较旧，无法重启 {machine} 上的 server。请退出 tty7（这会停止本地 server）再打开，然后重试。"
-        }
-        L10nKey::RemoteProfileMissing => "该已保存的 SSH 主机配置已不存在",
-        L10nKey::RemoteAliasMissing => "“{alias}”已不再位于 ~/.ssh/config 中",
-        L10nKey::RemoteWslNoSsh => "WSL 工作区没有 SSH 连接",
-        L10nKey::RemoteLocalStdioNoSsh => "本地 --stdio 工作区没有 SSH 连接",
-        L10nKey::RemoteHostNotTty7 => "{machine} 已响应，但它不是 tty7 server：{error}",
-        L10nKey::RemoteWorkspaceListFailed => "已连接到 {machine}，但其工作区列表获取失败：{error}",
-        L10nKey::RemoteServerRestartFailed => "无法重启 {machine} 上的 tty7 server：{error}",
-        L10nKey::RemoteNoRouteToHost => "tty7 已无法到达 {machine}",
-        L10nKey::RemoteMachineTreeUnexpectedReply => "获取机器树时收到意外响应：{reply}",
-        L10nKey::RemoteMismatchVersionFromExe => "{version}（来自 {exe}）",
-        L10nKey::SwitcherThisComputer => "本机",
-        L10nKey::SwitcherStartingServer => "正在启动 tty7 server…",
-        L10nKey::SwitcherDownloadingServerWithTotal => "正在下载 tty7 server… {done} / {total}",
-        L10nKey::SwitcherDownloadingServerNoTotal => "正在下载 tty7 server… {done}",
-        L10nKey::SwitcherCopyingServer => "正在复制 tty7 server… {done} / {total}",
         L10nKey::SwitcherThisWindow => "当前窗口",
         L10nKey::SwitcherOpen => "已打开",
-        L10nKey::SwitcherOffline => "离线",
-        L10nKey::SwitcherDisconnect => "断开连接",
         L10nKey::SwitcherEditHost => "编辑主机…",
         L10nKey::SwitcherSaveAsHost => "保存为 SSH 主机…",
         L10nKey::SshSaveDroppedJumpHost => "未导入跳板机设置：跳板机必须是另一个已保存的主机。",
@@ -1456,9 +1026,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SwitcherPickAWorkspace => "选一个工作区查看它的标签页。",
         L10nKey::SwitcherNoTabs => "这个工作区没有标签页。",
         L10nKey::SwitcherNoTabMatch => "没有匹配的标签页。",
-        L10nKey::SwitcherTabsAfterOpening => "打开这个工作区后才能看到它的标签页。",
-        L10nKey::SwitcherOpenToManage => "打开这个工作区后才能重命名或停止它。",
-        L10nKey::SwitcherConnectToUse => "连接这台机器后才能在上面新建工作区。",
         L10nKey::SwitcherOrphanPanes => "后台窗格——仍在运行、但不属于任何窗口的 shell：",
         L10nKey::SwitcherTabCount => "{n} 个标签页",
         L10nKey::SwitcherTabCountOne => "1 个标签页",
@@ -1472,13 +1039,10 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::PanelSearchInContents => "文件内容",
         L10nKey::SwitcherHintNewWindow => "新窗口",
         L10nKey::SwitcherLocalHost => "本机",
-        L10nKey::SwitcherConnectingTo => "正在连接 {machine}…",
         L10nKey::SwitcherFormName => "名字",
-        L10nKey::SwitcherFormHost => "主机",
         L10nKey::SwitcherFormNamePlaceholder => "工作区名称",
         L10nKey::SwitcherFormBack => "返回",
         L10nKey::SwitcherFormCreate => "创建",
-        L10nKey::SwitcherFormPickHint => "↑↓ 选择 · Enter 确定 · Esc 收起",
         L10nKey::SshPromptPasswordFor => "{user}@{host} 的密码",
         L10nKey::SshPromptPassphraseFor => "{key_path} 的口令",
         L10nKey::SshPromptTwoFactor => "双因素认证",
@@ -1488,7 +1052,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SshPromptConnect => "连接",
         L10nKey::SshPromptUnlock => "解锁",
         L10nKey::SshPromptSubmit => "提交",
-        L10nKey::GitOpFailed => "git {op} 失败",
         L10nKey::IoDenied => "没有权限。",
         L10nKey::IoGone => "文件或目录已不存在。",
         L10nKey::IoNoSpace => "磁盘没有空间了。",
@@ -1507,8 +1070,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdGroupApplication => "应用",
         L10nKey::CmdNewTab => "新标签页",
         L10nKey::CmdNewWindow => "新建窗口",
-        L10nKey::CmdNewWorktreeTab => "新建 worktree 标签页…",
-        L10nKey::CmdNewWorktreeTabSubtitle => "在全新分支上独立检出",
         L10nKey::CmdNewGroup => "新建分组",
         L10nKey::CmdNewGroupSubtitle => "在侧栏新建一个空的固定分组",
         L10nKey::CmdOpenFolderAsGroup => "将文件夹作为分组打开…",
@@ -1538,7 +1099,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdCopyWorkingDirectory => "复制工作目录",
         L10nKey::CmdCopyPaneAddress => "复制面板地址",
         L10nKey::CmdCopyPaneAddressSubtitle => "当前面板的 %id，可直接用于 tty7 send/capture",
-        L10nKey::CmdMarkTabAsUnread => "将标签页标记为未读",
         L10nKey::CmdHibernateTab => "休眠标签页",
         L10nKey::CmdHibernateTabSubtitle => "停止其中的进程以释放内存，选中即可唤醒",
         L10nKey::CmdClosePaneTab => "关闭窗格/标签页",
@@ -1562,14 +1122,12 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdTabBarMoveToTop => "标签栏：移到顶部",
         L10nKey::CmdTabBarMoveToLeftSidebar => "标签栏：移到左侧边栏",
         L10nKey::CmdRightPanelInfo => "右侧面板：信息",
-        L10nKey::CmdRightPanelChanges => "右侧面板：变更",
         L10nKey::CmdRightPanelFiles => "右侧面板：文件",
         L10nKey::CmdRightPanelSearch => "右侧面板：搜索",
         L10nKey::CmdChangeTheme => "更改主题…",
         L10nKey::CmdResetFontSize => "重置字号",
         L10nKey::CmdEnterFullScreen => "进入全屏",
         L10nKey::CmdClearScrollback => "清除回滚内容",
-        L10nKey::CmdToggleDiffViewMode => "切换统一 / 并排差异视图",
         L10nKey::CmdDocumentDock => "文档：停靠在终端旁",
         L10nKey::CmdDocumentFill => "文档：铺满窗口",
         L10nKey::CmdToggleDocumentFill => "切换文档铺满 / 停靠",
@@ -1584,19 +1142,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdEditorTrimTrailingWhitespace => "文档：删除行尾空白",
         L10nKey::CmdEditorJoinLines => "文档：合并行",
         L10nKey::CmdEditorRemoveSurroundingBrackets => "文档：删除外层括号",
-        L10nKey::CmdGitCommit => "Git：提交",
-        L10nKey::CmdGitStageAll => "Git：暂存全部更改",
-        L10nKey::CmdGitUnstageAll => "Git：取消暂存全部更改",
-        L10nKey::CmdGitDiscardAll => "Git：放弃全部更改",
-        L10nKey::CmdGitDiscardAllSubtitle => "丢弃工作区里所有未提交的更改。",
-        L10nKey::CmdGitCheckoutTo => "Git：切换到…",
-        L10nKey::CmdGitCreateBranch => "Git：新建分支…",
-        L10nKey::CmdGitSync => "Git：同步",
-        L10nKey::CmdGitSyncSubtitle => "先拉取，再推送。",
-        L10nKey::CmdGitPush => "Git：推送",
-        L10nKey::CmdGitPull => "Git：拉取",
-        L10nKey::CmdGitFetch => "Git：获取",
-        L10nKey::CmdGitToggleGraph => "Git：显示 / 隐藏提交历史",
         L10nKey::CmdFindInTerminal => "在终端中查找…",
         L10nKey::CmdFindNext => "查找下一个",
         L10nKey::CmdFindPrevious => "查找上一个",
@@ -1620,34 +1165,11 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdDocumentation => "文档",
         L10nKey::CmdJoinDiscord => "加入 Discord",
         L10nKey::CmdReportIssue => "报告问题…",
-        L10nKey::CmdRestartServer => "重启 tty7 server…",
-        L10nKey::CmdRestartServerSubtitle => "结束所有运行中的 shell；保留布局",
         L10nKey::CmdQuitTty7 => "退出 tty7",
         L10nKey::CmdQuitTty7Subtitle => "停止服务；结束所有运行中的 shell",
         L10nKey::CmdQuickConnect => "连接到“{target}”",
         L10nKey::CmdQuickConnectSaveProfile => "将“{target}”保存为主机配置…",
         L10nKey::CmdRecent => "最近使用",
-        L10nKey::AppRestartServerTitle => "重启 tty7 server？",
-        L10nKey::AppRestartServerFailed => "无法重启 tty7 server：{error}",
-        L10nKey::AppRestartDaemonMismatchDetail => {
-            "tty7 server 的协议为 {protocol}（构建 v{build}），此应用为 {ours}，无法获取标签页。\n\n退出：什么都不变，tty7 server 和 shell 继续运行。\n重启：标签页会以全新的 shell 恢复，当前运行的程序会被终止。"
-        }
-        L10nKey::AppRestartServerDialectDetail => {
-            "tty7 server 的控制协议版本为 v{dialect}（构建 v{build}），此应用为 v{ours}，版本不匹配，每个窗口都会打开为空。\n\n退出：什么都不变，tty7 server 和 shell 继续运行。\n重启：标签页会以全新的 shell 恢复，当前运行的程序会被终止。"
-        }
-        L10nKey::AppRestartServerDialectNewerDetail => {
-            "tty7 server 的控制协议版本为 v{dialect}（构建 v{build}），此应用为 v{ours}，版本不匹配，每个窗口都会打开为空。\n\n退出并安装更新的版本（推荐）：所有 shell 都会保留。\n重启：标签页会以全新的 shell 恢复，当前运行的程序会被终止。"
-        }
-        L10nKey::AppRestartServerOldDetail => {
-            "当前运行的 tty7 server 版本过旧，不支持版本握手，此应用无法判断它的协议版本。\n\n退出：什么都不变，tty7 server 和 shell 继续运行。\n重启：标签页会以全新的 shell 恢复，当前运行的程序会被终止。"
-        }
-        L10nKey::AppRestart => "重启",
-        L10nKey::AppRestartServerNoServer => {
-            "{label} 没有自己的 tty7 server 可重启——它是本机通过 --stdio 运行的程序。请改为停止其工作区。"
-        }
-        L10nKey::AppRestartServerBody => {
-            "这会结束本机上所有 shell。标签页和布局会保留，并以全新的 shell 重新打开。"
-        }
         L10nKey::ConfigQuarantinedStartup => {
             "config.json 无法解析。tty7 正以默认设置运行，原内容已保留为旁边的 config.json.corrupt。修好后会自动重载；在此之前，设置里的更改不会保存。"
         }
@@ -1660,14 +1182,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::ConfigUnreadableReload => {
             "config.json 读取失败。tty7 保留了当前在用的设置，文件也原样保留。修好权限或内容后会自动重载；在此之前保存设置会覆盖它。"
         }
-        L10nKey::AppWorktreeRemoveDetailDirty => {
-            "位于 {path} 的已关闭标签页的 worktree 有未提交的变更。删除前会先存到 refs/tty7/trash/{name}。"
-        }
-        L10nKey::AppWorktreeRemoveDetailClean => "位于 {path} 的已关闭标签页的 worktree 是干净的。",
-        L10nKey::AppWorktreeRemoveTitle => "删除 worktree“{branch}”？",
-        L10nKey::AppWorktreeDiscardAndRemove => "放弃变更并删除",
-        L10nKey::AppWorktreeRemove => "删除 worktree",
-        L10nKey::AppWorktreeKeep => "保留",
         L10nKey::AppReopenTabFailed => "无法重新打开标签页：没有启动终端",
         L10nKey::AppOpenTerminalFailed => "无法打开终端：{error}",
         L10nKey::AppTabsNotRestored => "上次的 {count} 个标签页没能重新打开",
@@ -1680,36 +1194,8 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::AppSshReconnectFailed => "SSH 重新连接失败：{error}",
         L10nKey::AppSplitPaneFailed => "无法拆分窗格：{error}",
         L10nKey::PaneDragHandleTooltip => "拖动可把这个窗格挪到别处",
-        L10nKey::AppWorktreeRemoved => "已删除 worktree“{branch}”",
-        L10nKey::AppWorktreeRemoveFailed => "删除 worktree 失败：{error}",
-        L10nKey::WorktreePromptSetup => "先运行 .tty7/setup",
-        L10nKey::WorktreePromptSetupHint => {
-            "没有 .tty7/setup。加一个，新 worktree 就会先运行 `{command}`"
-        }
-        L10nKey::AppWorktreeSetupTitle => "运行这个仓库的 setup 脚本？",
-        L10nKey::AppWorktreeSetupDetail => {
-            "{path} 会在新标签页里最先运行。只在信任这个仓库时批准；脚本内容一变，tty7 会再问一次。"
-        }
-        L10nKey::AppWorktreeSetupRun => "运行",
-        L10nKey::AppWorktreeSetupSkip => "跳过",
-        L10nKey::AppWorktreeNotCarried => "未按 .worktreeinclude 复制：{paths}",
-        L10nKey::AppWorktreeRemovedBranchKept => {
-            "已删除 worktree；分支“{branch}”有未合并的提交，已保留"
-        }
-        L10nKey::AppForkNoCommand => "tty7 没有用于 {name} 的 fork 命令",
-        L10nKey::AppForkLocalOnly => "无法在 SSH 或 WSL 会话里 fork {name} 会话",
-        L10nKey::AppForkNoSessionId => {
-            "tty7 尚未在此窗格中看到 {name} 的会话 ID，请在“设置 → 集成”中安装其 hook"
-        }
-        L10nKey::AppForkSessionIdNotToken => "{name} 的会话 ID 格式异常（不是单个连续字符串）",
-        L10nKey::AppForkMidTurn => "{name} 正在处理中——fork 不会包含进行中的这一轮",
-        L10nKey::AppTabNoWorkingDirectory => "此标签页还没有工作目录",
-        L10nKey::AppNothingSelected => "未选择任何内容——请先选择一些终端输出。",
-        L10nKey::AppPaneNoKnownDirectory => "此窗格没有已知的目录。",
-        L10nKey::AppNoUncommittedChanges => "{cwd} 中没有未提交的更改（或不是 git 仓库）。",
         L10nKey::AppCmdShellTitle => "Shell：{title}",
         L10nKey::AppPlaceholderDescription => "描述",
-        L10nKey::AppPlaceholderSshQuickConnect => "user@host  或  user@host:port",
         L10nKey::AppPlaceholderLoginShell => "登录 shell",
         L10nKey::AppPlaceholderNone => "无",
         L10nKey::AppPlaceholderOpenInDefaultApp => "在默认应用中打开",
@@ -1747,19 +1233,10 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::AppSshParseBadHost => "无法解析主机“{host}”",
         L10nKey::AppMenuMinimize => "最小化",
         L10nKey::AppMenuZoom => "缩放",
-        L10nKey::SwitcherStatusRestarting => "正在重启…",
-        L10nKey::SwitcherStatusInstalling => "正在安装…",
-        L10nKey::SwitcherStatusConnecting => "正在连接…",
-        L10nKey::SwitcherStatusConnectFailed => "连接失败",
-        L10nKey::SwitcherStatusNotConnected => "未连接",
-        L10nKey::SwitcherStatusReconnecting => "正在重连…",
-        L10nKey::SwitcherStatusTakenOver => "已被接管",
         L10nKey::SettingsFontDefault => "默认（匹配主字体）",
         L10nKey::SettingsUiFontDefault => "默认（系统界面字体）",
         L10nKey::ForwardDescriptionPlaceholder => "用途说明",
         L10nKey::SettingsShellDefaultLoginShell => "你的登录 shell",
-        L10nKey::SettingsShellDetected => "tty7 检测到的 shell",
-        L10nKey::SftpErrorUnexpectedReply => "意外回复：{reply}",
         L10nKey::SftpErrorUnsafeRemoteName => "拒绝不安全的远程名称 {name}",
         L10nKey::SftpErrorNoFreeLocalName => {
             "下载目录里 {name} 已无可用名称——请先移走或删除旧的副本"
@@ -1768,15 +1245,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SftpReplaceBody => "{names} 在这个文件夹里已经存在，上传会覆盖它们。",
         L10nKey::Replace => "覆盖",
         L10nKey::SftpErrorInvalidOctalMode => "无效的八进制模式",
-        L10nKey::SettingsDaemonStaleDescInPlace => {
-            "tty7 已更新。server 可原地替换，shell 不受影响；只有内置 SSH 的窗格会断开。"
-        }
-        L10nKey::AppRestartServerAfterUpdateDetail => {
-            "tty7 已更新到 {ours}，但 server 仍在运行 {build}。它可以原地更新到当前版本并保留 shell，但用 tty7 内置 SSH 客户端的窗格会断开。现在更新，或稍后在设置中进行。"
-        }
-        L10nKey::AppRestartServerBodyInPlace => {
-            "tty7 server 会原地更新到当前版本：shell 继续运行，窗口稍后自动重连。用 tty7 内置 SSH 客户端的窗格除外——那些连接会断开，需要重新打开。"
-        }
         L10nKey::PaneRestoredScreenBanner => {
             "已恢复的画面：下面是新的 shell，上面的内容都已不在运行"
         }
@@ -1788,7 +1256,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::IntegrationNoticeNotEngaged => {
             "此窗格的 tty7 shell 集成没生效，内联补全和 Ctrl+R 菜单不可用。常见原因：用自己参数启动的 shell、PTY 包装器，或不受支持的 shell。"
         }
-        L10nKey::PaneTitleDisconnected => "{title} — 已断开",
         L10nKey::PaneTitleProcessExited => "{title} — 进程已退出",
         L10nKey::LoopbackForwardFailed => "无法转发 :{port}——{error}",
         L10nKey::CursorShapeBlock => "块状",
@@ -1798,19 +1265,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::PaletteTryDifferentSearch => "换个关键词试试。",
         L10nKey::CompletionListingRemote => "正在列出远程目录…",
         L10nKey::CompletionRemoteListingFailed => "远程目录列表失败——{error}",
-        L10nKey::CmdUpdateLocalServer => "更新本机的 tty7 server…",
-        L10nKey::CmdUpdateLocalServerSubtitle => "重启到当前应用的版本",
-        L10nKey::CmdUpdateRemoteServer => "更新“{machine}”上的 tty7 server…",
-        L10nKey::CmdUpdateRemoteServerSubtitle => {
-            "在那台机器上重新安装当前版本的 server；结束其上所有会话"
-        }
-        L10nKey::AppLocalServerAlreadyCurrent => "本机的 tty7 server 已经是当前版本（{build}）。",
-        L10nKey::RemoteUpdateBody => {
-            "tty7 会在 {machine} 上安装当前版本的 server（即使那里的 server 版本号相同也会覆盖），然后重启它。\n\n{machine} 上运行的所有会话都会结束，包括此窗口未连接的会话。"
-        }
-        L10nKey::RemoteUpdateNeedsLocalServer => {
-            "本机的 tty7 server 版本过旧，无法更新 {machine} 上的 server。请先更新本机的 server，再重试。"
-        }
         L10nKey::PanelMoreChangedFiles => "…还有 {count} 个变更文件——运行 git diff 查看。",
         L10nKey::ScmFilesChanged => "{count} 个文件改动",
         L10nKey::ScmStagedFileCount => "已暂存 {count} 个文件",
@@ -1829,15 +1283,11 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::AppMenuHelp => "帮助",
         L10nKey::AppMenuNewTab => "新标签页",
         L10nKey::AppMenuNewWorkspace => "新工作区…",
-        L10nKey::AppMenuNewWorktreeTab => "新 worktree 标签页…",
         L10nKey::AppMenuSplitRight => "向右分屏",
-        L10nKey::AppMenuSplitLeft => "向左分屏",
         L10nKey::AppMenuSplitDown => "向下分屏",
-        L10nKey::AppMenuSplitUp => "向上分屏",
         L10nKey::AppMenuRenameTab => "重命名标签页…",
         L10nKey::AppMenuCopyWorkingDirectory => "复制工作目录",
         L10nKey::AppMenuCopyPaneAddress => "复制面板地址",
-        L10nKey::AppMenuForkSession => "Fork 会话",
         L10nKey::AppMenuClosePaneTab => "关闭",
         L10nKey::AppMenuCloseOtherTabs => "关闭其他标签页",
         L10nKey::AppMenuCloseTabsRight => "关闭右侧标签页",
@@ -1876,13 +1326,11 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::AppMenuKeyboardShortcuts => "快捷键",
         L10nKey::AppMenuJoinDiscord => "加入 Discord",
         L10nKey::AppMenuReportIssue => "报告问题…",
-        L10nKey::AppMenuRestartServer => "重启 tty7 server…",
         L10nKey::WindowUntitled => "未命名",
         L10nKey::TrayShowTty7 => "显示 tty7",
         L10nKey::TrayNotifications => "通知",
         L10nKey::NotifyCommandFinished => "命令运行完成，用时 {secs} 秒",
         L10nKey::NotifyCommandFinishedWithCommand => "{command} 已完成，用时 {secs} 秒",
-        L10nKey::NotifyTurnFinished => "本轮已完成",
         L10nKey::TabTooltipMore => "更多",
         L10nKey::TabTooltipShowSidebar => "显示侧栏",
         L10nKey::TabTooltipHideSidebar => "隐藏侧栏",
@@ -1916,12 +1364,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::TabContextCloseTab => "关闭标签页",
         L10nKey::TerminalContextClear => "清屏",
         L10nKey::TabContextCloseTabsBelow => "关闭下方标签页",
-        L10nKey::AppMenuEnterFullscreen => "进入全屏",
-        L10nKey::HomeTimeOverWeekAgo => "一周多前",
-        L10nKey::Search => "搜索",
-        L10nKey::SettingsDaemonStaleRestart => "重启 tty7 server",
-        L10nKey::SettingsNoneLower => "无",
-        L10nKey::SettingsSearchCommandLineToolTitle => "命令行工具",
         L10nKey::TabContextHibernate => "休眠",
         L10nKey::TabContextWake => "唤醒",
         L10nKey::TabTooltipAsleep => "已休眠，选中即可唤醒",

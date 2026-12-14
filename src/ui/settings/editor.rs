@@ -50,7 +50,6 @@ impl Tty7App {
             Some(t(L10nKey::SettingsEditor)),
             None,
             [
-
                 self.settings_row(
                     t(L10nKey::SettingsEditorLsp),
                     t(L10nKey::SettingsEditorLspDesc),

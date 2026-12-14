@@ -10,9 +10,8 @@ use std::time::Duration;
 use crate::core::machine::{self, MachineStore};
 use crate::daemon::control::{
     CONTROL_VERSION, ControlClientMsg, ControlEvent, ControlHello, ControlHelloOk, ControlReply,
-    ControlRequest, ControlServerMsg, LinkShutdown,
-    ReplyOk, ServerStatus, WATCH_BURST_CAP, WireError, WireErrorKind,
-    WorkspaceId, feature, server_started,
+    ControlRequest, ControlServerMsg, LinkShutdown, ReplyOk, ServerStatus, WATCH_BURST_CAP,
+    WireError, WireErrorKind, WorkspaceId, feature, server_started,
 };
 use crate::daemon::duplex::{Duplex, Halves};
 use crate::daemon::protocol::PaneInfo;
@@ -117,7 +116,6 @@ impl AttachRegistry {
             self.unregister_gui(conn);
         }
     }
-
 }
 
 pub fn serve<D: Duplex>(link: D, host: SharedHost) -> io::Result<()> {
@@ -997,7 +995,10 @@ fn spawn_layout_forwarder(
                     }
                     continue;
                 }
-                let event = ControlEvent::Layout { workspace, delta };
+                let event = ControlEvent::Layout {
+                    workspace,
+                    delta: Box::new(delta),
+                };
                 if sink.send(&ControlServerMsg::Event(event)).is_err() {
                     return;
                 }
@@ -1393,17 +1394,17 @@ mod wsock {
         // whether the daemon that wrote the port is still alive —when it is
         // gone the port cannot hold a live control server, and the bind below
         // simply overwrites the stale file.
-        if !crate::daemon::spawn::recorded_daemon_is_dead() {
-            if let Ok(live) = transport::connect_endpoint(CONTROL_PORT_FILE) {
-                drop(live);
-                return Err(io::Error::new(
-                    io::ErrorKind::AddrInUse,
-                    format!(
-                        "a control server is already listening at {}",
-                        transport::endpoint_display_named(CONTROL_PORT_FILE)
-                    ),
-                ));
-            }
+        if !crate::daemon::spawn::recorded_daemon_is_dead()
+            && let Ok(live) = transport::connect_endpoint(CONTROL_PORT_FILE)
+        {
+            drop(live);
+            return Err(io::Error::new(
+                io::ErrorKind::AddrInUse,
+                format!(
+                    "a control server is already listening at {}",
+                    transport::endpoint_display_named(CONTROL_PORT_FILE)
+                ),
+            ));
         }
         let (listener, token) =
             transport::bind_endpoint(CONTROL_PORT_FILE).map_err(io::Error::other)?;
@@ -3106,5 +3107,4 @@ mod tests {
             other => panic!("expected the post-resync delta, got {other:?}"),
         }
     }
-
 }

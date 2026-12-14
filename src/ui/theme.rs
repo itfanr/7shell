@@ -702,7 +702,7 @@ pub(crate) fn apply_theme(mut window: Option<&mut Window>, cx: &mut App) {
         }
     }
 
-    Theme::change(mode, window.as_deref_mut(), cx);
+    Theme::change(mode, window, cx);
     cx.set_global(active);
     cx.set_global(presets::ActiveBackground {
         fill: theme.background.clone(),
@@ -940,7 +940,7 @@ pub(crate) fn apply_theme(mut window: Option<&mut Window>, cx: &mut App) {
     // it would wash out that panel. The workspace sidebar/right-panel
     // surfaces get their translucent variant at render time instead —
     // see `workspace_surface_color`.
-    t.sidebar = sidebar_bg.into();
+    t.sidebar = sidebar_bg;
     t.tokens.sidebar = sidebar_bg.into();
     // The lighter tier: every `sidebar_border` site is a pane meeting another
     // pane, and both already carry their own fill. See `Neutrals`.
@@ -1088,6 +1088,16 @@ fn sync_native_appearance(dark: Option<bool>) {
 
 #[cfg(not(target_os = "macos"))]
 fn sync_native_appearance(_dark: Option<bool>) {}
+
+/// The text view's style for rendered Markdown, wherever tty7 shows it.
+///
+/// Inline `code` gets a faint neutral fill. The text view's own default is the
+/// theme's `accent`, which tty7 also paints selection with, so every code span
+/// read as selected text.
+pub(crate) fn markdown_style(cx: &gpui::App) -> gpui_component::text::TextViewStyle {
+    gpui_component::text::TextViewStyle::default()
+        .inline_code_background(cx.theme().foreground.opacity(0.08))
+}
 
 #[cfg(test)]
 mod tests {
@@ -1392,14 +1402,4 @@ mod tests {
             &[WindowBackdrop::Auto, WindowBackdrop::Off]
         );
     }
-}
-
-/// The text view's style for rendered Markdown, wherever tty7 shows it.
-///
-/// Inline `code` gets a faint neutral fill. The text view's own default is the
-/// theme's `accent`, which tty7 also paints selection with, so every code span
-/// read as selected text.
-pub(crate) fn markdown_style(cx: &gpui::App) -> gpui_component::text::TextViewStyle {
-    gpui_component::text::TextViewStyle::default()
-        .inline_code_background(cx.theme().foreground.opacity(0.08))
 }

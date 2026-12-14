@@ -5,12 +5,12 @@ description: "Whole workspaces hosted on another machine — files, repos, panes
 
 An SSH pane runs one shell on a remote machine. A **remote workspace** goes
 further: tty7 runs a server on the far machine, and the whole workbench points
-at it. Tabs, splits, the file tree, the git panel, the diff overlay, the process
+at it. Tabs, splits, the file tree, the process
 list — all of it is the remote machine's, rendered here.
 
 Nothing is synced or copied. The repository stays where it is.
 
-<Frame caption="A remote workspace: repos, branches, and changes from the far machine">
+<Frame caption="A remote workspace: files and panes from the far machine">
   <img src="/images/remote-workspace.webp" alt="A remote workspace in tty7" />
 </Frame>
 
@@ -116,24 +116,8 @@ Two dialogs you may meet:
 
 ## What a remote pane cannot do
 
-- **Fork an agent session.** The fork command would run against the *local*
-  agent, so tty7 does not offer it.
 - **Move very large files through the Files panel.** Drag a file onto the tree
   to upload it; right-click a file → **Download** to copy it into this machine's
   Downloads folder (numbered, never overwritten, as in [SFTP](/remote/sftp)).
   Both directions are capped at what one control frame can carry, about 63 MB;
   past that the panel says so and points you at SFTP, `scp` or `rsync`.
-
-## From the CLI
-
-```bash
-tty7 machine ls              # this machine plus every link the server holds
-tty7 -m devbox ls            # route any command to a linked machine
-tty7 -m devbox run -- cargo test
-```
-
-`-m` matches the full link key (`me@devbox:22`) or just the host. It uses a link
-the local server *already* holds — it will not dial a fresh connection, and it
-says so rather than guessing. Connect from the switcher first.
-
-[CLI overview →](/cli/overview)

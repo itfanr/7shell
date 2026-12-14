@@ -155,9 +155,7 @@ pub mod feature {
     pub const CLOSED_TABS: &str = "closed-tabs";
 }
 
-pub use crate::host::{
-    ContentLimits, ContentQuery, ContentResults, Entry, MTime, Meta, SearchHit,
-};
+pub use crate::host::{ContentLimits, ContentQuery, ContentResults, Entry, MTime, Meta, SearchHit};
 
 pub use crate::core::shells::{DetectedShell, ShellInventory};
 
@@ -612,7 +610,7 @@ pub enum ControlEvent {
     },
     Layout {
         workspace: String,
-        delta: LayoutDelta,
+        delta: Box<LayoutDelta>,
     },
     LayoutResync,
 }

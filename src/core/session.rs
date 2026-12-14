@@ -175,7 +175,7 @@ mod tests {
     #[gpui::test]
     fn restore_one_keeps_one_window_and_reports_the_rest(cx: &mut gpui::TestAppContext) {
         // `restore_one` saves, and a test has no business writing the real views.
-        let _ = tty7_core::core::config::set_config_dir(
+        tty7_core::core::config::set_config_dir(
             std::env::temp_dir().join(format!("tty7-session-test-{}", std::process::id())),
         );
         cx.update(|cx| {
@@ -209,7 +209,7 @@ mod tests {
         cx: &mut gpui::TestAppContext,
     ) {
         // `claim` saves, and a test has no business writing the real views.
-        let _ = tty7_core::core::config::set_config_dir(
+        tty7_core::core::config::set_config_dir(
             std::env::temp_dir().join(format!("tty7-session-test-{}", std::process::id())),
         );
         cx.update(|cx| {

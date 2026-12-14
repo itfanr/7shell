@@ -546,17 +546,15 @@ impl Tty7App {
                     .gap(px(8.))
                     .child(control),
             );
-        if capture {
-            if let Some(entry) = entry {
-                self.active_settings()
-                    .unwrap()
-                    .search_rows
-                    .borrow_mut()
-                    .as_mut()
-                    .unwrap()
-                    .push((entry.title, row.into_any_element()));
-                return div().id("captured-setting");
-            }
+        if capture && let Some(entry) = entry {
+            self.active_settings()
+                .unwrap()
+                .search_rows
+                .borrow_mut()
+                .as_mut()
+                .unwrap()
+                .push((entry.title, row.into_any_element()));
+            return div().id("captured-setting");
         }
         row
     }

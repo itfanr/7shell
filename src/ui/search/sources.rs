@@ -896,5 +896,4 @@ mod tests {
             assert_eq!(item.note.as_deref(), Some("line 120"));
         });
     }
-
 }

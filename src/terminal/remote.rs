@@ -539,6 +539,7 @@ impl RemoteTerminal {
         )
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn spawn_on(
         route: &PaneRoute,
         size: TermSize,
@@ -571,9 +572,7 @@ impl RemoteTerminal {
                         )
                     })
             }
-            Err(first_err)
-                if daemon_disconnected_before_spawn_reply(&first_err) =>
-            {
+            Err(first_err) if daemon_disconnected_before_spawn_reply(&first_err) => {
                 log::warn!(
                     "spawn connection ended before reply; probing daemon without forcing a restart: {first_err:#}"
                 );
@@ -1958,10 +1957,10 @@ impl RemoteTerminal {
 
     pub fn take_auth_banner(&self) -> Option<String> {
         let mut q = self.auth_prompts.lock().ok()?;
-        if matches!(q.front(), Some((_, AuthPromptKind::Banner { .. }))) {
-            if let Some((_, AuthPromptKind::Banner { text })) = q.pop_front() {
-                return Some(text);
-            }
+        if matches!(q.front(), Some((_, AuthPromptKind::Banner { .. })))
+            && let Some((_, AuthPromptKind::Banner { text })) = q.pop_front()
+        {
+            return Some(text);
         }
         None
     }
@@ -4955,9 +4954,7 @@ mod tests {
     fn an_attach_the_daemon_hangs_up_on_is_an_error() {
         let (mut client_side, daemon_side) = UnixStream::pair().unwrap();
         drop(daemon_side);
-        assert!(
-            attach_reply_prefix(&mut client_side, 7, attach_reply_wait()).is_err()
-        );
+        assert!(attach_reply_prefix(&mut client_side, 7, attach_reply_wait()).is_err());
     }
 
     /// #673: a daemon that attached replays the pane's ring at once, and the
@@ -5059,9 +5056,8 @@ mod tests {
             .unwrap();
         daemon_side.flush().unwrap();
 
-        let buffered =
-            attach_reply_prefix(&mut client_side, 7, attach_reply_wait())
-                .expect("a live pane attaches");
+        let buffered = attach_reply_prefix(&mut client_side, 7, attach_reply_wait())
+            .expect("a live pane attaches");
         assert!(
             !buffered.is_empty(),
             "the classification read the Snapshot frame; it must come back"
@@ -6286,7 +6282,6 @@ mod tests {
             "a narrowing stranded part of an old prompt:\n{text}"
         );
     }
-
 
     #[test]
     fn the_spawn_directory_answers_until_the_shell_reports_its_own() {

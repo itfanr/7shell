@@ -1,8 +1,8 @@
 #!/bin/zsh
 # Memory benchmark: cold-launch each terminal with its DEFAULT shell, idle 6 s
 # at the prompt, record RSS via ps, kill, repeat. $1 = runs per terminal
-# (default 3). tty7 is reported as GUI + daemon — both processes are part of
-# delivering one window.
+# (default 3). tty7's server runs in-process, so like the other terminals it
+# is one number for one process.
 set -u
 SELF=${0:A}
 HERE=${SELF:h}
@@ -21,14 +21,10 @@ for i in $(seq 1 $RUNS); do
   cfg=$WORK/cfg-mem
   rm -rf $cfg && mkdir -p $cfg && print -- '{}' > $cfg/config.json
   $TTY7_BIN --config-dir $cfg >/dev/null 2>&1 &
-  gpid=$!
+  pid=$!
   sleep 6
-  dpid=$(pgrep -f -- "--daemon --config-dir $cfg" | head -1)
-  g=$(rss_kb $gpid)
-  d=$(rss_kb ${dpid:-0})
-  print -- "run $i: gui ${g} KB, daemon ${d} KB, total $((g + d)) KB" >> $out
-  kill $gpid 2>/dev/null
-  [ -n "${dpid:-}" ] && kill $dpid 2>/dev/null
+  print -- "run $i: $(rss_kb $pid) KB" >> $out
+  kill $pid 2>/dev/null
   sleep 1
   pkill -9 -f -- "$cfg" 2>/dev/null
   sleep 1

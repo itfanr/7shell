@@ -15,7 +15,7 @@ enum HostLine {
         count: usize,
         collapsed: bool,
     },
-    Host(SshProfile),
+    Host(Box<SshProfile>),
 }
 
 impl Tty7App {
@@ -92,7 +92,7 @@ impl Tty7App {
                 .cloned()
                 .collect();
             hits.sort_by(by_name);
-            lines.extend(hits.into_iter().map(HostLine::Host));
+            lines.extend(hits.into_iter().map(|p| HostLine::Host(Box::new(p))));
         } else if show_all {
             let mut groups: Vec<(String, Vec<SshProfile>)> = Vec::new();
             for p in &profiles {
@@ -116,11 +116,11 @@ impl Tty7App {
                     collapsed: is_collapsed,
                 });
                 if !is_collapsed {
-                    lines.extend(bucket.into_iter().map(HostLine::Host));
+                    lines.extend(bucket.into_iter().map(|p| HostLine::Host(Box::new(p))));
                 }
             }
         } else {
-            lines.extend(recent.iter().cloned().map(HostLine::Host));
+            lines.extend(recent.iter().cloned().map(|p| HostLine::Host(Box::new(p))));
         }
         let visible: Vec<Uuid> = lines
             .iter()
@@ -157,10 +157,10 @@ impl Tty7App {
                                     (Some(i), "down") => (i + 1).min(visible.len() - 1),
                                     (Some(i), _) => i.saturating_sub(1),
                                 };
-                                if this.active_settings().is_some_and(|s| s.ssh_form.is_none()) {
-                                    if let Some(s) = this.active_settings_mut() {
-                                        s.ssh_open = Some(visible[next]);
-                                    }
+                                if this.active_settings().is_some_and(|s| s.ssh_form.is_none())
+                                    && let Some(s) = this.active_settings_mut()
+                                {
+                                    s.ssh_open = Some(visible[next]);
                                 }
                                 cx.stop_propagation();
                                 cx.notify();
@@ -554,12 +554,9 @@ impl Tty7App {
         let tk = Tk::of(cx);
         let id = p.id;
         let cfg = cx.global::<Config>();
-        let jump = p.jump_host.and_then(|j| {
-            cfg.ssh_profiles
-                .iter()
-                .find(|q| q.id == j)
-                .map(|q| host_title(q))
-        });
+        let jump = p
+            .jump_host
+            .and_then(|j| cfg.ssh_profiles.iter().find(|q| q.id == j).map(host_title));
         let fields: Vec<(&str, String)> = [
             ("HostName", Some(p.host.clone())),
             (

@@ -85,7 +85,13 @@ mod tests {
         let img = render().unwrap();
         assert_eq!((img.width, img.height), (SIZE, SIZE));
         assert_eq!(img.data.len(), (SIZE * SIZE * 4) as usize);
-        let covered = img.data.chunks_exact(4).filter(|p| p[3] > 0).count();
+        let covered = img
+            .data
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|p| p[3] > 0)
+            .count();
         assert!(covered > 0, "icon rendered fully transparent");
     }
 

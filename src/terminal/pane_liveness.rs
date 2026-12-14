@@ -146,7 +146,9 @@ fn probe_host(cx: &mut App, host: HostId) {
         return;
     }
     cx.spawn(async move |cx| {
-        let alive = cx.background_spawn(async move { query(&PaneRoute::Local) }).await;
+        let alive = cx
+            .background_spawn(async move { query(&PaneRoute::Local) })
+            .await;
         cx.update(|cx| {
             cx.update_global::<PaneLivenessCache, _>(|cache, _| cache.finish_probe(host, alive));
         });

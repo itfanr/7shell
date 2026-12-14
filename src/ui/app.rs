@@ -625,7 +625,6 @@ pub(crate) struct Asleep {
     pub(crate) home: Option<std::path::PathBuf>,
 }
 
-
 impl Tab {
     pub(crate) fn new(pane: Pane) -> Self {
         Self {
@@ -802,7 +801,6 @@ impl Tab {
         };
         (view, leaf.display_home(cx))
     }
-
 }
 
 /// What a rename box's contents mean for the tab's name.
@@ -1640,8 +1638,7 @@ impl Tty7App {
 
     pub(crate) fn detach_workspace(&self, cx: &mut App) {
         self.save_session(cx);
-        if self.tabs.is_empty()
-            && crate::ui::tree_sync::workspace_is_disposable(cx, self.workspace)
+        if self.tabs.is_empty() && crate::ui::tree_sync::workspace_is_disposable(cx, self.workspace)
         {
             crate::ui::tree_sync::fire_workspace_op(cx, self.workspace, |ws| {
                 tty7_core::daemon::control::ControlRequest::WorkspaceRemove { workspace: ws }
@@ -1689,7 +1686,7 @@ impl Tty7App {
                 cx.global::<Config>().show_tray_icon && crate::ui::tray::icon_is_up();
             if !retire_to_tray {
                 cx.spawn(async move |cx| {
-                    let _ = cx.update(|cx| cx.quit());
+                    cx.update(|cx| cx.quit());
                 })
                 .detach();
             }
@@ -1822,13 +1819,8 @@ impl Tty7App {
         self.workspace = id;
         self.refresh_shells(cx);
         let font_size = self.font_size;
-        let (tabs, active, dropped) = tabs_from_session(
-            self.workspace,
-            Some(session),
-            font_size,
-            window,
-            cx,
-        );
+        let (tabs, active, dropped) =
+            tabs_from_session(self.workspace, Some(session), font_size, window, cx);
         if dropped > 0 {
             window.push_notification(
                 gpui_component::notification::Notification::warning(t_plural(
@@ -1898,7 +1890,7 @@ impl Tty7App {
                         if let Err(st) = app.put_back_closed_tab(st, window, cx) {
                             // The entry is off the machine's list now; keep it
                             // here so another ⌘⇧T can try it again.
-                            app.remember_closed_here(st);
+                            app.remember_closed_here(*st);
                         }
                     }
                     Ok(ReplyOk::ReopenedTab(None)) => app.reopen_closed_here(window, cx),
@@ -1921,7 +1913,7 @@ impl Tty7App {
             return;
         };
         if let Err(st) = self.put_back_closed_tab(st, window, cx) {
-            self.closed.push(st);
+            self.closed.push(*st);
         }
     }
 
@@ -1934,7 +1926,7 @@ impl Tty7App {
         st: SessionTab,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> Result<(), SessionTab> {
+    ) -> Result<(), Box<SessionTab>> {
         let alive = alive_panes_on();
         let Some(pane) = session_to_pane(
             self.workspace,
@@ -1948,7 +1940,7 @@ impl Tty7App {
                 gpui_component::notification::Notification::error(t(L10nKey::AppReopenTabFailed)),
                 cx,
             );
-            return Err(st);
+            return Err(Box::new(st));
         };
         self.remember_active_pane(window, cx);
         self.maximized = None;
@@ -1969,10 +1961,7 @@ impl Tty7App {
                 folder_watch: std::cell::Cell::new(crate::core::group_key::EntryWatch::fresh()),
                 // A tab the machine kept comes back under its own id; one from
                 // this window's list never had one the machine still knows.
-                tree_id: std::cell::Cell::new(
-                    st.tree_id
-                        .unwrap_or_else(tty7_core::core::machine::TabId::new),
-                ),
+                tree_id: std::cell::Cell::new(st.tree_id.unwrap_or_default()),
                 last_used: std::cell::Cell::new(0),
                 focus_origin: Default::default(),
                 asleep: None,
@@ -2008,10 +1997,12 @@ impl Tty7App {
         match action {
             TrayAction::ShowWindow => surface_window(window, cx),
             TrayAction::RevealPane { leaf_id } => {
-                let tab_ix = self
-                    .tabs
-                    .iter()
-                    .position(|t| t.pane.leaves().iter().any(|l| l.entity_id().as_u64() == leaf_id));
+                let tab_ix = self.tabs.iter().position(|t| {
+                    t.pane
+                        .leaves()
+                        .iter()
+                        .any(|l| l.entity_id().as_u64() == leaf_id)
+                });
                 if let Some(ix) = tab_ix {
                     self.activate(ix, window, cx);
                     if self
@@ -2100,7 +2091,7 @@ impl Tty7App {
             }
             cx.background_spawn(async { crate::daemon::spawn::stop() })
                 .await;
-            let _ = cx.update(|cx| cx.quit());
+            cx.update(|cx| cx.quit());
         })
         .detach();
     }
@@ -2568,21 +2559,20 @@ impl Tty7App {
             prompt: None,
         });
         cx.spawn(async move |this, cx| {
-            if let Ok(Ok(Some(paths))) = rx.await {
-                if let Some(path) = paths.into_iter().next() {
-                    let _ = this.update_in(cx, |this, window, cx| {
-                        this.mutate_active_theme(
-                            |theme| {
-                                let opacity =
-                                    theme.image.as_ref().map(|i| i.opacity).unwrap_or(0.3);
-                                theme.image = Some(crate::ui::presets::Image { path, opacity });
-                            },
-                            window,
-                            cx,
-                        );
-                        this.rebuild_theme_editor(window, cx);
-                    });
-                }
+            if let Ok(Ok(Some(paths))) = rx.await
+                && let Some(path) = paths.into_iter().next()
+            {
+                let _ = this.update_in(cx, |this, window, cx| {
+                    this.mutate_active_theme(
+                        |theme| {
+                            let opacity = theme.image.as_ref().map(|i| i.opacity).unwrap_or(0.3);
+                            theme.image = Some(crate::ui::presets::Image { path, opacity });
+                        },
+                        window,
+                        cx,
+                    );
+                    this.rebuild_theme_editor(window, cx);
+                });
             }
         })
         .detach();
@@ -3536,10 +3526,10 @@ impl Tty7App {
     /// answer at all.
     pub(crate) fn remember_active_pane(&mut self, window: &Window, cx: &App) {
         let active = self.active;
-        if let Some(tab) = self.tabs.get_mut(active) {
-            if let Some(leaf) = tab.pane.focused_leaf(window, cx) {
-                tab.last_focused = Some(leaf.entity_id());
-            }
+        if let Some(tab) = self.tabs.get_mut(active)
+            && let Some(leaf) = tab.pane.focused_leaf(window, cx)
+        {
+            tab.last_focused = Some(leaf.entity_id());
         }
     }
 
@@ -3659,14 +3649,9 @@ impl Tty7App {
             .and_then(|t| t.pane.focused_or_first(window, cx))
             .map(|view| {
                 let view = view.read(cx);
-                let remote = view
-                    .remote_context()
-                    .filter(|r| {
-                        matches!(
-                            r.kind,
-                            RemoteKind::ForegroundSsh | RemoteKind::NativeSsh
-                        )
-                    });
+                let remote = view.remote_context().filter(|r| {
+                    matches!(r.kind, RemoteKind::ForegroundSsh | RemoteKind::NativeSsh)
+                });
                 (view.ssh_spec(), remote, view.cwd())
             });
         match source {
@@ -3687,10 +3672,7 @@ impl Tty7App {
             // only reachable by typing the same command again, from the
             // directory it was typed in.
             Some((None, Some(remote), cwd)) if remote.kind == RemoteKind::ForegroundSsh => {
-                let line = crate::core::shell_quote::quote_for_shell(
-                    &remote.argv.join(" "),
-                    None,
-                );
+                let line = crate::core::shell_quote::quote_for_shell(&remote.argv.join(" "), None);
                 let place = self.spawn_group(None).on_host(Some(remote.target));
                 if let Some(slot) = self.new_tab_slot(cwd, None, window, cx) {
                     if let Some(tab) = self.tabs.get(self.active) {
@@ -4210,12 +4192,12 @@ impl Tty7App {
         } else {
             (from + len - 1) % len
         };
-        if let Some(tab) = self.tabs.get_mut(self.active) {
-            if tab.pane.swap_leaf_indices(from, to) {
-                self.maximized = None;
-                self.save_session(cx);
-                cx.notify();
-            }
+        if let Some(tab) = self.tabs.get_mut(self.active)
+            && tab.pane.swap_leaf_indices(from, to)
+        {
+            self.maximized = None;
+            self.save_session(cx);
+            cx.notify();
         }
     }
 
@@ -4825,14 +4807,7 @@ impl Tty7App {
         // each one tries first fails and falls through to the fresh spawn —
         // unless the stop never landed, in which case attaching to the pane
         // that is still running is exactly right.
-        let pane = session_to_pane(
-            self.workspace,
-            &layout,
-            None,
-            self.font_size,
-            window,
-            cx,
-        );
+        let pane = session_to_pane(self.workspace, &layout, None, self.font_size, window, cx);
         let tab = &mut self.tabs[index];
         let Some(pane) = pane else {
             tab.asleep = Some(asleep);
@@ -5434,9 +5409,12 @@ impl Tty7App {
                     .in_group(CommandGroup::TabsPanes),
             );
             actions.push(
-                Item::localized(L10nKey::CmdOpenFolderAsGroup, CommandKind::OpenFolderAsGroup)
-                    .with_subtitle(t(L10nKey::CmdOpenFolderAsGroupSubtitle))
-                    .in_group(CommandGroup::TabsPanes),
+                Item::localized(
+                    L10nKey::CmdOpenFolderAsGroup,
+                    CommandKind::OpenFolderAsGroup,
+                )
+                .with_subtitle(t(L10nKey::CmdOpenFolderAsGroupSubtitle))
+                .in_group(CommandGroup::TabsPanes),
             );
         }
 
@@ -8634,8 +8612,7 @@ fn pane_to_session(pane: &Pane, cx: &App) -> SessionPane {
 /// RPC error read as "every pane is dead", and the restore then spawned fresh
 /// shells over all of them — the same destruction-by-inference this file's
 /// restore path is built to avoid.
-pub(crate) fn alive_panes_on(
-) -> Option<std::collections::HashMap<u64, Option<String>>> {
+pub(crate) fn alive_panes_on() -> Option<std::collections::HashMap<u64, Option<String>>> {
     match crate::terminal::RemoteTerminal::try_list_panes_on(&crate::terminal::PaneRoute::Local) {
         Ok(list) => Some(
             list.into_iter()
@@ -8728,14 +8705,8 @@ fn tabs_from_session(
             tabs.push(asleep_tab(st, home.clone()));
             continue;
         }
-        let Some(pane) = session_to_pane(
-            owner,
-            &st.pane,
-            alive.as_ref(),
-            font_size,
-            window,
-            cx,
-        ) else {
+        let Some(pane) = session_to_pane(owner, &st.pane, alive.as_ref(), font_size, window, cx)
+        else {
             // The layout coming back is the product's headline claim, so a tab
             // that quietly does not is worth a sentence rather than a log line.
             log::error!("dropping a restored tab: no pane in it could be started");
@@ -8880,15 +8851,15 @@ fn session_to_pane(
                 pane_free_for(alive, *id, owner)
                     && (ssh_spec.is_none() || native_ssh_pane_alive(alive, *id))
             });
-            if restore.is_none() {
-                if let Some(spec) = ssh_spec.clone() {
-                    let resolved = crate::ui::ssh_connect::resolve_persisted_ssh_spec(spec, cx);
-                    // A native SSH leaf's recorded cwd is the far shell's own
-                    // report, so it is where the redialled shell starts.
-                    match new_terminal_native(font_size, cwd.clone(), resolved, window, cx) {
-                        Ok(view) => return Some(Pane::leaf(PaneSlot::Ready(view))),
-                        Err(e) => log::error!("restoring native SSH pane failed: {e}"),
-                    }
+            if restore.is_none()
+                && let Some(spec) = ssh_spec.clone()
+            {
+                let resolved = crate::ui::ssh_connect::resolve_persisted_ssh_spec(spec, cx);
+                // A native SSH leaf's recorded cwd is the far shell's own
+                // report, so it is where the redialled shell starts.
+                match new_terminal_native(font_size, cwd.clone(), resolved, window, cx) {
+                    Ok(view) => return Some(Pane::leaf(PaneSlot::Ready(view))),
+                    Err(e) => log::error!("restoring native SSH pane failed: {e}"),
                 }
             }
             // Past here the leaf comes back as a shell on the window's own
@@ -8942,12 +8913,8 @@ pub(crate) fn new_terminal(
     window: &mut Window,
     cx: &mut Context<Tty7App>,
 ) -> anyhow::Result<PaneSlot> {
-    let parts = TerminalView::spawn_shell_terminal_in(
-        working_directory,
-        restore_pane,
-        shell,
-        owner,
-    )?;
+    let parts =
+        TerminalView::spawn_shell_terminal_in(working_directory, restore_pane, shell, owner)?;
     Ok(PaneSlot::Ready(build_terminal_view(
         parts, font_size, window, cx,
     )))
@@ -9602,11 +9569,10 @@ mod tests {
     use super::close_reason;
     use super::{
         CloseReason, DOCUMENT_MIN_W, Dir, OpenedFrom, Pane, Rename, TERMINAL_MIN_W,
-        TITLE_BAR_BORDER, TITLE_BAR_HEIGHT, Tab, clear_window_override_values,
-        close_prompt, document_column_px, inherited_start_dir, join_shell_args,
-        mru_order, native_ssh_pane_alive, one_slot_move,
-        pane_free_for, parse_ssh_connect_input, parse_ssh_option_words, rename_outcome,
-        side_panel_max, split_shell_args, step_in_order, strip_band,
+        TITLE_BAR_BORDER, TITLE_BAR_HEIGHT, Tab, clear_window_override_values, close_prompt,
+        document_column_px, inherited_start_dir, join_shell_args, mru_order, native_ssh_pane_alive,
+        one_slot_move, pane_free_for, parse_ssh_connect_input, parse_ssh_option_words,
+        rename_outcome, side_panel_max, split_shell_args, step_in_order, strip_band,
         title_strip_centre, title_strip_content_centre, title_strip_rule_and_pad, wd_path_saveable,
     };
     use gpui::{Edges, point, px, size};
@@ -10406,7 +10372,6 @@ pub(crate) mod test_window {
                 root.view()
                     .clone()
                     .downcast::<Tty7App>()
-                    .ok()
                     .expect("window root wraps a Tty7App")
             })
             .unwrap();
@@ -11045,7 +11010,6 @@ mod shell_menu_gpui_tests {
                 root.view()
                     .clone()
                     .downcast::<Tty7App>()
-                    .ok()
                     .expect("window root wraps a Tty7App")
             })
             .unwrap();
@@ -11086,7 +11050,6 @@ mod shell_menu_gpui_tests {
             );
         });
     }
-
 }
 
 #[cfg(test)]
@@ -11626,7 +11589,6 @@ mod new_window_action_tests {
                 root.view()
                     .clone()
                     .downcast::<Tty7App>()
-                    .ok()
                     .expect("window root wraps a Tty7App")
             })
             .unwrap();
@@ -11883,7 +11845,6 @@ mod close_window_action_tests {
                 root.view()
                     .clone()
                     .downcast::<Tty7App>()
-                    .ok()
                     .expect("window root wraps a Tty7App")
             })
             .unwrap();
@@ -12022,7 +11983,9 @@ mod tab_focus_memory_tests {
     fn a_tab_comes_back_to_the_pane_focus_was_last_in(cx: &mut TestAppContext) {
         let window = blank_window(cx);
         let (a, b) = window
-            .update(cx, |_, window, cx| (leaf(1, window, cx), leaf(2, window, cx)))
+            .update(cx, |_, window, cx| {
+                (leaf(1, window, cx), leaf(2, window, cx))
+            })
             .unwrap();
         let mut tabs = vec![two_pane_tab(&a, &b)];
         assert_eq!(
@@ -12429,4 +12392,3 @@ mod hibernate_gpui_tests {
         });
     }
 }
-

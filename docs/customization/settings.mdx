@@ -35,9 +35,6 @@ section something is in.
     Recent and saved hosts, each opened and edited in place, and host key
     security.
   </Card>
-  <Card title="Integrations" icon="robot" href="/agents/status">
-    AI agent hooks per machine and the tty7 command on PATH.
-  </Card>
   <Card title="About" icon="circle-info" href="/reference/updates">
     Version and update checks, update preferences and proxy, the settings
     file, and the tty7 server.
@@ -104,8 +101,7 @@ The file is written atomically, and read forgivingly:
 
 **Settings → General → Language** switches the interface between English,
 简体中文, 日本語, and Русский. The choice is explicit — the system language is never
-inferred — and CLI output stays English regardless, so agent and script
-integrations keep a stable surface.
+inferred.
 
 ```json
 { "gui_language": "zh-CN" }

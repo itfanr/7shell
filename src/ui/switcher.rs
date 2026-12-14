@@ -1596,23 +1596,19 @@ impl Tty7App {
             .next()
             .map(|c| c.to_uppercase().to_string())
             .unwrap_or_else(|| "~".to_string());
-        let avatar = div()
-            .relative()
-            .flex_shrink_0()
-            .size(px(WS_AVATAR))
-            .child(
-                div()
-                    .size(px(WS_AVATAR))
-                    .rounded_full()
-                    .bg(theme.secondary)
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .text_size(gpui::rems(11. / 16.))
-                    .font_weight(gpui::FontWeight::SEMIBOLD)
-                    .text_color(fg.opacity(0.6))
-                    .child(initial),
-            );
+        let avatar = div().relative().flex_shrink_0().size(px(WS_AVATAR)).child(
+            div()
+                .size(px(WS_AVATAR))
+                .rounded_full()
+                .bg(theme.secondary)
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_size(gpui::rems(11. / 16.))
+                .font_weight(gpui::FontWeight::SEMIBOLD)
+                .text_color(fg.opacity(0.6))
+                .child(initial),
+        );
 
         let line = h_flex()
             .id(("switcher-row", key))
@@ -1748,9 +1744,7 @@ impl Tty7App {
                 )
                 .into_any_element(),
             false => line
-                .context_menu(move |menu, _window, _cx| {
-                    row_menu(menu, &ctx_ref, app2.clone())
-                })
+                .context_menu(move |menu, _window, _cx| row_menu(menu, &ctx_ref, app2.clone()))
                 .into_any_element(),
         }
     }
@@ -1955,12 +1949,7 @@ impl Tty7App {
                     .when(picked, |r| r.bg(picked_bg))
                     .anchor_scroll(self.switcher_anchor(Column::Right, picked))
                     .hover(move |r| r.bg(if picked { picked_bg } else { hover }))
-                    .child(self.tab_avatar(
-                        ("switcher-avatar", index),
-                        tab.ssh,
-                        TAB_AVATAR,
-                        cx,
-                    ))
+                    .child(self.tab_avatar(("switcher-avatar", index), tab.ssh, TAB_AVATAR, cx))
                     .child(
                         v_flex()
                             .flex_1()
@@ -2124,14 +2113,12 @@ fn row_menu(
         }),
     )
     .item(
-        PopupMenuItem::new(t(L10nKey::SwitcherOpenInNewWindow)).on_click(
-            move |_, window, cx| {
-                let _ = a2.update(cx, |this, cx| {
-                    this.close_switcher(window, cx);
-                    crate::ui::windows::open(cx, Some(id));
-                });
-            },
-        ),
+        PopupMenuItem::new(t(L10nKey::SwitcherOpenInNewWindow)).on_click(move |_, window, cx| {
+            let _ = a2.update(cx, |this, cx| {
+                this.close_switcher(window, cx);
+                crate::ui::windows::open(cx, Some(id));
+            });
+        }),
     )
     .separator()
     .item(
@@ -2145,14 +2132,12 @@ fn row_menu(
             }),
     )
     .item(
-        PopupMenuItem::new(t(L10nKey::AppMenuDeleteWorkspace)).on_click(
-            move |_, window, cx| {
-                let _ = a4.update(cx, |this, cx| {
-                    this.close_switcher(window, cx);
-                    this.delete_workspace(id, window, cx);
-                });
-            },
-        ),
+        PopupMenuItem::new(t(L10nKey::AppMenuDeleteWorkspace)).on_click(move |_, window, cx| {
+            let _ = a4.update(cx, |this, cx| {
+                this.close_switcher(window, cx);
+                this.delete_workspace(id, window, cx);
+            });
+        }),
     )
 }
 
@@ -2686,8 +2671,10 @@ mod gpui_tests {
             let super::Page::Create(form) = &sw.page else {
                 panic!("the card shows the create form");
             };
-            assert!(form.name(cx).is_none(),
-                "the name box starts empty; nothing is suggested for the user");
+            assert!(
+                form.name(cx).is_none(),
+                "the name box starts empty; nothing is suggested for the user"
+            );
         });
     }
 

@@ -50,11 +50,12 @@ OutputBaseFilename={#OutputName}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-; The persistent daemon (tty7-app.exe --daemon) is a detached background process
-; that outlives the GUI and holds the running image of tty7-app.exe, so Windows
-; locks the file and an upgrade can't replace it. We stop it explicitly in
+; The shells are served by a server loop running on a background thread
+; inside tty7-app.exe itself, so Windows locks the running image and an
+; upgrade can't replace the file while the app is up. We stop it explicitly in
 ; PrepareToInstall below; keep the Restart Manager as a backstop but don't let
-; it relaunch anything (the GUI respawns the daemon itself on next start).
+; it relaunch anything (the user's next launch brings the app and its server
+; back).
 CloseApplications=yes
 RestartApplications=no
 
@@ -67,30 +68,19 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; ran the installer. Inno restores the previous choice when upgrading.
 Name: "explorermenu"; Description: "Add ""Open in tty7"" to the folder context menu"; GroupDescription: "Shell integration:"; Flags: unchecked
 
-; Builds before the tty7/tty7-app split installed the GUI as tty7.exe. Upgrading
-; only *adds* tty7-app.exe, so the old binary would stay on disk — and a taskbar
-; pin (which Inno cannot rewrite, unlike the [Icons] shortcuts) still points at
-; it. The user would keep launching the previous version from their pinned icon,
-; against the same daemon endpoint as the new one. Delete it on upgrade; a fresh
-; install simply has nothing to remove.
-;
-; That name is now reused by the CLI below, which lands at the very same path.
-; The order saves us: [InstallDelete] runs before [Files], so the stale GUI is
-; gone before the CLI is written, and what survives is never a mix of the two.
-; The taskbar pin is the loose end — post-upgrade it points at a CLI, so
-; clicking it flashes a console instead of opening a window. That is louder
-; than the bug it replaces (silently running last release's GUI), and the pin
-; is not ours to rewrite; the Start Menu entry in [Icons] is correct either way.
+; Builds before the tty7/tty7-app split installed the GUI as tty7.exe, and
+; later ones shipped the bundled CLI under that same name. Neither exists in
+; this package, and upgrading only *adds* tty7-app.exe, so an old copy would
+; stay on disk — and a taskbar pin (which Inno cannot rewrite, unlike the
+; [Icons] shortcuts) still pointing at it would launch a dead or wrong binary
+; against the new install. Delete it on upgrade; a fresh install simply has
+; nothing to remove. [InstallDelete] runs before [Files], so a same-named file
+; from an old package can never survive next to the new payload.
 [InstallDelete]
 Type: files; Name: "{app}\tty7.exe"
 
 [Files]
 Source: "{#StageDir}\tty7-app.exe"; DestDir: "{app}"; Flags: ignoreversion
-; The CLI. `core::cli_install` adds {app} to the user's PATH at first launch,
-; so this is not registered as an [Env] change here — the portable zip has no
-; installer to do it, and one code path serving both is one behaviour to debug.
-; The uninstaller takes that entry back out; see RemoveAppDirFromUserPath below.
-Source: "{#StageDir}\tty7.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#StageDir}\tty7-updater.exe"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 ; This installer-only marker is the authority for enabling automatic Windows
 ; updates. The portable archive is created before the marker enters the stage.
@@ -187,14 +177,14 @@ end;
 
 (* Take {app} back out of the user's PATH.
 
-  `core::cli_install` puts it there at first launch rather than the installer
-  doing it, because the portable zip has no installer — but that leaves nobody
-  to undo it, and an uninstall that permanently grows the user's PATH by one
-  dead entry is not an uninstall. So the removal lives here, on the one install
-  shape that has an uninstaller at all. (Unix has no equivalent hook: deleting
-  the .app or the tarball leaves the symlink behind for the user to remove.)
+  Releases up to the one that dropped the bundled CLI put {app} there at first
+  launch (`core::cli_install`) rather than the installer doing it, because the
+  portable zip has no installer — but that left nobody to undo it, and an
+  uninstall that permanently grows the user's PATH by one dead entry is not an
+  uninstall. So the removal lives here, on the one install shape that has an
+  uninstaller at all, and still runs for installs that carry such an entry.
 
-  HKCU even for an all-users install: cli_install only ever writes the user
+  HKCU even for an all-users install: cli_install only ever wrote the user
   hive, so that is the only place an entry can be. On a machine where several
   users ran tty7, this clears the one uninstalling — the others keep a dead
   entry, which is the price of not needing elevation to install in the first

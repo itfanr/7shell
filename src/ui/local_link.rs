@@ -44,7 +44,8 @@ impl Backoff {
 
 /// This machine's daemon pushes, queued by the observer below and drained by
 /// the pump: a layout delta, a resync order, a CLI asking for a window.
-static EVENTS: Mutex<Vec<(HostId, tty7_core::daemon::control::ControlEvent)>> = Mutex::new(Vec::new());
+static EVENTS: Mutex<Vec<(HostId, tty7_core::daemon::control::ControlEvent)>> =
+    Mutex::new(Vec::new());
 
 fn drain_events(cx: &mut App) {
     let Ok(mut queue) = EVENTS.lock() else {
@@ -54,7 +55,7 @@ fn drain_events(cx: &mut App) {
         use tty7_core::daemon::control::ControlEvent;
         match event {
             ControlEvent::Layout { workspace, delta } => {
-                crate::ui::tree_sync::on_layout_delta(cx, HostId::LOCAL, &workspace, delta);
+                crate::ui::tree_sync::on_layout_delta(cx, HostId::LOCAL, &workspace, *delta);
             }
             ControlEvent::LayoutResync => {
                 log::info!("the daemon dropped layout deltas for this client; re-pulling");
@@ -351,5 +352,3 @@ mod schedule_tests {
         assert_eq!(due(Some(at), 3, D, start + D), Due::Now);
     }
 }
-
-

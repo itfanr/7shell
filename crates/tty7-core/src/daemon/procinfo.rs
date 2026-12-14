@@ -68,10 +68,11 @@ fn probe_log_due(
     now: std::time::Instant,
     gap: std::time::Duration,
 ) -> bool {
-    if let Some((said, at)) = last.as_ref() {
-        if said == line && now.duration_since(*at) < gap {
-            return false;
-        }
+    if let Some((said, at)) = last.as_ref()
+        && said == line
+        && now.duration_since(*at) < gap
+    {
+        return false;
     }
     *last = Some((line.to_string(), now));
     true

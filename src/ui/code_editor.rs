@@ -1483,7 +1483,6 @@ impl Tty7App {
         cx.notify();
     }
 
-
     fn focus_editor(&self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(f) = self.active_buffer() {
             f.input.update(cx, |input, cx| input.focus(window, cx));

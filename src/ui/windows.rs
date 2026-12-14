@@ -79,8 +79,7 @@ impl WindowRegistry {
         let views = WorkspaceStore::all(cx);
         let registry = cx.global::<Self>();
         let is_open_local = |id: WorkspaceId| {
-            registry.windows.iter().any(|window| window.workspace == id)
-                && views.get(id).is_some()
+            registry.windows.iter().any(|window| window.workspace == id) && views.get(id).is_some()
         };
         views.active.filter(|id| is_open_local(*id)).or_else(|| {
             registry
@@ -587,7 +586,7 @@ fn confirm_destructive(
         };
 
         if live == Some(0) && verb == "Stop" {
-            let _ = cx.update(|cx| act(cx, workspace));
+            cx.update(|cx| act(cx, workspace));
             return;
         }
 
@@ -615,7 +614,7 @@ fn confirm_destructive(
         };
 
         if let Ok(0) = answer.await {
-            let _ = cx.update(|cx| act(cx, workspace));
+            cx.update(|cx| act(cx, workspace));
         }
     })
     .detach();
@@ -790,6 +789,7 @@ fn cascade(bounds: Bounds<gpui::Pixels>, existing: usize) -> Bounds<gpui::Pixels
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::config::CoreConfig;
     use crate::core::session::{WindowView, WindowViews};
     use crate::ui::i18n::{L10nKey, set_locale, t_plural};
 
@@ -864,9 +864,10 @@ mod tests {
         // gpui's default asks Wayland for a server-side frame on top of it.
         cx.update(|cx| {
             WindowRegistry::init(cx);
-            let mut config = Config::default();
-            config.remember_window_size = false;
-            cx.set_global(config);
+            cx.set_global(Config(CoreConfig {
+                remember_window_size: false,
+                ..CoreConfig::default()
+            }));
 
             let options = window_options(cx, None);
             assert_eq!(options.window_decorations, Some(WindowDecorations::Client));
@@ -1101,7 +1102,7 @@ mod tests {
 
         // `WorkspaceStore::remove` saves; a test has no business writing the
         // real views.
-        let _ = tty7_core::core::config::set_config_dir(
+        tty7_core::core::config::set_config_dir(
             std::env::temp_dir().join(format!("tty7-windows-test-{}", std::process::id())),
         );
         cx.update(|cx| {
