@@ -1,6 +1,6 @@
 ---
 title: "The side panel"
-description: "Info, Files, Search, Source Control and GitHub — plus the built-in editor."
+description: "Info, Files, and Search — plus the built-in editor."
 ---
 
 <kbd>⌘ J</kbd> opens a panel on the right of the window. It is hidden by
@@ -19,24 +19,22 @@ Everything tty7 knows about the focused pane, in one column:
 
 | Section | What it shows |
 |---|---|
-| **Session** | working directory, shell, SSH connection, git branch, `+N −M` changes, and the coding agent with its status (idle / working / waiting / done) |
+| **Session** | working directory, shell, SSH connection, and link latency on a remote pane |
 | **Processes** | the process tree inside the pane, with the foreground process marked |
 | **Ports** | every port those processes are listening on |
 
 Hovering a row shows what it can do at the right-hand end of it: **Copy** on the
-working directory, the SSH host and the branch, and **Reveal in Finder** / **Open
-Folder** alongside it on a working directory this machine can see. The `+N −M`
-counts open the [diff overlay](/git/diffs), the same click the sidebar's counts
-answer to.
+working directory and the SSH host, and **Reveal in Finder** / **Open
+Folder** alongside it on a working directory this machine can see.
 
 The ports section is the quickest answer to "what is this pane serving, and
-where" — the same data `tty7 procs` prints. A port row copies `localhost:PORT`,
+where". A port row copies `localhost:PORT`,
 and on a local pane opens it in your browser.
 
 ## Files
 
-A file tree rooted at the pane's working directory, with git status decorations
-on every row and a search box at the top. The search box carries a clear button
+A file tree rooted at the pane's working directory, with a search box at the
+top. The search box carries a clear button
 while there is something in it.
 
 - **Show hidden files** with the eye button at the end of the Files search field. Names that
@@ -95,68 +93,6 @@ rather than showing an empty result. An SSH pane's files are browsed over
 [SFTP](/remote/sftp), which cannot search them — open the host as a remote
 workspace for that.
 
-## Source Control
-
-The git panel for the focused pane's repository, in four groups — **Merge
-Changes**, **Staged Changes**, **Changes**, **Untracked**. Write a message,
-commit, and push without leaving the window. Outside a repository the tab offers
-**Initialize repository**, which runs `git init` in the pane's folder. If git
-cannot be run there at all, the tab shows why, with **Retry** and **Copy
-error**.
-
-[Source control →](/git/source-control)
-
-## GitHub
-
-Issues and pull requests for the repository the focused pane is in, read-only.
-The tab reads the repository's remotes and binds to the one on `github.com`; in a
-fork, where `origin` is yours and `upstream` is the project, it picks
-`upstream`, and the name at the top is a menu of every GitHub remote when there
-is more than one. GitHub Enterprise hosts are not supported.
-
-- **Issues | Pull Requests** and **Open | Closed** switch the list, newest
-  activity first, 50 at a time with **Load more** underneath.
-- Each row carries a state glyph whose *shape* says open, closed, not planned,
-  merged or draft; the number, author and last update; and the labels.
-  **Click a label** to show only that label, and the × beside it to clear it.
-- Hovering a row adds a button to open it on github.com.
-- A pull request based on another listed pull request's branch is drawn in
-  its stack: the stack's rows sit together, each above the one it is based
-  on, joined by a line through their glyphs; pull requests based on the same
-  one branch off it in lanes side by side. Stacks show on the unfiltered
-  pull request list; a label filter lists rows without their branches.
-- **Click a row** for the detail: title, state, author, labels, the description
-  and the conversation as Markdown. A pull request adds its branches, size and
-  changed files — click a file to open its patch in the
-  [diff overlay](/git/diffs).
-- The ↗ button opens the repository, or the issue, on github.com; ↻ refreshes.
-
-Lists are kept per repository, so switching tabs or panes does not fetch them
-again; anything older than two minutes is refreshed in the background while
-it stays on screen.
-
-### Signing in
-
-There is nothing to sign in to in tty7. It reuses the GitHub CLI's login: the
-token comes from `GH_TOKEN`, then `GITHUB_TOKEN`, then `gh auth token`. `gh` is
-looked for on your `PATH` and in the usual Homebrew and `/usr/local/bin`
-locations, so it is found even when tty7 was opened from Finder.
-
-Without a token, public repositories still work, at GitHub's unauthenticated
-limit of 60 requests an hour. A private repository, or a spent limit, says so
-in the panel and suggests running `gh auth login`; press **Refresh** under the
-message (or ↻) afterwards and the new login is picked up without a restart.
-
-The Info tab gains a **GitHub** row for a repository with a GitHub remote. It
-opens the branch you are on, on the remote it tracks — or the repository's page
-for a branch you have not pushed.
-
-Markdown from GitHub is written by strangers, so it is rendered with two
-changes: only images GitHub hosts itself — the screenshots pasted into an issue
-— are loaded, and any other image becomes a link you can open in the browser;
-and links that would open anything other than a web page or an e-mail are
-disabled. See [what leaves your machine](/reference/privacy#what-leaves-your-machine).
-
 ## The editor
 
 <kbd>⌘ ⇧ E</kbd> toggles the code panel; clicking a file in the Files tab opens
@@ -177,8 +113,7 @@ that looks binary are refused with a note rather than opened badly.
 
 The editor docks beside the terminal, taking half the space between the sidebar
 and the right panel. The terminal keeps running, stays visible, and stays
-typeable — click it, read what your agent said, click back. Diffs open in the
-same column.
+typeable — click it, read what a command printed, click back.
 
 Drag the divider for any width between a fifth and four fifths of that space —
 the range `document_ratio` keeps — or double-click it to cycle a third, a half
@@ -191,12 +126,12 @@ column in it is **Dock beside terminal**, the filled one is **Fill window**, the
 old full-workspace overlay, unchanged. **Document: Fill Window** and **Document:
 Dock Beside Terminal** in Search Everywhere are the same switch.
 
-In **Fill window**, both the editor and diff headers show the current terminal's
+In **Fill window**, the editor header shows the current terminal's
 name on the left. Click it to dock the document beside the terminal, keeping
-the file or diff open.
+the file open.
 
 Fill or dock is **per tab**: read a long file over the whole window in one tab
-while an agent keeps half of another, and neither moves the other. A fresh tab
+while another tab keeps half of its own, and neither moves the other. A fresh tab
 starts from `document_layout` in `config.json`. The width is shared, and
 persists as `document_ratio`.
 

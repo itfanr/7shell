@@ -56,22 +56,10 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsEditHost => "編集",
         L10nKey::SettingsLive => "接続中",
         L10nKey::SettingsPressKeysShort => "キーを押してください…",
-        L10nKey::SettingsConnectedMachines => "接続中",
-        L10nKey::SettingsInstalledCount => "{count} 件インストール済み",
-        L10nKey::SettingsMachine => "マシン",
-        L10nKey::SettingsMachineLocalDesc => {
-            "フックはマシンごとにインストールされます。リモートマシンは接続中にここに表示されます。"
-        }
-        L10nKey::SettingsMachineRemoteDesc => "{name} への接続を通じてインストールします。",
-        L10nKey::SettingsShowInstalledOnly => "インストール済みのみ表示",
-        L10nKey::SettingsWorking => "処理中…",
-        L10nKey::SettingsUpdateAvailable => "アップデートあり",
-        L10nKey::SettingsRevealHookFile => "フックファイルを表示",
         L10nKey::SettingsNavGeneral => "一般",
         L10nKey::SettingsEditShortcuts => "ショートカットを編集…",
         L10nKey::SettingsModifiedOnly => "変更済みのみ",
         L10nKey::SettingsModified => "変更済み",
-        L10nKey::SettingsResetValue => "既定値に戻す",
         L10nKey::SettingsSearchResults => "検索結果",
         L10nKey::SettingsOpenSetting => "設定を開く",
         L10nKey::SettingsNoModified => "この条件に一致する変更済みの設定はありません。",
@@ -86,7 +74,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
 
         L10nKey::SearchTabs => "タブを検索…",
         L10nKey::SearchFiles => "ファイルを検索…",
-        L10nKey::PanelSearchPlaceholder => "ファイル内を検索…",
         L10nKey::PanelSearchWholeWord => "単語単位で検索",
         L10nKey::PanelSearchIdle => "次のフォルダー内のすべてのファイルの内容を検索します：",
         L10nKey::PanelSearchNoFolder => "検索するフォルダーがありません",
@@ -107,13 +94,11 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::PanelSearchFailed => "検索に失敗しました: {e}",
         L10nKey::PanelSearchResultCount => "{count} 件",
         L10nKey::PanelSearchFileCount => "{count} 個のファイル",
-        L10nKey::PanelSearchSummary => "{files}で {results}",
         L10nKey::PanelSearchTruncated => {
             "一致した結果の一部だけを表示しています。検索条件を絞り込むと残りを確認できます。"
         }
         L10nKey::PanelSearchLineTooltip => "{line} 行目、{column} 列目",
         L10nKey::PanelSearchHostGone => "このプロジェクトがあるマシンに接続されていません",
-        L10nKey::SearchThemes => "テーマを検索…",
         L10nKey::SearchSettings => "設定を検索…",
         L10nKey::FilterHosts => "ホストを絞り込み…",
         L10nKey::SearchTheme => "検索…",
@@ -144,16 +129,10 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
             "大きなプロジェクトのため、最初の {count} 件のファイルのみ検索します"
         }
         L10nKey::CmdGoToFile => "ファイルに移動…",
-        L10nKey::SearchTabSessions => "セッション",
-        L10nKey::SearchSectionSessionsHere => "{dir} 内",
-        L10nKey::SearchSectionSessionsRecent => "最近",
-        L10nKey::AppSessionNotResumable => "{name} は ID によるセッション再開に対応していません。",
-        L10nKey::AppSessionDirectoryGone => "セッションのディレクトリが存在しません: {path}",
         L10nKey::SearchMoreIn => "{tab} にさらに {count} 件",
         L10nKey::SearchNoResults => "結果がありません",
         L10nKey::SearchSectionNewTerminal => "新しいターミナル",
         L10nKey::SearchWorkspacesAndMachines => "ワークスペース、タブ、マシンを検索…",
-        L10nKey::SearchFonts => "フォントを検索…",
         L10nKey::SearchFind => "検索…",
         L10nKey::SearchMatchCase => "大文字と小文字を区別",
         L10nKey::SearchUseRegex => "正規表現を使用",
@@ -166,12 +145,8 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::HomeSplitRight => "右に分割",
         L10nKey::HomeSplitDown => "下に分割",
         L10nKey::HomeSettings => "設定…",
-        L10nKey::TrayQuitStopServer => "終了してサーバーを停止…",
         L10nKey::Reconnect => "再接続",
         L10nKey::None => "なし",
-        L10nKey::TryAgain => "再試行",
-        L10nKey::Refreshing => "更新中…",
-        L10nKey::Binary => "バイナリファイル",
         L10nKey::Delete => "削除",
         L10nKey::ConnectSshHint => "SSH で接続するには user@host を入力してください",
         L10nKey::EditHint => "編集",
@@ -223,7 +198,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsNavSsh => "SSH",
         L10nKey::SettingsNavKeybindings => "キーボードショートカット",
         L10nKey::SettingsNavAbout => "情報",
-        L10nKey::SettingsHeader => "設定",
         L10nKey::SettingsWindowTitle => "設定",
         L10nKey::Reset => "リセット",
         L10nKey::Save => "保存",
@@ -231,8 +205,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::Download => "ダウンロード",
         L10nKey::Link => "リンク",
         L10nKey::SettingsThemeIntroTitle => "テーマ",
-        L10nKey::SettingsThemeIntroDesc => "テーマごとにライトかダークが決まります",
-        L10nKey::SettingsTypography => "タイポグラフィ",
         L10nKey::SettingsFontSize => "ターミナルの文字サイズ",
         L10nKey::SettingsFontSizeDesc => "ターミナルテキストのサイズ（ポイント）",
         L10nKey::SettingsUiFontSize => "画面の文字サイズ",
@@ -317,28 +289,13 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::OpenInFileManagerFailed => "{path} を開けませんでした",
         L10nKey::ExplorerMenuOpenIn => "tty7 で開く",
         L10nKey::ExplorerMenuOpenHere => "ここで tty7 を開く",
-        L10nKey::SettingsCustomThemesIntro => {
-            "テーマを複製して編集するか、YAML や .itermcolors をテーマフォルダに置いてください"
-        }
         L10nKey::SettingsDuplicateToEdit => "複製して編集",
         L10nKey::SettingsHosts => "ホスト",
-        L10nKey::SettingsDefaults => "デフォルト",
-        L10nKey::SettingsInheritedByEveryHost => "すべてのホストに継承されます",
-        L10nKey::SettingsNoSavedHosts => "保存済みホストはまだありません",
         L10nKey::SettingsNothingMatches => "「{query}」に一致する項目がありません",
         L10nKey::SettingsInTty7 => "tty7 の設定",
         L10nKey::SettingsImportFromSshConfig => "~/.ssh/config からインポート",
-        L10nKey::SettingsExpandAllGroups => "すべてのグループを展開",
         L10nKey::SettingsNoHostsYet => "まだホストがありません",
-        L10nKey::SettingsNothingSelected => "選択されていません",
-        L10nKey::SettingsTypeAddressToConnect => {
-            "アドレスを入力するとすぐに接続できます。tty7 はあとで保存するか尋ねます"
-        }
-        L10nKey::SettingsMoreInSshConfig => "~/.ssh/config にさらに {count} 件",
         L10nKey::SettingsAliasesLinked => "{count} 件のエイリアスがリンクされています",
-        L10nKey::SettingsImportAliases => "エイリアスをインポート",
-        L10nKey::SettingsImportAliasesDesc => "ファイルを再読み込みし、新しい項目を追加",
-        L10nKey::SettingsImportNow => "今すぐインポート",
         L10nKey::SettingsImportUnreadable => {
             "{path} を読み取れませんでした — 何もインポートされていません"
         }
@@ -352,20 +309,8 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
             "tty7 に設定のないオプションが {count} 件あり、ファイルに残されています: {options}"
         }
         L10nKey::SettingsImportMoreOptions => "他 {count} 件",
-        L10nKey::SettingsDefaultsIntro => "全ホストの既定値。各ホストの詳細設定で上書き可",
-        L10nKey::SettingsCopyAddress => "アドレスをコピー",
-        L10nKey::SettingsDuplicate => "複製",
-        L10nKey::SettingsForgetPassword => "パスワードを消去",
-        L10nKey::SettingsForgetPasswordTitle => "{endpoint} の保存されたパスワードを消去しますか？",
-        L10nKey::SettingsForgetPasswordBody => {
-            "次に接続するときに、もう一度パスワードを尋ねられます。このホストの他の設定は変わりません"
-        }
         L10nKey::SettingsForgetPasswordSharedBody => {
             "他にも {count} 件のホストプロファイルが {endpoint} を使っているため、それらの接続でもパスワードの再入力が必要になります"
-        }
-        L10nKey::SettingsForgotPasswordFor => "{endpoint} の保存されたパスワードを消去しました",
-        L10nKey::SettingsDeleteProfileBody => {
-            "保存されたパスワードも一緒に削除されます。同じアドレスを使う接続が他にある場合は残ります。"
         }
         L10nKey::SettingsDeleteProfileCascade => {
             "{endpoint} を参照するリモートワークスペースのエントリが {count} 件あり、一緒に削除されます。リモートマシン上のセッションは動いたままで、新しいプロファイルで接続すれば一覧に戻ります。"
@@ -382,124 +327,36 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::WarnBeforeClosing => "閉じる前に警告",
         L10nKey::SettingsWarnBeforeClosingDesc => "SSH 接続中のタブを閉じる前に確認",
         L10nKey::SettingsNewHost => "新規ホスト",
-        L10nKey::SettingsDiscardChangesTitle => "保存していない変更を破棄しますか？",
-        L10nKey::SettingsDiscardChangesBody => "編集中の接続に、まだ保存していない変更があります。",
         L10nKey::SettingsKeepEditing => "編集を続ける",
-        L10nKey::SettingsName => "名前",
-        L10nKey::SettingsHost => "ホスト名",
         L10nKey::SettingsHostRequired => "ホスト名が必要です — 保存されません",
         L10nKey::SettingsPortInvalid => "ポートは 1-65535 の範囲です — 空欄なら 22 です",
-        L10nKey::SettingsUser => "ユーザー名",
-        L10nKey::SettingsAuth => "認証方式",
-        L10nKey::SettingsAuthDesc => "認証方式。自動の場合は適用可能なすべての方式を試します",
-        L10nKey::SettingsAuthModeAuto => "自動",
-        L10nKey::SettingsAuthModePassword => "パスワード",
-        L10nKey::SettingsAuthModeKey => "公開鍵",
-        L10nKey::SettingsAuthModeAgent => "SSH エージェント",
         L10nKey::SettingsAuthMode2Fa => "二要素認証 (2FA)",
         L10nKey::SettingsPassword => "パスワード",
         L10nKey::SettingsNameHint => "任意のラベル",
         L10nKey::SettingsHostHint => "ホスト名または IP",
         L10nKey::SettingsUserHint => "接続時に解決",
-        L10nKey::SettingsPasswordDesc => "キーチェーンに保存され、設定ファイルには書きません",
         L10nKey::SettingsPasswordHint => "接続時に入力する",
         L10nKey::SettingsKeyPassphrase => "鍵のパスフレーズ",
-        L10nKey::SettingsKeyPassphraseDesc => {
-            "上の鍵を解錠します。システムのキーチェーンに保存されます。"
-        }
         L10nKey::SettingsPassphraseNeedsKey => {
             "先に鍵ファイルを指定してください。パスフレーズは解錠する鍵ごとに保存されます。"
         }
-        L10nKey::SettingsBrowseKey => "参照…",
         L10nKey::SettingsCouldntSavePassword => "{endpoint} のパスワードを保存できません: {error}",
         L10nKey::SettingsCouldntSavePassphrase => "{key} のパスフレーズを保存できません: {error}",
-        L10nKey::SettingsJumpHost => "ジャンプホスト",
-        L10nKey::SettingsJumpHostDesc => "経由するプロファイル。空欄なら直接接続",
         L10nKey::SettingsJumpHostUnknown => {
             "{jump_name} という名前のホストプロファイルはありません — 保存されません"
         }
         L10nKey::SettingsJumpHostSelf => {
             "ホストを自分自身のジャンプホストにはできません — 保存されません"
         }
-        L10nKey::SettingsNoneSummary => "(なし)",
-        L10nKey::SettingsPortForwarding => "ポートフォワーディング",
         L10nKey::SettingsRulesOpenedWithConnection => "接続と同時に開くルール 1 件",
-        L10nKey::SettingsAddRule => "+ ルールを追加",
-        L10nKey::SettingsRemoveRule => "ルールを削除",
-        L10nKey::SettingsFwdLegendLocal => "L — ローカルポートからリモート側へアクセスできる",
-        L10nKey::SettingsFwdLegendRemote => "R — リモートポートからこのマシンへアクセスできる",
-        L10nKey::SettingsFwdLegendDynamic => "D — ダイナミック SOCKS プロキシ",
         L10nKey::SettingsFwdNeedsBoth => {
             "待受ポートとターゲットの host:port が必要です — 保存されません"
         }
         L10nKey::SettingsFwdNeedsListen => "待受ポートが必要です — 保存されません",
-        L10nKey::SettingsAdvanced => "詳細設定",
-        L10nKey::SettingsAdvancedSummary => {
-            "アルゴリズム / キープアライブ / プロキシ / X11 / ログインスクリプト"
-        }
-        L10nKey::SettingsGroupAuthentication => "認証",
-        L10nKey::SettingsGroupProxies => "プロキシ",
-        L10nKey::SettingsGroupAlgorithms => "アルゴリズム",
-        L10nKey::SettingsGroupConnection => "接続",
-        L10nKey::SettingsGroupSession => "セッション",
-        L10nKey::SettingsGroupSecurity => "セキュリティ",
-        L10nKey::SettingsRemoteClipboardWrite => "リモートのクリップボード画像",
-        L10nKey::SettingsRemoteClipboardWriteDesc => {
-            "このホストが画像をクリップボードに書き込む（OSC 5522）"
-        }
-        L10nKey::SettingsIdentityFiles => "秘密鍵ファイル",
-        L10nKey::SettingsIdentityFilesDesc => "秘密鍵のパス（1 行に 1 つ。%h/%r は展開されます）",
-        L10nKey::SettingsAgentForwarding => "エージェント転送",
-        L10nKey::SettingsAgentForwardingDesc => "ローカルの ssh-agent を接続先へ転送します",
         L10nKey::SettingsProxyCommand => "ProxyCommand",
-        L10nKey::SettingsProxyCommandDesc => "転送コマンド（%h/%p/%r は置換されます）",
-        L10nKey::SettingsSocks5Proxy => "SOCKS5 プロキシ",
-        L10nKey::SettingsSocks5ProxyDesc => "host:port（空欄 = なし）",
-        L10nKey::SettingsHttpProxy => "HTTP プロキシ",
-        L10nKey::SettingsHttpProxyDesc => "host:port（空欄 = なし）",
-        L10nKey::SettingsProxyOverridden => "使われません：{winner} が優先されます",
-        L10nKey::SettingsTestConnection => "テスト",
-        L10nKey::SettingsTestRunning => "接続をテスト中…",
-        L10nKey::SettingsTestReached => "接続と認証に成功しました（{time}）",
-        L10nKey::SettingsTestNeedsPassword => {
-            "サーバーに到達しました — パスワードを求められています。接続して入力してください"
-        }
-        L10nKey::SettingsTestNeedsPassphrase => {
-            "サーバーに到達しました — 秘密鍵のパスフレーズを求められています。接続して入力してください"
-        }
-        L10nKey::SettingsTestNeedsInteractive => {
-            "サーバーに到達しました — キーボードインタラクティブ認証を求められています。接続して応答してください"
-        }
-        L10nKey::SettingsTestNeedsHostKey => {
-            "サーバーに到達しました — ホストキーがまだ承認されていません。一度接続して確認してください"
-        }
-        L10nKey::SettingsTestHostKeyChanged => {
-            "サーバーに到達しました — ホストキーが以前のものと異なります。一度接続して変更内容を確認してください"
-        }
-        L10nKey::SettingsTestFailed => "接続できませんでした: {reason}",
         L10nKey::SettingsProxyPortInvalid => {
             "ポートは 1-65535 の範囲です — ホストだけならデフォルトポートを使います"
         }
-        L10nKey::SettingsKexAlgorithms => "KEX アルゴリズム",
-        L10nKey::SettingsKexAlgorithmsDesc => "カンマ区切り（空欄 = ライブラリのデフォルト）",
-        L10nKey::SettingsCiphers => "暗号方式",
-        L10nKey::SettingsCiphersDesc => "カンマ区切り（空欄 = デフォルト）",
-        L10nKey::SettingsMacs => "MAC アルゴリズム",
-        L10nKey::SettingsMacsDesc => "カンマ区切り（空欄 = デフォルト）",
-        L10nKey::SettingsHostKeyAlgorithms => "ホストキーアルゴリズム",
-        L10nKey::SettingsHostKeyAlgorithmsDesc => "カンマ区切り（空欄 = デフォルト）",
-        L10nKey::SettingsCompression => "圧縮アルゴリズム",
-        L10nKey::SettingsJumpHostVia => "{jump_name} 経由",
-        L10nKey::SettingsConnected => "接続済み",
-        L10nKey::SettingsProfileCopied => "{name}（コピー）",
-        L10nKey::SettingsCompressionDesc => "カンマ区切り（空欄 = デフォルト）",
-        L10nKey::SettingsKeepaliveInterval => "Keepalive 間隔（秒）",
-        L10nKey::SettingsKeepaliveIntervalDesc => "空欄 = ライブラリのデフォルト",
-        L10nKey::SettingsKeepaliveCountMax => "Keepalive 最大試行回数",
-        L10nKey::SettingsKeepaliveCountMaxDesc => "キープアライブが何回失敗すると切断扱いにするか",
-        L10nKey::SettingsConnectTimeout => "接続タイムアウト（秒）",
-        L10nKey::SettingsConnectTimeoutDesc => "空欄 = ライブラリのデフォルト",
-        L10nKey::SettingsX11Forwarding => "X11 転送",
         L10nKey::SettingsX11ForwardingDesc => {
             if cfg!(target_os = "macos") {
                 "X11 転送を要求（XQuartz が必要）"
@@ -509,20 +366,7 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
                 "X11 転送を要求"
             }
         }
-        L10nKey::SettingsShellIntegration => "シェル統合",
-        L10nKey::SettingsShellIntegrationDesc => "プロンプト・終了コード・ディレクトリを報告",
-        L10nKey::SettingsLoginScripts => "ログインスクリプト",
-        L10nKey::SettingsLoginScriptsDesc => "シェル起動後に送信するコマンド（1 行に 1 つ）",
-        L10nKey::SettingsSkipBanner => "バナーをスキップ",
-        L10nKey::SettingsSkipBannerDesc => "サーバーのログインバナーを非表示にする",
-        L10nKey::SettingsDefaultFollowsDefaults => {
-            "「デフォルト」はデフォルト設定に従います。現在は {value}"
-        }
-        L10nKey::SettingsValueOn => "オン",
-        L10nKey::SettingsValueOff => "オフ",
         L10nKey::SettingsDefault => "デフォルト",
-        L10nKey::SettingsOn => "オン",
-        L10nKey::SettingsOff => "オフ",
         L10nKey::SettingsShell => "シェル",
         L10nKey::SettingsShellIntro => {
             "新しいターミナルで起動するプログラム。空欄なら{default}を使います。"
@@ -635,13 +479,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsKeyboard => "キーボード",
         L10nKey::SettingsOptionAsMeta => "Option（⌥）を Meta として使用",
         L10nKey::SettingsOptionAsMetaDesc => "⌥+キーを Meta として送る（⌥B で 1 語戻る）",
-        L10nKey::SettingsStatusNotInstalled => "未インストール",
-        L10nKey::SettingsStatusInstalled => "インストール済み",
-        L10nKey::SettingsStatusOutdated => "更新あり",
-        L10nKey::SettingsInstall => "インストール",
-        L10nKey::SettingsReinstall => "再インストール",
-        L10nKey::SettingsUpdate => "アップデート",
-        L10nKey::SettingsUninstall => "アンインストール",
         L10nKey::SettingsOfflineMachines => {
             "未接続の保存済みマシンがさらに {count} 台あります。いずれかでワークスペースを開くと、そこにフックをインストールできます"
         }
@@ -651,20 +488,10 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         }
         L10nKey::SettingsLegiblePalette => "明色の可読性",
         L10nKey::SettingsLegiblePaletteDesc => "背景上で読みにくい明色を自動調整します",
-        L10nKey::SettingsChangeTheme => "テーマを変更",
-        L10nKey::SettingsThemes => "テーマ一覧",
-        L10nKey::SettingsThemesCloseTooltip => "テーマ一覧を閉じる (Esc)",
-        L10nKey::SettingsThemePanelManual => "現在のテーマを変更",
-        L10nKey::SettingsThemePanelLight => "ライトモード用のテーマを選択",
-        L10nKey::SettingsThemePanelDark => "ダークモード用のテーマを選択",
         L10nKey::SettingsCustom => "カスタム",
         L10nKey::SettingsCustomValue => "カスタム ({value})",
-        L10nKey::SettingsBuiltIn => "組み込み",
         L10nKey::SettingsDark => "ダーク",
         L10nKey::SettingsLight => "ライト",
-        L10nKey::SettingsLightMode => "ライトモード",
-        L10nKey::SettingsDarkMode => "ダークモード",
-        L10nKey::SettingsActive => "アクティブ",
         L10nKey::SettingsStartupWindow => "起動時のウィンドウ状態",
         L10nKey::SettingsStartupWindowDesc => "tty7 起動時のウィンドウ状態",
         L10nKey::SettingsRememberWindowSize => "ウィンドウサイズと位置を記憶",
@@ -702,7 +529,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsNotifyThresholdDesc => {
             "この時間以上実行されたコマンドの完了を通知します。"
         }
-        L10nKey::SettingsWindow => "起動と復元",
         L10nKey::NotifyModeNever => "通知しない",
         L10nKey::NotifyModeUnfocused => "非フォーカス時のみ",
         L10nKey::NotifyModeAlways => "常に通知",
@@ -714,26 +540,13 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsAtEnd => "末尾",
         L10nKey::SettingsTop => "上部",
         L10nKey::SettingsLeft => "左側",
-        L10nKey::SettingsPreset => "プリセット",
-        L10nKey::SettingsPresetDesc => "tmux はペイン・タブ操作をプレフィックスキーに（Ctrl-B C）",
         L10nKey::SettingsPrefix => "プレフィックスキー",
-        L10nKey::SettingsPressKeys => "キーを入力… · ⌫ でショートカットなし",
-        L10nKey::SettingsPauseToSaveEsc => "一時停止して保存 · Esc",
         L10nKey::SettingsKeybindingsIntroDesc => {
             "ショートカットをクリックして新しいキーを押します。続けて押すと Ctrl-B X のようなシーケンスに。Esc で取消、Backspace で削除"
-        }
-        L10nKey::SettingsPrefixNote => "プレフィックスキー単独は約 1 秒後にシェルへ",
-        L10nKey::SettingsRestoreAllDefaults => "すべてのデフォルトを復元",
-        L10nKey::SettingsRestoreAllDefaultsBody => {
-            "変更したキーはすべてデフォルトに戻ります。元に戻すことはできません。"
         }
         L10nKey::KeybindGoToTab => "タブ {n} へ移動",
         L10nKey::KeybindGoToWorkspace => "ワークスペース {n} へ移動",
         L10nKey::KeybindInsertNewline => "改行を挿入",
-        L10nKey::KeybindForkSessionRight => "右にセッションをフォーク",
-        L10nKey::KeybindForkSessionLeft => "左にセッションをフォーク",
-        L10nKey::KeybindForkSessionDown => "下にセッションをフォーク",
-        L10nKey::KeybindForkSessionUp => "上にセッションをフォーク",
         L10nKey::SettingsAboutDesc1 => {
             "長く続く作業のためのターミナルワークベンチ。セッションはウィンドウを閉じても続き、リモートもローカルと同じように扱えます。"
         }
@@ -780,10 +593,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsUpdateChannelDesc => "Nightly は毎晩最新コードからビルド（未テスト）",
         L10nKey::SettingsUpdateChannelStable => "安定版",
         L10nKey::SettingsUpdateChannelNightly => "ナイトリー",
-        L10nKey::SettingsDaemonStale => "tty7 server は {build} のままです。",
-        L10nKey::SettingsDaemonStaleDesc => {
-            "tty7 は更新されましたが、ペインは古い server で動いています。再起動すると新しいビルドになり、ペインのプロセスはすべて終了します"
-        }
         L10nKey::UpdateDialogTitle => "アップデートがあります",
         L10nKey::UpdateDialogDetail => {
             "tty7 {version} が利用できます（現在 {current}）。インストールするとアプリが再起動します。tty7 server は動いたままなので、ペインの中身は残ります"
@@ -830,17 +639,13 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsVersionAvailable => "バージョン {version} が利用可能です",
         L10nKey::SettingsCheckUpdatesDesc => "自動更新できない場合はリリースページを開く",
         L10nKey::SettingsCheckUpdatesOnLaunch => "起動時にアップデートを確認",
-        L10nKey::SettingsCommandLine => "コマンドライン",
-        L10nKey::SettingsCommandLineDesc => "tty7 コマンドを PATH に追加。次回起動時に反映",
         L10nKey::SettingsServer => "tty7 server",
         L10nKey::SettingsServerDesc => "ターミナルセッションをバックグラウンドで実行し続けます",
-        L10nKey::SettingsRestartServer => "tty7 server を再起動…",
         L10nKey::SettingsAppHttpProxy => "アップデート用プロキシ",
         L10nKey::SettingsAppHttpProxyDesc => "tty7 の更新チェック用。空欄ならシステム設定",
         L10nKey::SettingsAppHttpProxyInvalid => {
             "プロキシアドレスとして正しくないため、この値は保存されませんでした"
         }
-        L10nKey::SettingsMuseManualInstall => "手動インストールが必要",
         L10nKey::SettingsSearchAboutKeywords => {
             "バージョン ライセンス クレジット ビルド 更新 確認 github about version license credits update check"
         }
@@ -948,9 +753,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsSearchOptionAsMetaKeywords => {
             "alt キーボード 修飾キー エスケープ macos option meta option acts as meta keyboard modifier"
         }
-        L10nKey::SettingsSearchPortForwardingKeywords => {
-            "ssh トンネル ローカル リモート ダイナミック socks フォワード ルール port forwarding ssh tunnel local remote dynamic forward rule"
-        }
         L10nKey::SettingsSearchProgramKeywords => {
             "シェル バイナリ zsh bash fish nu nushell pwsh powershell 実行可能 起動 program shell binary executable launch"
         }
@@ -1027,9 +829,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
             "起動 開く 最大化 全画面 通常 startup window launch maximized fullscreen normal"
         }
         L10nKey::SwitcherNoMatch => "一致するワークスペースまたはマシンがありません",
-        L10nKey::AddSshHost => "SSH ホストを追加…",
-        L10nKey::RestartServer => "tty7 server を再起動",
-        L10nKey::OtherMachines => "その他のマシン",
         L10nKey::Ok => "OK",
         L10nKey::SftpNoTransfers => "転送はまだありません",
         L10nKey::SftpPanelTitleFiles => "ファイル",
@@ -1075,7 +874,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::ForwardTooltipTurnOff => "オフにする — ルールは残ります",
         L10nKey::ForwardCopyError => "エラーをコピー",
         L10nKey::ForwardSwitchFailed => "フォワードを切り替えられませんでした — {error}",
-        L10nKey::SettingsFwdEnabled => "接続時にこのルールを開く",
         L10nKey::ForwardLocal => "ローカル",
         L10nKey::ForwardRemote => "リモート",
         L10nKey::ForwardDynamic => "ダイナミック",
@@ -1150,7 +948,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SshPromptTypeYesToOverride => "「yes」を入力すると「上書き」が有効になります",
         L10nKey::EditorCantOpen => "{path} を開けません: {e}",
         L10nKey::EditorCantRead => "{path} を読み取れません: {e}",
-        L10nKey::EditorNotUtf8 => "「{path}」は有効な UTF-8 ではありません",
         L10nKey::EditorSaveFailed => "{name} を保存できませんでした",
         L10nKey::EditorUnsavedChanges => "「{name}」には保存されていない変更があります",
         L10nKey::EditorDiscard => "破棄",
@@ -1194,26 +991,11 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::EditorDuplicateLine => "行を複製",
         L10nKey::EditorDeleteLine => "行を削除",
         L10nKey::EditorCopyRelativePath => "相対パスをコピー",
-        L10nKey::EditorGitNextChange => "次の変更へ移動",
-        L10nKey::EditorGitPrevChange => "前の変更へ移動",
-        L10nKey::EditorGitRevertChange => "変更を元に戻す",
-        L10nKey::EditorGitToggleGutter => "Git 変更マーカーの切り替え",
-        L10nKey::EditorGitPeekRevert => "元に戻す",
-        L10nKey::EditorGitPeekSummary => "ステージ済みの版と比べて −{removed} +{added} 行",
-        L10nKey::EditorGitPeekAddedOnly => {
-            "新しく追加された行です。ステージ済みの版にはここに何もありません。"
-        }
-        L10nKey::EditorGitPeekChange => "変更をプレビュー",
-        L10nKey::EditorGitPeekKeys => "Enter で元に戻す · Esc で閉じる",
         L10nKey::EditorProblemsTitle => "問題",
         L10nKey::EditorProblemsToggle => "問題の表示切り替え",
         L10nKey::EditorProblemsNone => "開いているファイルに問題はありません。",
         L10nKey::EditorProblemsMore => "…ほか {n} 件",
         L10nKey::SettingsEditor => "エディタ",
-        L10nKey::SettingsEditorGitGutter => "Git 変更マーカー",
-        L10nKey::SettingsEditorGitGutterDesc => {
-            "ステージ済みの版と異なる行を、行番号の横とスクロールバーに示します。"
-        }
         L10nKey::SettingsEditorLsp => "言語サーバー",
         L10nKey::SettingsEditorLspDesc => {
             "対応するファイルで言語サーバーを起動し、エラー表示・補完・定義へ移動を使えるようにします。このマシン上のファイルのみ。"
@@ -1225,9 +1007,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsEditorMarkdownPreview => "Markdown をレンダリングして開く",
         L10nKey::SettingsEditorMarkdownPreviewDesc => {
             "Markdown ファイルを開いたとき、ソースではなくレンダリングしたプレビューを表示します。"
-        }
-        L10nKey::SettingsSearchEditorGitGutterKeywords => {
-            "git 変更 マーカー 差分 ステージ 変更 追加 削除 gutter diff"
         }
         L10nKey::SettingsSearchEditorLspKeywords => "lsp 言語サーバー 診断 エラー 警告 補完 定義",
         L10nKey::SettingsSearchEditorSoftWrapKeywords => "折り返し 長い行 wrap",
@@ -1283,29 +1062,11 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SearchLocationsNone => "見つかりませんでした",
         L10nKey::LspFindReferences => "すべての参照を検索",
         L10nKey::PanelInfoTitle => "情報",
-        L10nKey::PanelChangesTitle => "変更",
-        L10nKey::PanelScmTitle => "変更",
         L10nKey::PanelFilesTitle => "ファイル",
-        L10nKey::PanelSearchTitle => "検索",
         L10nKey::PanelNoSession => "アクティブなセッションがありません",
         L10nKey::PanelNoSessionHint => {
             "タブを開くと、そのシェル、ディレクトリ、プロセスがここに表示されます"
         }
-        L10nKey::PanelNoWorkingDirectory => "作業ディレクトリがありません",
-        L10nKey::PanelNoWorkingDirectoryHint => {
-            "このペインはまだ作業ディレクトリを報告していません"
-        }
-        L10nKey::PanelLoading => "読み込み中…",
-        L10nKey::PanelNotAGitRepo => "git リポジトリではありません",
-        L10nKey::PanelNotAGitRepoHint => {
-            "git リポジトリ内に移動すると、このタブに未コミットの変更が一覧表示されます"
-        }
-        L10nKey::PanelInitRepo => "リポジトリを初期化",
-        L10nKey::PanelScmStatusFailed => "git ステータスを読み取れませんでした",
-        L10nKey::PanelScmStatusRetry => "再試行",
-        L10nKey::PanelCopyError => "エラーをコピー",
-        L10nKey::PanelNoChanges => "未コミットの変更はありません",
-        L10nKey::PanelNoChangesHint => "ワーキングツリーはクリーンです",
         L10nKey::PanelSessionSubtitle => "セッション",
         L10nKey::PanelProcessesSubtitle => "プロセス",
         L10nKey::PanelProcessesTotal => "合計",
@@ -1324,111 +1085,16 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::PanelPane => "ペイン",
         L10nKey::PanelShell => "シェル",
         L10nKey::PanelSsh => "ssh",
-        L10nKey::PanelBranch => "ブランチ",
-        L10nKey::PanelChangesRow => "変更",
         L10nKey::PanelRevealInFinder => "Finder で表示",
         L10nKey::PanelOpenFolder => "フォルダを開く",
         L10nKey::PanelOpenInBrowser => "ブラウザで開く",
-        L10nKey::ScmGroupMerge => "マージの競合",
-        L10nKey::ScmGroupStaged => "ステージされた変更",
-        L10nKey::ScmGroupChanges => "変更",
-        L10nKey::ScmGroupUntracked => "未追跡",
-        L10nKey::ScmCommitPlaceholder => "何を変えたか書いてみましょう…",
-        L10nKey::ScmCommitButton => "コミット",
-        L10nKey::ScmCommitAllButton => "すべてコミット",
-        L10nKey::ScmCommitAmendButton => "コミット（修正）",
-        L10nKey::ScmCommitAndPush => "コミットしてプッシュ",
-        L10nKey::ScmCommitAndSync => "コミットして同期",
-        L10nKey::ScmAmendLastCommit => "直前のコミットを修正",
         L10nKey::ScmCommitStaged => "ステージ済みをコミット",
-        L10nKey::ScmStashAll => "すべてスタッシュ",
-        L10nKey::ScmNothingToCommit => "コミットするものがありません",
-        L10nKey::ScmNetworkBusy => "このリポジトリでは別のネットワーク操作が実行中です",
-        L10nKey::ScmCommitNeedsMessage => "先にコミットメッセージを入力してください",
-        L10nKey::ScmDetailFilesFailed => "ファイル一覧を読み込めませんでした",
-        L10nKey::ScmTimeNow => "今",
-        L10nKey::ScmTimeMinutes => "{n}分",
         // 「{n}時」は時刻に読めるので「時間」のまま。
-        L10nKey::ScmTimeHours => "{n}時間",
-        L10nKey::ScmTimeDays => "{n}日",
-        L10nKey::ScmTimeMonths => "{n}か月",
-        L10nKey::ScmTimeYears => "{n}年",
-        L10nKey::ScmResetHardConfirm => {
-            "ブランチをこのコミットへリセットしますか?それ以降のコミットはブランチから外れ、\
-             未コミットの変更は破棄されます。"
-        }
-        L10nKey::ScmReset => "リセット",
-        L10nKey::ScmChipStaged => "ステージ済み",
-        L10nKey::ScmStage => "変更をステージ",
-        L10nKey::ScmStageAll => "すべての変更をステージ",
-        L10nKey::ScmUnstage => "ステージを取り消す",
-        L10nKey::ScmUnstageAll => "すべてのステージを取り消す",
-        L10nKey::ScmDiscard => "変更を破棄",
-        L10nKey::ScmDiscardAll => "すべての変更を破棄",
-        L10nKey::ScmDiscardConfirm => "{path} の変更を破棄しますか？元に戻せません。",
-        L10nKey::ScmOpenConflict => "競合を解決",
-        L10nKey::ScmMarkResolved => "解決済みにする",
-        L10nKey::ScmUnrepresentablePath => {
-            "このパスは正しい UTF-8 ではないため git に渡せません — 閲覧のみです。"
-        }
-        L10nKey::ScmPublishBranch => "ブランチを公開",
-        L10nKey::ScmDetached => "デタッチ",
-        L10nKey::ScmPushDetached => {
-            "HEAD がデタッチされています — ブランチをチェックアウトしてからプッシュしてください"
-        }
-        L10nKey::ScmPushNoCommits => "プッシュするコミットがまだありません",
-        L10nKey::ScmAmendBadge => "修正",
-        L10nKey::ScmSync => "変更を同期",
-        L10nKey::ScmPush => "プッシュ",
-        L10nKey::ScmPull => "プル",
-        L10nKey::ScmFetch => "フェッチ",
         L10nKey::ScmCheckoutBranch => "チェックアウト…",
-        L10nKey::ScmCreateBranch => "ブランチを作成…",
         L10nKey::ScmSearchBranches => "ブランチを検索…",
         L10nKey::ScmStashAndSwitch => "スタッシュして切り替え",
-        L10nKey::ScmGraphTitle => "履歴",
-        L10nKey::ScmGraphLoadMore => "さらに読み込む",
-        L10nKey::ScmGraphFilterPlaceholder => "コミットを絞り込む…",
-        L10nKey::ScmGraphAllBranches => "すべてのブランチ",
-        L10nKey::ScmGraphEmpty => "まだコミットがありません",
-        L10nKey::ScmGraphCurrentBranch => "現在のブランチ",
-        L10nKey::ScmCheckoutCommit => "このコミットをチェックアウト",
-        L10nKey::ScmCreateBranchHere => "ここにブランチを作成…",
-        L10nKey::ScmResetSoft => "リセット（ソフト）",
-        L10nKey::ScmResetMixed => "リセット（ミックス）",
-        L10nKey::ScmResetHard => "リセット（ハード）",
         L10nKey::ScmCommitDetailTitle => "コミット",
-        L10nKey::ScmCopyCommitSha => "コミット SHA をコピー",
-        L10nKey::ScmCherryPick => "チェリーピック",
-        L10nKey::ScmRevertCommit => "コミットを取り消す",
         L10nKey::ScmResetToCommit => "このコミットにリセット",
-        L10nKey::ScmRefresh => "更新",
-        L10nKey::ScmBackToChanges => "戻る",
-        L10nKey::ScmCommitParents => "親コミット",
-        L10nKey::ScmShowMore => "続きを表示",
-        L10nKey::ScmShowLess => "折りたたむ",
-        L10nKey::ScmCommitNotFound => "このリポジトリにそのコミットはありません。",
-        L10nKey::ScmFilterChanges => "変更ファイルを絞り込む…",
-        L10nKey::ScmViewAsTree => "ツリーで表示",
-        L10nKey::ScmViewAsList => "リストで表示",
-        L10nKey::ScmNoMatchingChanges => "条件に一致する変更ファイルはありません。",
-        L10nKey::ScmTooManyChanges => {
-            "変更が多いため、{total} 件のうち先頭 {shown} 件のみ表示しています。"
-        }
-        L10nKey::ScmOpenChanges => "変更を開く",
-        L10nKey::ScmDiscardAllConfirm => {
-            "未ステージの変更と未追跡ファイルをすべて破棄しますか？ステージ済みの変更は残ります。元に戻せません。"
-        }
-        L10nKey::ScmAmendConfirm => {
-            "直前のコミットを修正しますか？新しいコミットに置き換わるため、すでに取得した人は対応が必要になります。"
-        }
-        L10nKey::ScmOpMerge => "マージ中",
-        L10nKey::ScmOpRebase => "リベース中",
-        L10nKey::ScmOpCherryPick => "チェリーピック中",
-        L10nKey::ScmOpRevert => "リバート中",
-        L10nKey::ScmOpBisect => "二分探索中",
-        L10nKey::ScmOpAm => "パッチ適用中",
-        L10nKey::ScmSwitchRepository => "リポジトリを切り替え",
         L10nKey::WindowStop => "停止",
         L10nKey::WindowDelete => "削除",
         L10nKey::WindowThisWorkspace => "このワークスペース",
@@ -1441,53 +1107,16 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         }
         L10nKey::WindowStopShells => "{count} 個の実行中シェルが終了します",
         L10nKey::WindowDeleteShells => "{count} 個の実行中シェルが終了し、レイアウトが消去されます",
-        L10nKey::DiffReading => "Diff を読み込み中…",
-        L10nKey::DiffNotARepo => "git リポジトリではありません",
-        L10nKey::DiffReadFailed => {
-            "ワーキングツリーの Diff を読み込めませんでした — 次の更新で再試行します"
-        }
-        L10nKey::DiffWorkingTreeClean => "ワーキングツリーはクリーンです",
-        L10nKey::DiffCloseTooltip => "Diff を閉じる (Esc)",
         L10nKey::DiffChangedFiles => "変更されたファイル {count} 個",
         L10nKey::DiffUntrackedCount => " · 未追跡 {count} 件",
         L10nKey::DiffMoreFiles => {
             "… さらに変更されたファイル {count} 個 — ターミナルで `git diff` を実行して確認してください"
         }
-        L10nKey::DiffOversizedNotice => {
-            "このワーキングツリーは大きすぎて描画できません（{summary}）。すべて折りたたんであります — 個別に展開するか、ターミナルで `git diff` を実行してください"
-        }
-        L10nKey::DiffTruncatedPerFile => {
-            "Diff は {limit} 行で切り詰められました — 残りはターミナルで `git diff` を実行してください"
-        }
-        L10nKey::DiffTruncatedBudget => {
-            "内容は読み込まれていません — tty7 の Diff 予算を超えています。ターミナルで `git diff` を実行してください"
-        }
-        L10nKey::DiffNoContentChanges => "内容の変更はありません",
         L10nKey::DiffUntrackedHeader => "未追跡ファイル ({count})",
         L10nKey::DiffMoreUntracked => {
             "… さらに {count} 個 — ターミナルで `git status` を実行して確認してください"
         }
-        L10nKey::DiffLines => "{count} 行の Diff",
-        L10nKey::DiffChangedLines => {
-            "変更行 {total} 件、上限 {cap} までに読み込んだ Diff 行 {loaded} 件"
-        }
-        L10nKey::DiffBudgetAndCap => "tty7 の予算とファイルごとの上限",
-        L10nKey::DiffBudget => "tty7 の予算",
-        L10nKey::DiffPerFileCap => "ファイルごとの上限",
         L10nKey::DiffUntrackedSummary => "未追跡 {count}",
-        L10nKey::DiffViewSplit => "左右分割",
-        L10nKey::DiffViewUnified => "統合",
-        L10nKey::DiffCopySelection => "選択した行をコピー",
-        L10nKey::PendingConnecting => "{machine} に接続中…",
-        L10nKey::PendingUnreachable => "{machine} に到達できませんでした",
-        L10nKey::WorktreePromptNeedsName => "ワークツリーには名前が必要です",
-        L10nKey::WorktreePromptTitle => "新しいワークツリータブ",
-        L10nKey::WorktreePromptName => "ワークツリー名",
-        L10nKey::WorktreePromptBranch => "新しいブランチ",
-        L10nKey::WorktreePromptBase => "開始地点",
-        L10nKey::WorktreePromptCreating => "作成中…",
-        L10nKey::WorktreePromptCreate => "作成",
-        L10nKey::AppNewWorktreeFailed => "新しいワークツリーを作成できませんでした: {error}",
         L10nKey::HomeTimeJustNow => "たった今",
         L10nKey::HomeTimeMinutesAgo => "{count} 分前",
         L10nKey::HomeTimeHourAgo => "1 時間前",
@@ -1498,114 +1127,11 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::HomeTimeMonthsAgo => "{count} か月前",
         L10nKey::HomeTimeOverYearAgo => "1 年以上前",
         L10nKey::HomeReopenNamed => "「{name}」をもう一度開く",
-        L10nKey::RemoteStripDisconnected => "{machine} に未接続です",
-        L10nKey::RemoteStripConnecting => "{machine} に接続中…",
-        L10nKey::RemoteStripReconnecting => "{machine} に再接続中…",
-        L10nKey::RemoteStripReconnectingAttempt => "{machine} に再接続中…（{count} 回目の試行）",
-        L10nKey::RemoteStripReconnectingWhy => "{machine} に再接続中…（前回の失敗: {error}）",
-        L10nKey::RemoteStripReconnectingAttemptWhy => {
-            "{machine} に再接続中…（{count} 回目の試行、前回の失敗: {error}）"
-        }
-        L10nKey::RemoteStripPreempted => "このワークスペースは {by} で開かれました",
-        L10nKey::RemoteStripFailed => "{machine} に未接続です — {error}",
-        L10nKey::RemoteStripRouteLost => "{machine} の接続設定は存在しません — 再接続できません",
-        L10nKey::RemoteRouteParkedHint => {
-            "接続設定が存在しないため、自動再接続しません。リモートのセッションは残っています — 新しいプロファイルで接続すると、ワークスペース一覧に戻ります。"
-        }
-        L10nKey::RemoteNoticePreempted => "別の場所で開かれました — 入力しても反映されません",
-        L10nKey::RemoteNoticeDisconnected => "未接続です — 入力しても反映されません",
-        L10nKey::RemoteActionRetryNow => "今すぐ再試行",
         L10nKey::RemoteActionTakeBack => "取り戻す",
         L10nKey::PaneLeasedBy => "{by} で使用中（その画面サイズで表示）",
-        L10nKey::RemoteActionConnect => "接続",
-        L10nKey::RemoteActionRetry => "再試行",
-        L10nKey::RemoteActionRemoveEntry => "エントリを削除",
-        L10nKey::RemoteNoConnectionDetails => {
-            "このウィンドウは {machine} 上のワークスペースですが、tty7 に接続情報がありません。SSH プロファイルか ~/.ssh/config の項目が残っているか確認してください"
-        }
-        L10nKey::RemoteThisComputer => "このコンピュータ",
-        L10nKey::RemoteProfileGone => "削除されたプロファイル",
-        L10nKey::RemoteRestartTitle => "「{machine}」上の tty7 serverを再起動しますか？",
-        L10nKey::RemoteRestartBody => {
-            "{machine} 上のシェルは、表示されていないものも含めてすべて終了します。ワークスペースとレイアウトは保持され、新しいシェルで開きます"
-        }
-        L10nKey::RemoteReplaceBody => {
-            "tty7 は {machine} に対応するサーバーをインストールして起動します。\n\n{machine} で実行中のすべてのセッションが終了します。このウィンドウが接続していないセッションも含みます"
-        }
-        L10nKey::RemoteRestartFailedTitle => {
-            "「{machine}」上の tty7 serverは再起動されませんでした"
-        }
-        L10nKey::RemoteRestartFailedBody => {
-            "{error}\n\nそこで実行中のセッションは古いビルドのままです。セッションがなくなっている場合は、再接続時にこのビルドのサーバーが起動します"
-        }
-        L10nKey::RemoteHostUnreachable => "{machine} に到達できませんでした: {error}",
-        L10nKey::RemoteInstallTitle => "「{machine}」に tty7 serverをインストールしますか？",
-        L10nKey::RemoteInstallDetail => {
-            "tty7 はサーバーバイナリを {machine} に書き込み、{machine} でワークスペースをホストできるようにします。{machine} 上の他のものには触れず、sudo も使いません。\n\n{path_label}\u{2003}{path}\n{version_label}\u{2003}{version}\n{size_label}\u{2003}{size}\n{from_label}\u{2003}{from}\n{sha_label}\u{2003}{sha256}\n\n{silent_upgrades}"
-        }
-        L10nKey::RemoteInstallPathLabel => "パス",
-        L10nKey::RemoteInstallVersionLabel => "バージョン",
-        L10nKey::RemoteInstallSizeLabel => "サイズ",
-        L10nKey::RemoteInstallFromLabel => "取得元",
         L10nKey::RemoteInstallShaLabel => "SHA-256",
-        L10nKey::RemoteInstallSilentUpgrades => {
-            "このマシンでの今後のアップグレードはサイレントにインストールされます"
-        }
-        L10nKey::RemoteInstallBytes => "バイト",
-        L10nKey::RemoteMismatchTitle => "「{machine}」上の tty7 serverを更新しますか？",
-        L10nKey::RemoteMismatchDetail => {
-            "{machine} はサーバー {running} で動いていますが、このクライアント（{wanted}）はそのプロトコルを話せません。対応するサーバーはインストール済みですが、セッションは実行中のサーバー上にあります。\n\n{replace_server}\u{2003}{wanted} に置き換え、そのサーバー上のセッションをすべて終了します。\n{cancel}\u{2003}{machine} はそのままです。このウィンドウは接続しません"
-        }
-        L10nKey::RemoteMismatchReplaceServer => "サーバーを更新",
-        L10nKey::RemoteMismatchDowngradeServer => "サーバーを置き換え",
-        L10nKey::RemoteMismatchUnknownBuild => "不明なビルド",
-        L10nKey::RemoteMismatchUnknownBuildFromExe => "不明なビルド（{exe} から）",
-        L10nKey::RemoteServerOutdated => {
-            "{machine} の tty7 serverが古く（{build}）、この tty7 からは通信できません。更新すると接続できます"
-        }
-        L10nKey::RemoteServerTooNew => {
-            "{machine} の tty7 server（{build}）は、この tty7 より新しいバージョンです。このコンピューターの tty7 を更新するか、向こうのサーバーを対応するものに置き換えてください"
-        }
-        L10nKey::RemoteDaemonStartFailed => {
-            "tty7 のローカルサーバーを起動できませんでした: {error}"
-        }
-        L10nKey::RemoteDaemonUnreachable => {
-            "tty7 のローカルサーバーに到達できませんでした: {error}"
-        }
-        L10nKey::RemoteDaemonTooOld => {
-            "このマシンのデーモンは古いビルドのため、{machine} 上のサーバーを再起動できません。tty7 を終了（デーモンも停止します）して開き直し、再試行してください"
-        }
-        L10nKey::RemoteProfileMissing => "その保存済み SSH プロファイルはもう存在しません",
-        L10nKey::RemoteAliasMissing => "`{alias}` は ~/.ssh/config にありません",
-        L10nKey::RemoteWslNoSsh => "WSL ワークスペースには SSH 接続がありません",
-        L10nKey::RemoteLocalStdioNoSsh => {
-            "ローカルの --stdio ワークスペースには SSH 接続がありません"
-        }
-        L10nKey::RemoteHostNotTty7 => {
-            "{machine} は応答しましたが、tty7 serverとしては応答しませんでした: {error}"
-        }
-        L10nKey::RemoteWorkspaceListFailed => {
-            "{machine} に接続しましたが、ワークスペースの一覧を取得できませんでした: {error}"
-        }
-        L10nKey::RemoteServerRestartFailed => {
-            "{machine} 上の tty7 serverを再起動できませんでした: {error}"
-        }
-        L10nKey::RemoteNoRouteToHost => "tty7 は {machine} に到達する手段を失いました",
-        L10nKey::RemoteMachineTreeUnexpectedReply => {
-            "サーバーがマシンツリーに {reply} で応答しました"
-        }
-        L10nKey::RemoteMismatchVersionFromExe => "{version}（{exe} から）",
-        L10nKey::SwitcherThisComputer => "このコンピュータ",
-        L10nKey::SwitcherStartingServer => "tty7 のサーバーを起動中…",
-        L10nKey::SwitcherDownloadingServerWithTotal => {
-            "tty7 のサーバーをダウンロード中… {done} / {total}"
-        }
-        L10nKey::SwitcherDownloadingServerNoTotal => "tty7 のサーバーをダウンロード中… {done}",
-        L10nKey::SwitcherCopyingServer => "tty7 のサーバーをコピー中… {done} / {total}",
         L10nKey::SwitcherThisWindow => "このウィンドウ",
         L10nKey::SwitcherOpen => "開く",
-        L10nKey::SwitcherOffline => "オフライン",
-        L10nKey::SwitcherDisconnect => "切断",
         L10nKey::SwitcherEditHost => "ホストを編集…",
         L10nKey::SwitcherSaveAsHost => "SSH ホストとして保存…",
         L10nKey::SshSaveDroppedJumpHost => {
@@ -1616,9 +1142,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SwitcherPickAWorkspace => "ワークスペースを選ぶとタブが表示されます",
         L10nKey::SwitcherNoTabs => "このワークスペースにタブはありません",
         L10nKey::SwitcherNoTabMatch => "一致するタブがありません",
-        L10nKey::SwitcherTabsAfterOpening => "このワークスペースを開くとタブが表示されます",
-        L10nKey::SwitcherOpenToManage => "このワークスペースを開くと名前の変更や停止ができます",
-        L10nKey::SwitcherConnectToUse => "このマシンに接続するとワークスペースを作成できます",
         L10nKey::SwitcherOrphanPanes => {
             "バックグラウンドペイン — どのウィンドウにも属さずに実行中のシェル:"
         }
@@ -1634,13 +1157,10 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::PanelSearchInContents => "ファイルの内容",
         L10nKey::SwitcherHintNewWindow => "新しいウィンドウ",
         L10nKey::SwitcherLocalHost => "ローカル",
-        L10nKey::SwitcherConnectingTo => "{machine} に接続中…",
         L10nKey::SwitcherFormName => "名前",
-        L10nKey::SwitcherFormHost => "ホスト",
         L10nKey::SwitcherFormNamePlaceholder => "ワークスペース名",
         L10nKey::SwitcherFormBack => "戻る",
         L10nKey::SwitcherFormCreate => "作成",
-        L10nKey::SwitcherFormPickHint => "↑↓ で選択 · Enter で決定 · Esc で閉じる",
         L10nKey::SshPromptPasswordFor => "{user}@{host} のパスワード",
         L10nKey::SshPromptPassphraseFor => "{key_path} のパスフレーズ",
         L10nKey::SshPromptTwoFactor => "二要素認証",
@@ -1654,7 +1174,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SshPromptConnect => "接続",
         L10nKey::SshPromptUnlock => "ロック解除",
         L10nKey::SshPromptSubmit => "送信",
-        L10nKey::GitOpFailed => "git {op} に失敗しました",
         L10nKey::IoDenied => "権限がありません。",
         L10nKey::IoGone => "もう存在しません。",
         L10nKey::IoNoSpace => "ディスクに空き容量がありません。",
@@ -1673,8 +1192,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdGroupApplication => "アプリケーション",
         L10nKey::CmdNewTab => "新しいタブ",
         L10nKey::CmdNewWindow => "新しいウィンドウ",
-        L10nKey::CmdNewWorktreeTab => "新しいワークツリータブ…",
-        L10nKey::CmdNewWorktreeTabSubtitle => "新しいブランチでの独立したチェックアウト",
         L10nKey::CmdNewGroup => "新規グループ",
         L10nKey::CmdNewGroupSubtitle => "サイドバーに空の固定グループを作成",
         L10nKey::CmdOpenFolderAsGroup => "フォルダをグループとして開く…",
@@ -1706,7 +1223,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdCopyPaneAddressSubtitle => {
             "フォーカス中ペインの %id（tty7 send/capture にそのまま貼れる）"
         }
-        L10nKey::CmdMarkTabAsUnread => "タブを未読としてマーク",
         L10nKey::CmdHibernateTab => "タブを休止",
         L10nKey::CmdHibernateTabSubtitle => "プロセスを停止してメモリを解放。選択すると復帰",
         L10nKey::CmdClosePaneTab => "ペイン / タブを閉じる",
@@ -1730,13 +1246,11 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdTabBarMoveToTop => "タブバー: 上部へ移動",
         L10nKey::CmdTabBarMoveToLeftSidebar => "タブバー: 左サイドバーへ移動",
         L10nKey::CmdRightPanelInfo => "右パネル: 情報",
-        L10nKey::CmdRightPanelChanges => "右パネル: 変更",
         L10nKey::CmdRightPanelFiles => "右パネル: ファイル",
         L10nKey::CmdRightPanelSearch => "右パネル: 検索",
         L10nKey::CmdChangeTheme => "テーマを変更…",
         L10nKey::CmdResetFontSize => "フォントサイズをリセット",
         L10nKey::CmdEnterFullScreen => "全画面表示",
-        L10nKey::CmdToggleDiffViewMode => "統合 / 左右分割の差分表示を切り替え",
         L10nKey::CmdDocumentDock => "ドキュメント: ターミナルの隣にドック",
         L10nKey::CmdDocumentFill => "ドキュメント: ウィンドウ全体",
         L10nKey::CmdToggleDocumentFill => "ドキュメントのフィル / ドックを切り替え",
@@ -1751,19 +1265,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdEditorTrimTrailingWhitespace => "ドキュメント: 末尾の空白を削除",
         L10nKey::CmdEditorJoinLines => "ドキュメント: 行を結合",
         L10nKey::CmdEditorRemoveSurroundingBrackets => "ドキュメント: 外側の括弧を削除",
-        L10nKey::CmdGitCommit => "Git: コミット",
-        L10nKey::CmdGitStageAll => "Git: すべての変更をステージ",
-        L10nKey::CmdGitUnstageAll => "Git: すべてのステージを取り消す",
-        L10nKey::CmdGitDiscardAll => "Git: すべての変更を破棄",
-        L10nKey::CmdGitDiscardAllSubtitle => "ワークツリーの未コミットの変更をすべて捨てます。",
-        L10nKey::CmdGitCheckoutTo => "Git: チェックアウト…",
-        L10nKey::CmdGitCreateBranch => "Git: ブランチを作成…",
-        L10nKey::CmdGitSync => "Git: 同期",
-        L10nKey::CmdGitSyncSubtitle => "プルしてからプッシュします。",
-        L10nKey::CmdGitPush => "Git: プッシュ",
-        L10nKey::CmdGitPull => "Git: プル",
-        L10nKey::CmdGitFetch => "Git: フェッチ",
-        L10nKey::CmdGitToggleGraph => "Git: コミット履歴の表示切替",
         L10nKey::CmdClearScrollback => "スクロールバックをクリア",
         L10nKey::CmdFindInTerminal => "ターミナル内を検索…",
         L10nKey::CmdFindNext => "次を検索",
@@ -1788,34 +1289,11 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdDocumentation => "ドキュメント",
         L10nKey::CmdJoinDiscord => "Discord に参加",
         L10nKey::CmdReportIssue => "問題を報告…",
-        L10nKey::CmdRestartServer => "tty7 server を再起動…",
-        L10nKey::CmdRestartServerSubtitle => "実行中のすべてのシェルを終了し、レイアウトは保持",
         L10nKey::CmdQuitTty7 => "tty7 を終了",
         L10nKey::CmdQuitTty7Subtitle => "サーバーを停止し、実行中のすべてのシェルを終了",
         L10nKey::CmdQuickConnect => "「{target}」に接続",
         L10nKey::CmdQuickConnectSaveProfile => "「{target}」をプロファイルとして保存…",
         L10nKey::CmdRecent => "最近",
-        L10nKey::AppRestartServerTitle => "tty7 server を再起動しますか？",
-        L10nKey::AppRestartServerFailed => "tty7 server を再起動できませんでした: {error}",
-        L10nKey::AppRestartDaemonMismatchDetail => {
-            "tty7 server はプロトコル {protocol}（ビルド v{build}）、このアプリは {ours} のため、タブを取り出せません。\n\n終了：何も変わりません。tty7 server もシェルも動き続けます。\n再起動：タブは新しいシェルで戻り、いま実行中のものは終了します"
-        }
-        L10nKey::AppRestartServerDialectDetail => {
-            "tty7 server は制御方言 v{dialect}（ビルド v{build}）、このアプリは v{ours} のため、ウィンドウはどれも空で開きます。\n\n終了：何も変わりません。tty7 server もシェルも動き続けます。\n再起動：タブは新しいシェルで戻り、いま実行中のものは終了します"
-        }
-        L10nKey::AppRestartServerDialectNewerDetail => {
-            "tty7 server は制御方言 v{dialect}（ビルド v{build}）、このアプリは v{ours} のため、ウィンドウはどれも空で開きます。\n\n終了して新しいビルドを入れる：根本的な解決で、シェルはそのまま残ります。\n再起動：タブは新しいシェルで戻り、いま実行中のものは終了します"
-        }
-        L10nKey::AppRestartServerOldDetail => {
-            "tty7 server はバージョン照合より前のもので、何を話すか分かりません。\n\n終了：何も変わりません。tty7 server もシェルも動き続けます。\n再起動：タブは新しいシェルで戻り、いま実行中のものは終了します"
-        }
-        L10nKey::AppRestart => "再起動",
-        L10nKey::AppRestartServerNoServer => {
-            "{label} には再起動できる tty7 server がありません。このコンピュータが --stdio で実行しているプログラムです。代わりにワークスペースを止めてください"
-        }
-        L10nKey::AppRestartServerBody => {
-            "このコンピュータのシェルはすべて終了します。タブとレイアウトは保持され、新しいシェルで開きます"
-        }
         L10nKey::ConfigQuarantinedStartup => {
             "config.json を解析できませんでした。デフォルト設定で実行しており、内容は config.json.corrupt として残しました。直せば自動で再読み込みされます。それまで設定の変更は保存されません"
         }
@@ -1828,16 +1306,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::ConfigUnreadableReload => {
             "config.json を読み込めませんでした。実行中の設定を保持し、ファイルもそのままです。権限か内容を直せば自動で再読み込みされます。それまでに設定を保存すると上書きされます"
         }
-        L10nKey::AppWorktreeRemoveDetailDirty => {
-            "閉じたタブの {path} にあるワークツリーには未コミットの変更があります。削除前に refs/tty7/trash/{name} へ保存します"
-        }
-        L10nKey::AppWorktreeRemoveDetailClean => {
-            "閉じたタブの {path} にあるワークツリーはクリーンです"
-        }
-        L10nKey::AppWorktreeRemoveTitle => "ワークツリー「{branch}」を削除しますか？",
-        L10nKey::AppWorktreeDiscardAndRemove => "変更を破棄して削除",
-        L10nKey::AppWorktreeRemove => "ワークツリーを削除",
-        L10nKey::AppWorktreeKeep => "保持",
         L10nKey::AppReopenTabFailed => "タブを開き直せませんでした: ターミナルが起動しませんでした",
         L10nKey::AppOpenTerminalFailed => "ターミナルを開けませんでした: {error}",
         L10nKey::AppTabsNotRestored => "前回のタブ {count} 個を開き直せませんでした",
@@ -1852,46 +1320,8 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::AppSshReconnectFailed => "SSH 再接続に失敗しました: {error}",
         L10nKey::AppSplitPaneFailed => "ペインを分割できませんでした: {error}",
         L10nKey::PaneDragHandleTooltip => "ドラッグしてこのペインを移動",
-        L10nKey::AppWorktreeRemoved => "ワークツリー「{branch}」を削除しました",
-        L10nKey::AppWorktreeRemoveFailed => "ワークツリーの削除に失敗しました: {error}",
-        L10nKey::WorktreePromptSetup => "最初に .tty7/setup を実行",
-        L10nKey::WorktreePromptSetupHint => {
-            ".tty7/setup がありません。追加すると新しいワークツリーで `{command}` を実行します"
-        }
-        L10nKey::AppWorktreeSetupTitle => "このリポジトリのセットアップスクリプトを実行しますか？",
-        L10nKey::AppWorktreeSetupDetail => {
-            "{path} は新しいタブで最初に実行されます。このリポジトリを信頼できる場合のみ許可してください。スクリプトが変わるたびに再確認します"
-        }
-        L10nKey::AppWorktreeSetupRun => "実行",
-        L10nKey::AppWorktreeSetupSkip => "スキップ",
-        L10nKey::AppWorktreeNotCarried => ".worktreeinclude から複製されませんでした: {paths}",
-        L10nKey::AppWorktreeRemovedBranchKept => {
-            "ワークツリーを削除しました。ブランチ「{branch}」には未マージのコミットがあるため残しました"
-        }
-        L10nKey::AppForkNoCommand => "tty7 には {name} 用のフォークコマンドがありません",
-        L10nKey::AppForkLocalOnly => {
-            "SSH または WSL セッション内の {name} のセッションはフォークできません"
-        }
-        L10nKey::AppForkNoSessionId => {
-            "tty7 はこのペインで {name} のセッション ID を確認できていません — 設定 → 連携でフックをインストールしてください"
-        }
-        L10nKey::AppForkSessionIdNotToken => {
-            "{name} のセッション ID はプレーンなトークンではありません"
-        }
-        L10nKey::AppForkMidTurn => {
-            "{name} は処理の途中です — 進行中のターンはフォークに含まれません"
-        }
-        L10nKey::AppTabNoWorkingDirectory => "このタブにはまだ作業ディレクトリがありません",
-        L10nKey::AppNothingSelected => {
-            "選択されているものはありません — 先にターミナルの出力を選択してください"
-        }
-        L10nKey::AppPaneNoKnownDirectory => "このペインには既知のディレクトリがありません",
-        L10nKey::AppNoUncommittedChanges => {
-            "{cwd} に未コミットの変更はありません（または git リポジトリではありません）"
-        }
         L10nKey::AppCmdShellTitle => "Shell: {title}",
         L10nKey::AppPlaceholderDescription => "説明",
-        L10nKey::AppPlaceholderSshQuickConnect => "user@host  または  user@host:port",
         L10nKey::AppPlaceholderLoginShell => "ログインシェル",
         L10nKey::AppPlaceholderNone => "なし",
         L10nKey::AppPlaceholderOpenInDefaultApp => "デフォルトのアプリで開く",
@@ -1929,19 +1359,10 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::AppSshParseBadHost => "ホスト「{host}」を解析できません",
         L10nKey::AppMenuMinimize => "最小化",
         L10nKey::AppMenuZoom => "ズーム",
-        L10nKey::SwitcherStatusRestarting => "再起動中…",
-        L10nKey::SwitcherStatusInstalling => "インストール中…",
-        L10nKey::SwitcherStatusConnecting => "接続中…",
-        L10nKey::SwitcherStatusConnectFailed => "接続できませんでした",
-        L10nKey::SwitcherStatusNotConnected => "未接続",
-        L10nKey::SwitcherStatusReconnecting => "再接続中…",
-        L10nKey::SwitcherStatusTakenOver => "他のクライアントが使用中",
         L10nKey::SettingsFontDefault => "デフォルト（メインに合わせる）",
         L10nKey::SettingsUiFontDefault => "デフォルト（システム UI フォント）",
         L10nKey::ForwardDescriptionPlaceholder => "用途",
         L10nKey::SettingsShellDefaultLoginShell => "あなたのログインシェル",
-        L10nKey::SettingsShellDetected => "tty7 が見つけたシェル",
-        L10nKey::SftpErrorUnexpectedReply => "予期しない応答: {reply}",
         L10nKey::SftpErrorUnsafeRemoteName => "安全でないリモート名 {name} を拒否しました",
         L10nKey::SftpErrorNoFreeLocalName => {
             "ダウンロードフォルダに {name} の空き名がありません。古いコピーを移動または削除してください"
@@ -1952,15 +1373,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         }
         L10nKey::Replace => "置き換える",
         L10nKey::SftpErrorInvalidOctalMode => "無効な 8 進数モードです",
-        L10nKey::SettingsDaemonStaleDescInPlace => {
-            "tty7 が更新されました。server はその場で入れ替わり、シェルは続きます。内蔵 SSH のペインだけ閉じます"
-        }
-        L10nKey::AppRestartServerAfterUpdateDetail => {
-            "tty7 は {ours} に更新されましたが、server はまだ {build} で動いています。停止せずにこのビルドへ置き換えてシェルを残せますが、tty7 内蔵の SSH クライアントを使うペインは閉じられます。今すぐ置き換えるか、あとで設定から行えます"
-        }
-        L10nKey::AppRestartServerBodyInPlace => {
-            "tty7 server は停止せずに自分自身をこのビルドへ置き換えます。シェルは動いたままで、ウィンドウはすぐに再接続します。tty7 内蔵の SSH クライアントを使うペインだけは例外で、その接続は閉じられ、開き直しが必要です"
-        }
         L10nKey::PaneRestoredScreenBanner => {
             "復元された画面 — 以下は新しいシェルで、これより上のものは動いていません"
         }
@@ -1972,7 +1384,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::IntegrationNoticeNotEngaged => {
             "このペインでは tty7 シェル統合が有効になっておらず、インライン補完と Ctrl+R メニューは使えません。よくある原因は、独自の引数で起動したシェル、PTY ラッパー、未対応のシェルです。"
         }
-        L10nKey::PaneTitleDisconnected => "{title} — 切断されました",
         L10nKey::PaneTitleProcessExited => "{title} — プロセスが終了しました",
         L10nKey::LoopbackForwardFailed => ":{port} を転送できませんでした — {error}",
         L10nKey::CursorShapeBlock => "ブロック",
@@ -1982,21 +1393,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::PaletteTryDifferentSearch => "別のキーワードを試してください。",
         L10nKey::CompletionListingRemote => "リモートを一覧しています…",
         L10nKey::CompletionRemoteListingFailed => "リモートの一覧に失敗しました — {error}",
-        L10nKey::CmdUpdateLocalServer => "このコンピュータの tty7 server を更新…",
-        L10nKey::CmdUpdateLocalServerSubtitle => "このアプリのビルドで再起動",
-        L10nKey::CmdUpdateRemoteServer => "「{machine}」上の tty7 server を更新…",
-        L10nKey::CmdUpdateRemoteServerSubtitle => {
-            "このビルドのサーバーを再インストールし、そこのセッションはすべて終了"
-        }
-        L10nKey::AppLocalServerAlreadyCurrent => {
-            "このコンピュータの tty7 server はすでにこのビルド（{build}）で動いています"
-        }
-        L10nKey::RemoteUpdateBody => {
-            "tty7 は {machine} にこのビルドのサーバーをインストールし（同じバージョンのものがあっても上書きします）、再起動します。\n\n{machine} で実行中のすべてのセッションが終了します。このウィンドウが接続していないセッションも含みます"
-        }
-        L10nKey::RemoteUpdateNeedsLocalServer => {
-            "このコンピュータの tty7 server は古すぎて、{machine} のサーバーを更新できません。先にこのコンピュータのサーバーを更新してから、もう一度お試しください"
-        }
         L10nKey::PanelMoreChangedFiles => {
             "… さらに変更されたファイル {count} 個 — 表示するには `git diff` を実行してください"
         }
@@ -2017,15 +1413,11 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::AppMenuHelp => "ヘルプ",
         L10nKey::AppMenuNewTab => "新規タブ",
         L10nKey::AppMenuNewWorkspace => "新規ワークスペース…",
-        L10nKey::AppMenuNewWorktreeTab => "新規ワークツリータブ…",
         L10nKey::AppMenuSplitRight => "右に分割",
-        L10nKey::AppMenuSplitLeft => "左に分割",
         L10nKey::AppMenuSplitDown => "下に分割",
-        L10nKey::AppMenuSplitUp => "上に分割",
         L10nKey::AppMenuRenameTab => "タブの名前を変更…",
         L10nKey::AppMenuCopyWorkingDirectory => "作業ディレクトリをコピー",
         L10nKey::AppMenuCopyPaneAddress => "ペインアドレスをコピー",
-        L10nKey::AppMenuForkSession => "セッションをフォーク",
         L10nKey::AppMenuClosePaneTab => "閉じる",
         L10nKey::AppMenuCloseOtherTabs => "他のタブを閉じる",
         L10nKey::AppMenuCloseTabsRight => "右側のタブを閉じる",
@@ -2064,13 +1456,11 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::AppMenuKeyboardShortcuts => "キーボードショートカット",
         L10nKey::AppMenuJoinDiscord => "Discord に参加",
         L10nKey::AppMenuReportIssue => "問題を報告…",
-        L10nKey::AppMenuRestartServer => "tty7 server を再起動…",
         L10nKey::WindowUntitled => "無題",
         L10nKey::TrayShowTty7 => "tty7 を表示",
         L10nKey::TrayNotifications => "通知",
         L10nKey::NotifyCommandFinished => "コマンドが {secs} 秒で完了しました",
         L10nKey::NotifyCommandFinishedWithCommand => "{command} — {secs} 秒で完了しました",
-        L10nKey::NotifyTurnFinished => "ターンが完了しました",
         L10nKey::TabTooltipMore => "その他",
         L10nKey::TabTooltipShowSidebar => "サイドバーを表示",
         L10nKey::TabTooltipHideSidebar => "サイドバーを非表示",
@@ -2104,12 +1494,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::TabContextCloseTab => "タブを閉じる",
         L10nKey::TerminalContextClear => "クリア",
         L10nKey::TabContextCloseTabsBelow => "下のタブを閉じる",
-        L10nKey::AppMenuEnterFullscreen => "全画面表示",
-        L10nKey::HomeTimeOverWeekAgo => "1 週間以上前",
-        L10nKey::Search => "検索",
-        L10nKey::SettingsDaemonStaleRestart => "tty7 server を再起動",
-        L10nKey::SettingsNoneLower => "なし",
-        L10nKey::SettingsSearchCommandLineToolTitle => "コマンドラインツール",
         L10nKey::TabContextHibernate => "休止",
         L10nKey::TabContextWake => "復帰",
         L10nKey::TabTooltipAsleep => "休止中 — 選択すると復帰",

@@ -9,8 +9,8 @@ use notify::{RecursiveMode, Watcher};
 
 use crate::core::gitignore::GitignoreChain;
 use crate::host::{
-    ContentLimits, ContentQuery, ContentResults, Entry, Host, HostId, MTime, Meta,
-    SearchHit, SharedHost, ShellInventory, WatchHandle, WatchSub, guard_off_ui,
+    ContentLimits, ContentQuery, ContentResults, Entry, Host, HostId, MTime, Meta, SearchHit,
+    SharedHost, ShellInventory, WatchHandle, WatchSub, guard_off_ui,
 };
 
 const COALESCE_WINDOW: Duration = Duration::from_millis(100);
@@ -588,10 +588,7 @@ fn coalesce(
         take(first, &mut batch, &mut seen);
 
         let deadline = Instant::now() + COALESCE_WINDOW;
-        loop {
-            let Some(left) = deadline.checked_duration_since(Instant::now()) else {
-                break;
-            };
+        while let Some(left) = deadline.checked_duration_since(Instant::now()) {
             match raw_rx.recv_timeout(left) {
                 Ok(paths) => take(paths, &mut batch, &mut seen),
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout) => break,
@@ -758,7 +755,7 @@ mod tests {
         let listed = h.read_dir(&root, Some(&root)).unwrap();
         assert!(listed.iter().any(|e| e.name == "a.log" && e.ignored));
 
-        let sub = h.watch(&[root.clone()]).unwrap();
+        let sub = h.watch(std::slice::from_ref(&root)).unwrap();
 
         let deadline = Instant::now() + Duration::from_secs(15);
         let mut cleared = false;

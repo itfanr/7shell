@@ -90,12 +90,7 @@ fn append(menu: &Menu, item: &SpecItem) {
 }
 
 fn leaf_item(item: &SpecItem) -> Box<dyn IsMenuItem> {
-    let SpecItem::Item {
-        id,
-        label,
-        checked,
-    } = item
-    else {
+    let SpecItem::Item { id, label, checked } = item else {
         return Box::new(PredefinedMenuItem::separator());
     };
     if let Some(checked) = checked {

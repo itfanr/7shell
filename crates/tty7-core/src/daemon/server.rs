@@ -390,7 +390,10 @@ fn run_server(seat: Option<crate::daemon::singleton::Singleton>) -> anyhow::Resu
     #[cfg(target_os = "macos")]
     crate::daemon::responsibility::disclaim_inherited();
 
-    log::info!("embedded server starting; version={}", env!("CARGO_PKG_VERSION"));
+    log::info!(
+        "embedded server starting; version={}",
+        env!("CARGO_PKG_VERSION")
+    );
 
     // Before either endpoint, and before the machine tree is opened. Whoever
     // holds this is the server; everyone else stands down while it lives.
@@ -407,12 +410,12 @@ fn run_server(seat: Option<crate::daemon::singleton::Singleton>) -> anyhow::Resu
             crate::daemon::singleton::Claim::Held(seat) => Some(seat),
             crate::daemon::singleton::Claim::Taken => {
                 log::info!("another server already serves this config dir; exiting");
-                startup_note!("tty7-server: another server already serves this config dir; exiting");
+                startup_note!("tty7: another server already serves this config dir; exiting");
                 return Ok(());
             }
             crate::daemon::singleton::Claim::Unavailable(why) => {
                 log::warn!("starting without the single-server lock: {why}");
-                startup_note!("tty7-server: starting without the single-server lock ({why})");
+                startup_note!("tty7: starting without the single-server lock ({why})");
                 None
             }
         },
@@ -428,7 +431,7 @@ fn run_server(seat: Option<crate::daemon::singleton::Singleton>) -> anyhow::Resu
             crate::host::local::LocalHost::shared(),
             services,
         ) {
-            Ok(path) => startup_note!("tty7-server: control socket at {}", path.display()),
+            Ok(path) => startup_note!("tty7: control socket at {}", path.display()),
             // Someone else already answers there. That is the ordinary local
             // shape: the GUI hosts the control listener and this process was
             // started only to own the panes. Carry on.
@@ -439,7 +442,7 @@ fn run_server(seat: Option<crate::daemon::singleton::Singleton>) -> anyhow::Resu
             // `AddrInUse` in the same words a live server does.
             Err(e) if crate::host::server::control_endpoint_answers() => {
                 startup_note!(
-                    "tty7-server: control listener unavailable ({e}); \
+                    "tty7: control listener unavailable ({e}); \
                      another server is answering there, so serving panes only"
                 );
             }
@@ -451,7 +454,7 @@ fn run_server(seat: Option<crate::daemon::singleton::Singleton>) -> anyhow::Resu
             // reports — with the reason, right here, thrown away. Exiting
             // releases the lock and hands the reason to whoever launched us.
             Err(e) => {
-                startup_note!("tty7-server: control listener unavailable: {e}");
+                startup_note!("tty7: control listener unavailable: {e}");
                 return Err(e.into());
             }
         }

@@ -1057,6 +1057,7 @@ impl MachineStore {
         })
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn pane_split(
         &self,
         workspace: WorkspaceId,

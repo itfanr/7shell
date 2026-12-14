@@ -59,7 +59,6 @@ AppImage bundles its own X11/Wayland/font libraries.
     ```text
     tty7\
       tty7-app.exe
-      tty7.exe
       .tty7-portable
       data\          <- everything tty7 writes goes here
     ```
@@ -68,8 +67,7 @@ AppImage bundles its own X11/Wayland/font libraries.
     Server** from the tray menu) so the background server restarts there too.
     To bring your existing setup along, copy the contents of `%APPDATA%\tty7`
     into `data`. In-app updates replace only the files the ZIP ships, so `data`
-    survives them. The `tty7` command in the same folder finds the same data, and
-    `TTY7_CONFIG_DIR` or `--config-dir` still override it — see
+    survives them. `TTY7_CONFIG_DIR` or `--config-dir` still override it — see
     [config.json](/reference/configuration#where-the-directory-comes-from).
 
     Nothing has to be installed first. The executables link the Visual C++
@@ -96,26 +94,6 @@ AppImage bundles its own X11/Wayland/font libraries.
     ```
   </Tab>
 </Tabs>
-
-## The `tty7` command
-
-Every installer ships the `tty7` CLI beside the app, and the app puts it on your
-PATH the first time it launches. That is what lets a script — or a coding agent
-in some other terminal — open panes and read them back.
-
-- **On Unix** it is a symlink into whichever of `/opt/homebrew/bin`,
-  `/usr/local/bin`, `~/.local/bin`, `~/bin`, or `~/.cargo/bin` your PATH already
-  covers.
-- **On Windows** the install directory is appended to your user PATH, and the
-  uninstaller removes it again.
-
-A `tty7` you installed yourself — a `cargo install` build, a package manager's
-copy — is never replaced. To turn the whole thing off, uncheck **Settings → Integrations → Install the tty7 command on PATH**.
-
-<Tip>
-  Inside a tty7 pane the CLI works regardless of PATH, because panes inherit the
-  app's environment.
-</Tip>
 
 ## Updating
 

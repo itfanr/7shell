@@ -3,47 +3,15 @@ title: "Troubleshooting"
 description: "The things that go wrong, and what they actually mean."
 ---
 
-## Start here
-
-```bash
-tty7 doctor
-```
-
-One table: whether the server is reachable, whether its wire dialect matches
-your binary, the three environment variables, pid/uptime/panes, and how many
-machine links exist. Most of what follows is a specific answer this gives you.
-
-## `tty7: command not found`
-
-The CLI is put on PATH the first time the app launches. If it is missing:
-
-- Check **Settings → Integrations → Install the tty7 command on PATH** is on.
-- On Unix it symlinks into whichever of `/opt/homebrew/bin`, `/usr/local/bin`,
-  `~/.local/bin`, `~/bin`, `~/.cargo/bin` your PATH already covers — if none of
-  those are on your PATH, add one.
-- On Windows the install directory is appended to your user PATH, which needs a
-  new shell to take effect.
-- A `tty7` you installed yourself is never replaced, so an old one earlier in
-  PATH will win.
-
-Inside a tty7 pane it works regardless, since panes inherit the app's
-environment.
-
 ## The server is unreachable
 
-`tty7 doctor` says so, and the GUI cannot open panes.
+The GUI opens no panes because the background server is not running — it was
+quit with *Quit and Stop Server…*, it crashed, or the machine was shut down.
+Start tty7 again: it brings the server back, layouts are kept, and panes reopen
+with fresh shells.
 
-Start it with `tty7 server start`. If you are an agent or a script,
-**do not** — tell the user instead. Starting a server they did not ask for
-changes what their GUI attaches to.
-
-For logs:
-
-```bash
-tty7 server logs
-```
-
-Logging defaults to `info`; no environment variable is needed. `tty7.log`
+Everything it logged is on disk, under the active config directory (normally
+`~/.config/tty7`). Logging defaults to `info`; no environment variable is needed. `tty7.log`
 records UTC dates, process roles/PIDs, versions, daemon lifecycle and recovery
 attempts, pane lifecycle, and persistence failures. Consecutive identical messages
 are limited to five per 30 seconds; the next different message or time window
@@ -91,9 +59,6 @@ process in every pane**. There is no hurry — do it when your panes are idle.
 | *"running a newer tty7 server than this copy"* | Update tty7 here instead, or replace the server there. |
 | *"answered, but not as a tty7 server"* | Something else is listening, or the binary is not what tty7 expects. |
 | *"tty7 no longer has a way to reach &lt;machine&gt;"* | The SSH link dropped. Reconnect from the switcher. |
-
-`tty7 -m <machine>` never dials a fresh connection by design — it uses a link
-the local server already holds. Connect from the GUI first.
 
 ## <kbd>⇥</kbd> or <kbd>⌃ R</kbd> is not doing what I expect
 
@@ -212,13 +177,6 @@ If the file cannot be parsed, tty7 starts on defaults and keeps your original at
 Hold <kbd>⇧</kbd> while dragging to keep the gesture local, or turn off
 **Settings → Keyboard & Mouse → Mouse → Report mouse to apps**.
 
-## `tty7 capture … | head -1` printed a Rust panic
-
-An old build's behaviour when the reader hangs up. The data you asked for still
-arrived. On such a build, redirect to a file and slice the file instead of
-piping into `head`. Current builds exit `141` on Unix, which is exactly what
-`cat` does.
-
 ## Still stuck
 
 <CardGroup cols={2}>
@@ -226,6 +184,6 @@ piping into `head`. Current builds exit `141` on Unix, which is exactly what
     Ask — someone has probably hit it.
   </Card>
   <Card title="Report an issue" icon="github" href="https://github.com/l0ng-ai/tty7/issues/new">
-    Include `tty7 doctor` output and your platform.
+    Include your platform and the logs under your config directory.
   </Card>
 </CardGroup>

@@ -939,76 +939,76 @@ impl Tty7App {
         let ctx = self.pane_forward_ctx(window, cx);
         let mut pane_id: Option<u64> = None;
 
-        if let Some(tab) = self.tabs.get(self.active) {
-            if let Some(leaf) = tab.detail_pane(window, cx) {
-                let view = leaf.read(cx);
-                pane_id = Some(view.pane_id);
-                // The pane's CLI address, "%42": stable for the pane's whole
-                // life, and what `tty7 send/capture/exec` take. A split pane
-                // has no id on screen anywhere else — the row makes it visible
-                // the moment the pane is focused, and the copy tile hands it
-                // to a driving agent without touching the pane itself.
-                rows.push(
-                    InfoRow::text(t(L10nKey::PanelPane), format!("%{}", view.pane_id)).copyable(),
-                );
-                if let Some(cwd) = view.effective_cwd() {
-                    let home = view.display_home(cx);
-                    // Whether this pane's paths are this machine's decides
-                    // both tiles: reveal only means anything on the machine
-                    // the file manager can see, and only a local path may be
-                    // re-spelled with this OS's separators — a remote one is
-                    // already native where it lives.
-                    let local = view.local_cwd().is_some();
-                    rows.push(InfoRow {
-                        label: t(L10nKey::PanelCwd),
-                        value: InfoValue::Path(compact_path(&cwd, home.as_deref())),
-                        // The compacted `~/…` spelling is for reading; what
-                        // goes on the clipboard is the path a shell can use.
-                        copy: Some(match local {
-                            true => crate::ui::path_display::native_separators(&cwd)
-                                .display()
-                                .to_string(),
-                            false => cwd.display().to_string(),
-                        }),
-                        reveal: local.then(|| cwd.clone()),
-                    });
-                }
-                // A pane on the default shell runs whatever the server picked,
-                // which is not always the login shell the inventory names: a
-                // server started from bash spawns bash. The process at the root
-                // of the pane's tree is the shell itself, so it has the say
-                // once the tree is in.
-                let root = self
-                    .procs(pane_id)
-                    .and_then(|p| p.procs.first())
-                    .filter(|p| p.depth == 0)
-                    .map(|p| p.name.trim_start_matches('-').to_string())
-                    .filter(|name| !name.is_empty());
-                let shell = match view.shell_spec().map(|s| s.program.clone()) {
-                    Some(program) => crate::core::shells::default_shell_name(Some(&program)),
-                    None => root.unwrap_or_else(|| self.default_shell_label(cx)),
-                };
-                rows.push(InfoRow::text(t(L10nKey::PanelShell), shell));
-                if let Some(ssh) = view.ssh_spec() {
-                    rows.push(InfoRow::text(t(L10nKey::PanelSsh), ssh.host.clone()).copyable());
-                }
-                // Only where there is a network between here and the shell. On
-                // a pane of this machine's own the row would be reporting the
-                // round trip to a Unix socket, which is a number with nothing
-                // to compare it against.
-                if self.right_panel.link_host.is_some() {
-                    rows.push(InfoRow::text(
-                        t(L10nKey::PanelLatency),
-                        // A link whose first ping has not come back yet,
-                        // rather than one measured at zero. The dash is the
-                        // table's empty cell, the same one a clean working
-                        // tree gets.
-                        self.right_panel
-                            .link_rtt
-                            .map(format_rtt)
-                            .unwrap_or_else(|| EMPTY.to_string()),
-                    ));
-                }
+        if let Some(tab) = self.tabs.get(self.active)
+            && let Some(leaf) = tab.detail_pane(window, cx)
+        {
+            let view = leaf.read(cx);
+            pane_id = Some(view.pane_id);
+            // The pane's CLI address, "%42": stable for the pane's whole
+            // life, and what `tty7 send/capture/exec` take. A split pane
+            // has no id on screen anywhere else — the row makes it visible
+            // the moment the pane is focused, and the copy tile hands it
+            // to a driving agent without touching the pane itself.
+            rows.push(
+                InfoRow::text(t(L10nKey::PanelPane), format!("%{}", view.pane_id)).copyable(),
+            );
+            if let Some(cwd) = view.effective_cwd() {
+                let home = view.display_home(cx);
+                // Whether this pane's paths are this machine's decides
+                // both tiles: reveal only means anything on the machine
+                // the file manager can see, and only a local path may be
+                // re-spelled with this OS's separators — a remote one is
+                // already native where it lives.
+                let local = view.local_cwd().is_some();
+                rows.push(InfoRow {
+                    label: t(L10nKey::PanelCwd),
+                    value: InfoValue::Path(compact_path(&cwd, home.as_deref())),
+                    // The compacted `~/…` spelling is for reading; what
+                    // goes on the clipboard is the path a shell can use.
+                    copy: Some(match local {
+                        true => crate::ui::path_display::native_separators(&cwd)
+                            .display()
+                            .to_string(),
+                        false => cwd.display().to_string(),
+                    }),
+                    reveal: local.then(|| cwd.clone()),
+                });
+            }
+            // A pane on the default shell runs whatever the server picked,
+            // which is not always the login shell the inventory names: a
+            // server started from bash spawns bash. The process at the root
+            // of the pane's tree is the shell itself, so it has the say
+            // once the tree is in.
+            let root = self
+                .procs(pane_id)
+                .and_then(|p| p.procs.first())
+                .filter(|p| p.depth == 0)
+                .map(|p| p.name.trim_start_matches('-').to_string())
+                .filter(|name| !name.is_empty());
+            let shell = match view.shell_spec().map(|s| s.program.clone()) {
+                Some(program) => crate::core::shells::default_shell_name(Some(&program)),
+                None => root.unwrap_or_else(|| self.default_shell_label(cx)),
+            };
+            rows.push(InfoRow::text(t(L10nKey::PanelShell), shell));
+            if let Some(ssh) = view.ssh_spec() {
+                rows.push(InfoRow::text(t(L10nKey::PanelSsh), ssh.host.clone()).copyable());
+            }
+            // Only where there is a network between here and the shell. On
+            // a pane of this machine's own the row would be reporting the
+            // round trip to a Unix socket, which is a number with nothing
+            // to compare it against.
+            if self.right_panel.link_host.is_some() {
+                rows.push(InfoRow::text(
+                    t(L10nKey::PanelLatency),
+                    // A link whose first ping has not come back yet,
+                    // rather than one measured at zero. The dash is the
+                    // table's empty cell, the same one a clean working
+                    // tree gets.
+                    self.right_panel
+                        .link_rtt
+                        .map(format_rtt)
+                        .unwrap_or_else(|| EMPTY.to_string()),
+                ));
             }
         }
 

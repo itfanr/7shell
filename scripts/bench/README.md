@@ -11,7 +11,7 @@ macOS only (drivers use `/Applications` paths, BSD `ps`, `pkill`).
 | --- | --- | --- |
 | **Plaintext IO** | `cat` an 11 MB text file inside the terminal, 5 runs | elapsed ms per run (lower = better) |
 | **Frame rate** | [DOOM-fire-zig](https://github.com/const-void/DOOM-fire-zig), 5 runs × ~14 s | cumulative average fps per run (higher = better) |
-| **Memory** | cold launch, default shell, idle 6 s | RSS in KB (tty7 = GUI + daemon) |
+| **Memory** | cold launch, default shell, idle 6 s | RSS in KB |
 
 The methodology source also measures **input latency**, but with a high-speed
 camera ([is-it-snappy](https://github.com/chadaustin/is-it-snappy)) — that
@@ -47,9 +47,9 @@ Every terminal opens a real window whose *shell* is the benchmark script, so
 the measurement includes the full input path the user experiences:
 
 - **tty7**: an isolated `--config-dir` under the work dir whose `config.json`
-  sets `shell` to the script. GUI + daemon are launched fresh and killed
-  (by config-dir-scoped `pkill`) after the run — a daily-driver tty7 and its
-  daemon are never touched.
+  sets `shell` to the script. The app is launched fresh and killed
+  (by config-dir-scoped `pkill`) after the run — a daily-driver
+  tty7 is never touched.
 - **Alacritty**: `--config-file <empty>` (isolates the user's config) plus
   `-o window.dimensions.…` for the grid, `-e` for the script.
 - **Ghostty**: `--config-default-files=false` plus `--window-width/height`

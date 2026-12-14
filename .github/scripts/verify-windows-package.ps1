@@ -115,7 +115,7 @@ if (-not (Test-Path -LiteralPath $Zip)) {
 
     # `validate_portable_relative_path` allows only these top-level names.
     $managed = @(
-        'tty7-app.exe', 'tty7.exe', 'tty7-updater.exe', '.tty7-portable',
+        'tty7-app.exe', 'tty7-updater.exe', '.tty7-portable',
         'completions', 'server', 'LICENSE.txt', 'README.md',
         'conpty.dll', 'OpenConsole.exe', 'LICENSE-ConPTY.txt'
     )
@@ -142,7 +142,7 @@ if (-not (Test-Path -LiteralPath $Zip)) {
 
         # `verify_portable_payload`: every required member, then the marker
         # content, then the complete version of both executables.
-        foreach ($required in @('tty7-app.exe', 'tty7.exe', 'tty7-updater.exe',
+        foreach ($required in @('tty7-app.exe', 'tty7-updater.exe',
                                 '.tty7-portable', 'LICENSE.txt', 'README.md')) {
             if (-not (Test-Path -LiteralPath (Join-Path $unzipped $required) -PathType Leaf)) {
                 Fail "the portable archive is missing the required file $required"

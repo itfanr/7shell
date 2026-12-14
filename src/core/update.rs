@@ -2181,12 +2181,12 @@ fn package_for_current_install(version: &str) -> Result<PackageOffer, UpdateInst
         if needs_elevation && !updater_speaks_elevation(layout.directory()) {
             return Err(UpdateInstallHint::WindowsAllUsersInstall);
         }
-        return windows_package_for_layout(version, &layout)
+        windows_package_for_layout(version, &layout)
             .map(|name| PackageOffer {
                 name,
                 needs_elevation,
             })
-            .ok_or(UpdateInstallHint::UnsupportedWindows);
+            .ok_or(UpdateInstallHint::UnsupportedWindows)
     }
     #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
     {
@@ -2234,8 +2234,7 @@ fn prepare_update(
 ) -> Result<PreparedUpdate> {
     // Runs off the main thread, so the `Config` global is out of reach.
     let cfg = Config::load();
-    let fetcher =
-        tty7_core::updater::download::HttpsFetcher::new(cfg.http_proxy.as_deref());
+    let fetcher = tty7_core::updater::download::HttpsFetcher::new(cfg.http_proxy.as_deref());
     // Fetched without progress: a few hundred bytes next to a 30 MB package.
     let checksums = fetcher
         .get(&asset.checksums_url)
@@ -2252,7 +2251,7 @@ fn prepare_update(
     }
     #[cfg(target_os = "windows")]
     {
-        return prepare_windows_update(version, &asset.name, &archive, &checksums);
+        prepare_windows_update(version, &asset.name, &archive, &checksums)
     }
     #[cfg(target_os = "linux")]
     {

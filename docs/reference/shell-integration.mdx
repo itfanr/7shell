@@ -40,9 +40,9 @@ shell — [shells you start yourself](#shells-you-start-yourself) have none.
 | Signal | Sequence | Used for |
 |---|---|---|
 | Prompt begins / input begins | `OSC 133;A`, `133;B` | The [prompt layer](/terminal/prompt): suggestions, completion, multi-line editing |
-| Command submitted | `OSC 133;C` | Knowing a command is running; agent detection on Windows, where ConPTY exposes no foreground process group |
+| Command submitted | `OSC 133;C` | Knowing a command is running — the busy-close warning and command-finish notifications |
 | Command finished, with exit code | `OSC 133;D` | The "finished after 42s" notification, failure marks in [history](/terminal/history) |
-| Working directory | `OSC 7` | New tabs and splits opening in the right place, the sidebar's repo grouping, the git branch readout |
+| Working directory | `OSC 7` | New tabs and splits opening in the right place, the sidebar's repo grouping |
 | Editing mode (vi / emacs) | `OSC 133;V` | Matching tty7's key handling to your shell's mode |
 | Window title | `OSC 0` | Tab labels. Only PowerShell is given this — zsh, bash, and fish already set a title of their own, and tty7 reads whatever they emit |
 
@@ -55,7 +55,7 @@ it just falls back to less precise sources:
 - "Command finished" notifications and the failure marks in history search
 - Exact working-directory tracking
 
-Panes, splits, scrollback, search, SSH, and the CLI are unaffected.
+Panes, splits, scrollback, search, and SSH are unaffected.
 
 The working-directory fallback is worth knowing in detail, because it is not
 available everywhere. Where tty7 can see the pane's processes it reads the

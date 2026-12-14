@@ -563,14 +563,14 @@ impl Tty7App {
                 // cuts the longer string hardest.
                 let cwd_want = cwd_full.as_ref().map(|full| {
                     row_metrics::META_GAP
-                        + measure_text(&window.text_system(), &font, meta_size, full)
+                        + measure_text(window.text_system(), &font, meta_size, full)
                 });
                 let title_avail = match cwd_want {
                     Some(want) => (label_avail - want.min(label_avail * 0.5)).max(ROW_TITLE_FLOOR),
                     None => label_avail,
                 };
                 let shown_title = elide_label(
-                    &window.text_system(),
+                    window.text_system(),
                     title_font,
                     title_size,
                     &title_text,
@@ -581,17 +581,12 @@ impl Tty7App {
                     // it was allowed to: a short title hands the slack back
                     // instead of leaving the path elided around a gap.
                     let avail = (label_avail
-                        - measure_text(
-                            &window.text_system(),
-                            title_font,
-                            title_size,
-                            &shown_title,
-                        )
+                        - measure_text(window.text_system(), title_font, title_size, &shown_title)
                         - row_metrics::META_GAP)
                         .max(0.);
                     if avail >= ROW_CWD_FLOOR {
                         let shown = elide_path_keep_tail(
-                            &window.text_system(),
+                            window.text_system(),
                             &font,
                             meta_size,
                             &full,
@@ -643,7 +638,7 @@ impl Tty7App {
                                 // per call instead of being moved out.
                                 let info = info.clone();
                                 gpui_component::tooltip::Tooltip::element(move |_window, _cx| {
-                                    let card = v_flex()
+                                    v_flex()
                                         .gap_1()
                                         // The card is the one place that
                                         // promised the whole string, so a long
@@ -683,8 +678,7 @@ impl Tty7App {
                                                     )
                                                     .child(div().truncate().child(host)),
                                             )
-                                        });
-                                    card
+                                        })
                                 })
                                 .build(window, cx)
                             })
@@ -834,12 +828,7 @@ impl Tty7App {
                             this.close_tab(i, window, cx);
                         }),
                     )
-                    .child(self.tab_avatar(
-                        ("sidebar-avatar", i),
-                        ssh_dot,
-                        row_metrics::AVATAR,
-                        cx,
-                    ))
+                    .child(self.tab_avatar(("sidebar-avatar", i), ssh_dot, row_metrics::AVATAR, cx))
                     // Leading, like the chip's: the trailing end of a row is
                     // the badge's, and the close button fades in over it.
                     .when(zoomed, |row| {
@@ -1009,11 +998,11 @@ impl Tty7App {
                 }
                 let count_label = row_count.to_string();
                 if folded {
-                    avail -= measure_text(&ts, &meta_font, header_size, &count_label)
+                    avail -= measure_text(ts, &meta_font, header_size, &count_label)
                         + row_metrics::META_GAP;
                 }
                 let avail = avail.max(HEADER_NAME_FLOOR);
-                let label = elide_label(&ts, &header_font, header_size, &name, avail);
+                let label = elide_label(ts, &header_font, header_size, &name, avail);
                 let hover_group = SharedString::from(format!("sidebar-group-{group_ix}"));
                 let bar = h_flex()
                     .id(("sidebar-group", group_ix))
@@ -1778,8 +1767,7 @@ impl Tty7App {
         }) {
             info.host = Some(target);
         }
-        (info.title.is_some() || info.cwd.is_some() || info.host.is_some())
-            .then_some(info)
+        (info.title.is_some() || info.cwd.is_some() || info.host.is_some()).then_some(info)
     }
 
     /// Where a tab being dragged in the sidebar would land if let go now,
@@ -2808,7 +2796,6 @@ mod fold_tests {
             .id
     }
 
-
     /// A drag is several frames long, so the tab it is carrying is named by
     /// id. Were it an index, any tab closing before the drop — in another
     /// window on the same workspace, or by a shell exiting — would shift it,
@@ -3820,12 +3807,7 @@ mod tests {
 
     #[test]
     fn sections_order_groups_by_first_appearance_ungrouped_last() {
-        let keys = vec![
-            Some(g("beta")),
-            None,
-            Some(g("alpha")),
-            Some(g("beta")),
-        ];
+        let keys = vec![Some(g("beta")), None, Some(g("alpha")), Some(g("beta"))];
         let sections = sidebar_sections(&keys, &none());
         let shape: Vec<(Option<GroupKey>, Option<String>, Vec<usize>)> = sections
             .into_iter()
@@ -3936,12 +3918,7 @@ mod tests {
     /// off different things, the badge names a chord that opens another tab.
     #[test]
     fn a_row_badge_names_the_chord_that_opens_that_row() {
-        let keys = vec![
-            Some(g("beta")),
-            None,
-            Some(g("alpha")),
-            Some(g("beta")),
-        ];
+        let keys = vec![Some(g("beta")), None, Some(g("alpha")), Some(g("beta"))];
         // What `visual_tab_order` returns for a left tab bar.
         let order: Vec<usize> = sidebar_sections(&keys, &none())
             .into_iter()
@@ -3966,12 +3943,7 @@ mod tests {
 
     #[test]
     fn reordered_rows_moves_within_the_group_only() {
-        let keys = vec![
-            Some(g("alpha")),
-            Some(g("beta")),
-            Some(g("alpha")),
-            None,
-        ];
+        let keys = vec![Some(g("alpha")), Some(g("beta")), Some(g("alpha")), None];
         let alpha = Some(g("alpha"));
         assert_eq!(
             reordered_rows(&keys, &none(), &alpha, &[0, 2], 0, 1),
@@ -4049,5 +4021,4 @@ mod tests {
         let shown = [ids[0], ids[2], ids[3]];
         assert_eq!(reordered_pinned(&ids, &shown, 2, 0), Some(vec![3, 0, 1, 2]));
     }
-
 }

@@ -15,9 +15,9 @@ use unicode_segmentation::UnicodeSegmentation as _;
 
 use crate::core::actions::{
     CloseActiveTab, CloseOtherTabs, CloseTabsToTheRight, CopyWorkingDirectory, HibernateTab,
-    RenameTab, SelectWorkspace1, SelectWorkspace2, SelectWorkspace3,
-    SelectWorkspace4, SelectWorkspace5, SelectWorkspace6, SelectWorkspace7, SelectWorkspace8,
-    SelectWorkspace9, SplitDown, SplitRight,
+    RenameTab, SelectWorkspace1, SelectWorkspace2, SelectWorkspace3, SelectWorkspace4,
+    SelectWorkspace5, SelectWorkspace6, SelectWorkspace7, SelectWorkspace8, SelectWorkspace9,
+    SplitDown, SplitRight,
 };
 use crate::core::config::{Config, RightPanelTab};
 use crate::core::shells::DetectedShell;
@@ -410,7 +410,7 @@ pub(crate) fn elide_keep_edges(
     let longest_tail = |head_n: usize| -> usize {
         let (mut lo, mut hi) = (0usize, cells.len() - head_n);
         while lo < hi {
-            let mid = (lo + hi + 1) / 2;
+            let mid = (lo + hi).div_ceil(2);
             if shaped(head_n, mid) <= max_width {
                 lo = mid;
             } else {
@@ -493,7 +493,7 @@ pub(crate) fn elide_tail_clusters(
     let cells = clusters(text);
     let (mut lo, mut hi) = (0usize, cells.len());
     while lo < hi {
-        let mid = (lo + hi + 1) / 2;
+        let mid = (lo + hi).div_ceil(2);
         let s = cells[cells.len() - mid..].concat();
         if measure_text(text_system, font, size, &s) <= budget {
             lo = mid;
@@ -1434,12 +1434,7 @@ impl Tty7App {
         size: f32,
         cx: &App,
     ) -> gpui::AnyElement {
-        avatar_disc(
-            id,
-            crate::ui::search::Avatar { ssh },
-            size,
-            cx,
-        )
+        avatar_disc(id, crate::ui::search::Avatar { ssh }, size, cx)
     }
 
     /// The mark a tab wears while one of its panes is zoomed over the others

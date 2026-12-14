@@ -54,17 +54,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SettingsEditHost => "Edit",
         L10nKey::SettingsLive => "Connected",
         L10nKey::SettingsPressKeysShort => "Press keys…",
-        L10nKey::SettingsConnectedMachines => "Connected",
-        L10nKey::SettingsInstalledCount => "{count} installed",
-        L10nKey::SettingsMachine => "Machine",
-        L10nKey::SettingsMachineLocalDesc => {
-            "Hooks are installed per machine. Remote machines appear here while connected."
-        }
-        L10nKey::SettingsMachineRemoteDesc => "Installing over the active connection to {name}.",
-        L10nKey::SettingsShowInstalledOnly => "Show installed only",
-        L10nKey::SettingsWorking => "Working…",
-        L10nKey::SettingsUpdateAvailable => "Update available",
-        L10nKey::SettingsRevealHookFile => "Reveal hook file",
         L10nKey::SettingsSaveError => "Changes could not be saved: {error}",
         L10nKey::SettingsRetrySave => "Retry saving",
 
@@ -72,7 +61,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SettingsEditShortcuts => "Edit shortcuts…",
         L10nKey::SettingsModifiedOnly => "Modified only",
         L10nKey::SettingsModified => "Modified",
-        L10nKey::SettingsResetValue => "Reset to default",
         L10nKey::SettingsSearchResults => "Search results",
         L10nKey::SettingsOpenSetting => "Open setting",
         L10nKey::SettingsNoModified => "No modified settings match this filter.",
@@ -85,7 +73,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
 
         L10nKey::SearchTabs => "Search tabs…",
         L10nKey::SearchFiles => "Search files…",
-        L10nKey::PanelSearchPlaceholder => "Search in files…",
         L10nKey::PanelSearchWholeWord => "Match whole word",
         L10nKey::PanelSearchIdle => "Search the contents of every file under:",
         L10nKey::PanelSearchNoFolder => "No folder to search.",
@@ -106,13 +93,11 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::PanelSearchFailed => "Search failed: {e}",
         L10nKey::PanelSearchResultCount => "{count} results",
         L10nKey::PanelSearchFileCount => "{count} files",
-        L10nKey::PanelSearchSummary => "{results} in {files}",
         L10nKey::PanelSearchTruncated => {
             "Not every match is shown. Narrow the search to see the rest."
         }
         L10nKey::PanelSearchLineTooltip => "Line {line}, column {column}",
         L10nKey::PanelSearchHostGone => "The machine this project is on is not connected.",
-        L10nKey::SearchThemes => "Search themes…",
         L10nKey::SearchSettings => "Search settings…",
         L10nKey::FilterHosts => "Filter hosts…",
         L10nKey::SearchTheme => "Search…",
@@ -141,16 +126,10 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SearchFilesGoToLine => "line {line}",
         L10nKey::SearchFilesCapped => "Large project — only the first {count} files are searched",
         L10nKey::CmdGoToFile => "Go to File…",
-        L10nKey::SearchTabSessions => "Sessions",
-        L10nKey::SearchSectionSessionsHere => "In {dir}",
-        L10nKey::SearchSectionSessionsRecent => "Recent",
-        L10nKey::AppSessionNotResumable => "{name} cannot resume a session by id.",
-        L10nKey::AppSessionDirectoryGone => "The session's directory no longer exists: {path}",
         L10nKey::SearchMoreIn => "{count} more in {tab}",
         L10nKey::SearchNoResults => "No results",
         L10nKey::SearchSectionNewTerminal => "New Terminal",
         L10nKey::SearchWorkspacesAndMachines => "Search workspaces, tabs, and machines…",
-        L10nKey::SearchFonts => "Search fonts…",
         L10nKey::SearchFind => "Find…",
         L10nKey::SearchMatchCase => "Match case",
         L10nKey::SearchUseRegex => "Use regular expression",
@@ -163,12 +142,8 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::HomeSplitRight => "Split Right",
         L10nKey::HomeSplitDown => "Split Down",
         L10nKey::HomeSettings => "Settings…",
-        L10nKey::TrayQuitStopServer => "Quit and Stop Server…",
         L10nKey::Reconnect => "Reconnect",
         L10nKey::None => "None.",
-        L10nKey::TryAgain => "Try Again",
-        L10nKey::Refreshing => "refreshing…",
-        L10nKey::Binary => "binary",
         L10nKey::Delete => "Delete",
         L10nKey::ConnectSshHint => "Type user@host to connect over SSH instead.",
         L10nKey::EditHint => "edit",
@@ -218,7 +193,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SettingsNavSsh => "SSH",
         L10nKey::SettingsNavKeybindings => "Keyboard shortcuts",
         L10nKey::SettingsNavAbout => "About",
-        L10nKey::SettingsHeader => "SETTINGS",
         L10nKey::SettingsWindowTitle => "Settings",
         L10nKey::Reset => "Reset",
         L10nKey::Save => "Save",
@@ -226,8 +200,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::Download => "Download",
         L10nKey::Link => "Link",
         L10nKey::SettingsThemeIntroTitle => "Theme",
-        L10nKey::SettingsThemeIntroDesc => "Each theme sets its own light or dark look.",
-        L10nKey::SettingsTypography => "Typography",
         L10nKey::SettingsFontSize => "Terminal font size",
         L10nKey::SettingsFontSizeDesc => "Terminal text size in points.",
         L10nKey::SettingsUiFontSize => "Interface font size",
@@ -316,28 +288,13 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::OpenInFileManagerFailed => "Could not open {path}",
         L10nKey::ExplorerMenuOpenIn => "Open in tty7",
         L10nKey::ExplorerMenuOpenHere => "Open tty7 here",
-        L10nKey::SettingsCustomThemesIntro => {
-            "Duplicate a theme to edit it, or drop a YAML or .itermcolors file into the themes folder."
-        }
         L10nKey::SettingsDuplicateToEdit => "Duplicate to edit",
         L10nKey::SettingsHosts => "Hosts",
-        L10nKey::SettingsDefaults => "Defaults",
-        L10nKey::SettingsInheritedByEveryHost => "Inherited by every host",
-        L10nKey::SettingsNoSavedHosts => "No saved hosts yet.",
         L10nKey::SettingsNothingMatches => "Nothing matches {query}.",
         L10nKey::SettingsInTty7 => "tty7 settings",
         L10nKey::SettingsImportFromSshConfig => "Import from ~/.ssh/config",
-        L10nKey::SettingsExpandAllGroups => "Expand All Groups",
         L10nKey::SettingsNoHostsYet => "No hosts yet",
-        L10nKey::SettingsNothingSelected => "Nothing selected",
-        L10nKey::SettingsTypeAddressToConnect => {
-            "Type an address to connect now — tty7 offers to save it afterwards."
-        }
-        L10nKey::SettingsMoreInSshConfig => "{count} more in ~/.ssh/config",
         L10nKey::SettingsAliasesLinked => "{count} aliases linked.",
-        L10nKey::SettingsImportAliases => "Import aliases",
-        L10nKey::SettingsImportAliasesDesc => "Re-read the file and add anything new.",
-        L10nKey::SettingsImportNow => "Import now",
         L10nKey::SettingsImportUnreadable => "Could not read {path} — nothing was imported.",
         L10nKey::SettingsImportNoHosts => {
             "{path} names no hosts to import — only wildcard or Match rules."
@@ -349,22 +306,8 @@ pub fn translate_en(key: L10nKey) -> &'static str {
             "{count} options have no setting in tty7 and were left in the file: {options}"
         }
         L10nKey::SettingsImportMoreOptions => "+{count} more",
-        L10nKey::SettingsDefaultsIntro => {
-            "Every host starts here; override any under its Advanced."
-        }
-        L10nKey::SettingsCopyAddress => "Copy Address",
-        L10nKey::SettingsDuplicate => "Duplicate",
-        L10nKey::SettingsForgetPassword => "Forget Password",
-        L10nKey::SettingsForgetPasswordTitle => "Forget the saved password for {endpoint}?",
-        L10nKey::SettingsForgetPasswordBody => {
-            "The next connection to it asks for the password again. Nothing else about this host changes."
-        }
         L10nKey::SettingsForgetPasswordSharedBody => {
             "{count} other host profiles use {endpoint} as well, so those connections will have to enter the password again too."
-        }
-        L10nKey::SettingsForgotPasswordFor => "Forgot saved password for {endpoint}",
-        L10nKey::SettingsDeleteProfileBody => {
-            "The password saved for it goes too, unless another connection still uses the same address."
         }
         L10nKey::SettingsDeleteProfileCascade => {
             "{count} saved remote workspace entries point at {endpoint} and go with it. The sessions on the remote machine keep running — connect with a new profile and they reappear in the workspace list."
@@ -383,124 +326,36 @@ pub fn translate_en(key: L10nKey) -> &'static str {
             "Confirm before closing a tab with a live SSH session."
         }
         L10nKey::SettingsNewHost => "New host",
-        L10nKey::SettingsDiscardChangesTitle => "Discard unsaved changes?",
-        L10nKey::SettingsDiscardChangesBody => {
-            "The connection you are editing has changes that were never saved."
-        }
         L10nKey::SettingsKeepEditing => "Keep Editing",
-        L10nKey::SettingsName => "Name",
-        L10nKey::SettingsHost => "Host",
         L10nKey::SettingsHostRequired => "Needs a host — won't be saved.",
         L10nKey::SettingsPortInvalid => "Port must be 1-65535 — blank means 22.",
-        L10nKey::SettingsUser => "User",
-        L10nKey::SettingsAuth => "Auth",
-        L10nKey::SettingsAuthDesc => "Auto tries every applicable method.",
-        L10nKey::SettingsAuthModeAuto => "Auto",
-        L10nKey::SettingsAuthModePassword => "Password",
-        L10nKey::SettingsAuthModeKey => "Key",
-        L10nKey::SettingsAuthModeAgent => "Agent",
         L10nKey::SettingsAuthMode2Fa => "2FA",
         L10nKey::SettingsPassword => "Password",
         L10nKey::SettingsNameHint => "Optional label",
         L10nKey::SettingsHostHint => "hostname or IP",
         L10nKey::SettingsUserHint => "resolved at connect",
-        L10nKey::SettingsPasswordDesc => "Kept in the system keychain, never in the config file.",
         L10nKey::SettingsPasswordHint => "Ask when connecting",
         L10nKey::SettingsKeyPassphrase => "Key passphrase",
-        L10nKey::SettingsKeyPassphraseDesc => "Unlocks the key above. Kept in the system keychain.",
         L10nKey::SettingsPassphraseNeedsKey => {
             "Name a key file first — a passphrase is stored against the key it unlocks."
         }
-        L10nKey::SettingsBrowseKey => "Browse…",
         L10nKey::SettingsCouldntSavePassword => {
             "Could not save the password for {endpoint}: {error}"
         }
         L10nKey::SettingsCouldntSavePassphrase => {
             "Could not save the passphrase for {key}: {error}"
         }
-        L10nKey::SettingsJumpHost => "Jump host",
-        L10nKey::SettingsJumpHostDesc => "Profile to tunnel through; blank connects directly.",
         L10nKey::SettingsJumpHostUnknown => "No host profile named {jump_name} — won't be saved.",
         L10nKey::SettingsJumpHostSelf => "A host can't be its own jump host — won't be saved.",
-        L10nKey::SettingsNoneSummary => "(none)",
-        L10nKey::SettingsPortForwarding => "Port forwarding",
         L10nKey::SettingsRulesOpenedWithConnection => "1 rule, opened with the connection",
-        L10nKey::SettingsAddRule => "+ Add rule",
-        L10nKey::SettingsRemoveRule => "Remove rule",
-        L10nKey::SettingsFwdLegendLocal => "L — a local port reaches the remote side",
-        L10nKey::SettingsFwdLegendRemote => "R — a remote port reaches this machine",
-        L10nKey::SettingsFwdLegendDynamic => "D — dynamic SOCKS proxy",
         L10nKey::SettingsFwdNeedsBoth => {
             "Needs a listen port and a target host:port — won't be saved."
         }
         L10nKey::SettingsFwdNeedsListen => "Needs a listen port — won't be saved.",
-        L10nKey::SettingsAdvanced => "Advanced",
-        L10nKey::SettingsAdvancedSummary => {
-            "algorithms / keepalive / proxies / X11 / login scripts"
-        }
-        L10nKey::SettingsGroupAuthentication => "Authentication",
-        L10nKey::SettingsGroupProxies => "Proxies",
-        L10nKey::SettingsGroupAlgorithms => "Algorithms",
-        L10nKey::SettingsGroupConnection => "Connection",
-        L10nKey::SettingsGroupSession => "Session",
-        L10nKey::SettingsGroupSecurity => "Security",
-        L10nKey::SettingsRemoteClipboardWrite => "Remote clipboard images",
-        L10nKey::SettingsRemoteClipboardWriteDesc => {
-            "Let this host put images on your clipboard (OSC 5522)."
-        }
-        L10nKey::SettingsIdentityFiles => "Identity files",
-        L10nKey::SettingsIdentityFilesDesc => "Private-key paths, one per line (%h/%r expand).",
-        L10nKey::SettingsAgentForwarding => "Agent forwarding",
-        L10nKey::SettingsAgentForwardingDesc => "Forward the local ssh-agent to the connection.",
         L10nKey::SettingsProxyCommand => "ProxyCommand",
-        L10nKey::SettingsProxyCommandDesc => "Transport command (%h/%p/%r substituted).",
-        L10nKey::SettingsSocks5Proxy => "SOCKS5 proxy",
-        L10nKey::SettingsSocks5ProxyDesc => "host:port (blank = none).",
-        L10nKey::SettingsHttpProxy => "HTTP proxy",
-        L10nKey::SettingsHttpProxyDesc => "host:port (blank = none).",
-        L10nKey::SettingsProxyOverridden => "Not used: {winner} comes first.",
-        L10nKey::SettingsTestConnection => "Test",
-        L10nKey::SettingsTestRunning => "Testing the connection…",
-        L10nKey::SettingsTestReached => "Connected and authenticated in {time}.",
-        L10nKey::SettingsTestNeedsPassword => {
-            "Reached the server — it asked for a password. Connect to type it."
-        }
-        L10nKey::SettingsTestNeedsPassphrase => {
-            "Reached the server — the private key asked for its passphrase. Connect to type it."
-        }
-        L10nKey::SettingsTestNeedsInteractive => {
-            "Reached the server — it asked for a keyboard-interactive answer. Connect to give it."
-        }
-        L10nKey::SettingsTestNeedsHostKey => {
-            "Reached the server — its host key has not been accepted yet. Connect once to review it."
-        }
-        L10nKey::SettingsTestHostKeyChanged => {
-            "Reached the server — its host key is not the one it gave before. Connect once to review the change."
-        }
-        L10nKey::SettingsTestFailed => "Did not connect: {reason}",
         L10nKey::SettingsProxyPortInvalid => {
             "Port must be 1-65535 — the host on its own takes the default port."
         }
-        L10nKey::SettingsKexAlgorithms => "KEX algorithms",
-        L10nKey::SettingsKexAlgorithmsDesc => "Comma-separated (blank = library default).",
-        L10nKey::SettingsCiphers => "Ciphers",
-        L10nKey::SettingsCiphersDesc => "Comma-separated (blank = default).",
-        L10nKey::SettingsMacs => "MACs",
-        L10nKey::SettingsMacsDesc => "Comma-separated (blank = default).",
-        L10nKey::SettingsHostKeyAlgorithms => "Host-key algorithms",
-        L10nKey::SettingsHostKeyAlgorithmsDesc => "Comma-separated (blank = default).",
-        L10nKey::SettingsCompression => "Compression algorithms",
-        L10nKey::SettingsJumpHostVia => "via {jump_name}",
-        L10nKey::SettingsConnected => "connected",
-        L10nKey::SettingsProfileCopied => "{name} (copy)",
-        L10nKey::SettingsCompressionDesc => "Comma-separated (blank = default).",
-        L10nKey::SettingsKeepaliveInterval => "Keepalive interval (s)",
-        L10nKey::SettingsKeepaliveIntervalDesc => "Blank = library default.",
-        L10nKey::SettingsKeepaliveCountMax => "Keepalive count max",
-        L10nKey::SettingsKeepaliveCountMaxDesc => "Missed keepalives before dead.",
-        L10nKey::SettingsConnectTimeout => "Connect timeout (s)",
-        L10nKey::SettingsConnectTimeoutDesc => "Blank = library default.",
-        L10nKey::SettingsX11Forwarding => "X11 forwarding",
         L10nKey::SettingsX11ForwardingDesc => {
             if cfg!(target_os = "macos") {
                 "Request X11 forwarding (needs XQuartz)."
@@ -510,20 +365,7 @@ pub fn translate_en(key: L10nKey) -> &'static str {
                 "Request X11 forwarding."
             }
         }
-        L10nKey::SettingsShellIntegration => "Shell integration",
-        L10nKey::SettingsShellIntegrationDesc => {
-            "Remote shell reports prompts, exit codes and directory."
-        }
-        L10nKey::SettingsLoginScripts => "Login scripts",
-        L10nKey::SettingsLoginScriptsDesc => "Commands sent after the shell opens, one per line.",
-        L10nKey::SettingsSkipBanner => "Skip banner",
-        L10nKey::SettingsSkipBannerDesc => "Suppress the server login banner.",
-        L10nKey::SettingsDefaultFollowsDefaults => "Default follows Defaults, which is {value}.",
-        L10nKey::SettingsValueOn => "on",
-        L10nKey::SettingsValueOff => "off",
         L10nKey::SettingsDefault => "Default",
-        L10nKey::SettingsOn => "On",
-        L10nKey::SettingsOff => "Off",
         L10nKey::SettingsShell => "Shell",
         L10nKey::SettingsShellIntro => "The program new terminals launch. Empty uses {default}.",
         L10nKey::SettingsProgram => "Shell program",
@@ -640,13 +482,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SettingsKeyboard => "Keyboard",
         L10nKey::SettingsOptionAsMeta => "Option (⌥) acts as Meta",
         L10nKey::SettingsOptionAsMetaDesc => "⌥+key sends Meta, e.g. ⌥B moves back a word.",
-        L10nKey::SettingsStatusNotInstalled => "Not installed",
-        L10nKey::SettingsStatusInstalled => "Installed",
-        L10nKey::SettingsStatusOutdated => "Outdated",
-        L10nKey::SettingsInstall => "Install",
-        L10nKey::SettingsReinstall => "Reinstall",
-        L10nKey::SettingsUpdate => "Update",
-        L10nKey::SettingsUninstall => "Uninstall",
         L10nKey::SettingsOfflineMachines => {
             "{count} more saved machines are not connected — open a workspace on one to install its hooks there."
         }
@@ -654,20 +489,10 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SettingsSyncWithSystemDesc => "Separate light and dark themes that follow the OS.",
         L10nKey::SettingsLegiblePalette => "Legible bright colors",
         L10nKey::SettingsLegiblePaletteDesc => "Fix bright ANSI colors that are hard to read.",
-        L10nKey::SettingsChangeTheme => "Change theme",
-        L10nKey::SettingsThemes => "Themes",
-        L10nKey::SettingsThemesCloseTooltip => "Close Themes (Esc)",
-        L10nKey::SettingsThemePanelManual => "Change your current theme.",
-        L10nKey::SettingsThemePanelLight => "Choose the theme for light mode.",
-        L10nKey::SettingsThemePanelDark => "Choose the theme for dark mode.",
         L10nKey::SettingsCustom => "Custom",
         L10nKey::SettingsCustomValue => "Custom ({value})",
-        L10nKey::SettingsBuiltIn => "Built-in",
         L10nKey::SettingsDark => "Dark",
         L10nKey::SettingsLight => "Light",
-        L10nKey::SettingsLightMode => "Light mode",
-        L10nKey::SettingsDarkMode => "Dark mode",
-        L10nKey::SettingsActive => "Active",
         L10nKey::SettingsStartupWindow => "Startup window",
         L10nKey::SettingsStartupWindowDesc => "Window state when tty7 launches.",
         L10nKey::SettingsRememberWindowSize => "Remember window size & position",
@@ -707,7 +532,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SettingsNotifyThresholdDesc => {
             "Notify only when a command runs for at least this long."
         }
-        L10nKey::SettingsWindow => "Startup & restore",
         L10nKey::NotifyModeNever => "Never",
         L10nKey::NotifyModeUnfocused => "When unfocused",
         L10nKey::NotifyModeAlways => "Always",
@@ -719,26 +543,13 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SettingsAtEnd => "At end",
         L10nKey::SettingsTop => "Top",
         L10nKey::SettingsLeft => "Left",
-        L10nKey::SettingsPreset => "Preset",
-        L10nKey::SettingsPresetDesc => "tmux maps pane and tab actions to prefix keys (Ctrl-B C).",
         L10nKey::SettingsPrefix => "Prefix",
-        L10nKey::SettingsPressKeys => "Press keys… · ⌫ for no shortcut",
-        L10nKey::SettingsPauseToSaveEsc => "pause to save · Esc",
         L10nKey::SettingsKeybindingsIntroDesc => {
             "Click a shortcut and press new keys; chain keys for sequences like Ctrl-B X. Esc cancels, Backspace clears."
-        }
-        L10nKey::SettingsPrefixNote => "A lone prefix key reaches the shell after ~1s.",
-        L10nKey::SettingsRestoreAllDefaults => "Restore all defaults",
-        L10nKey::SettingsRestoreAllDefaultsBody => {
-            "Every key you have rebound goes back to its default. There is no undo."
         }
         L10nKey::KeybindGoToTab => "Go to Tab {n}",
         L10nKey::KeybindGoToWorkspace => "Go to Workspace {n}",
         L10nKey::KeybindInsertNewline => "Insert Newline",
-        L10nKey::KeybindForkSessionRight => "Fork Session Right",
-        L10nKey::KeybindForkSessionLeft => "Fork Session Left",
-        L10nKey::KeybindForkSessionDown => "Fork Session Down",
-        L10nKey::KeybindForkSessionUp => "Fork Session Up",
         L10nKey::SettingsAboutDesc1 => {
             "A terminal workbench for long-running work. Sessions outlive the window, remote hosts feel local."
         }
@@ -785,10 +596,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         }
         L10nKey::SettingsUpdateChannelStable => "Stable",
         L10nKey::SettingsUpdateChannelNightly => "Nightly",
-        L10nKey::SettingsDaemonStale => "tty7 server is still running {build}.",
-        L10nKey::SettingsDaemonStaleDesc => {
-            "tty7 was updated, but your panes still run on the old server. Restarting it loads the new build and ends everything running in them."
-        }
         L10nKey::UpdateDialogTitle => "Update available",
         L10nKey::UpdateDialogDetail => {
             "tty7 {version} is available — you're on {current}. Installing restarts the app; tty7 server keeps running, so your panes survive."
@@ -837,11 +644,8 @@ pub fn translate_en(key: L10nKey) -> &'static str {
             "Opens the release page if tty7 can't update in place."
         }
         L10nKey::SettingsCheckUpdatesOnLaunch => "Check for updates on launch",
-        L10nKey::SettingsCommandLine => "Command line",
-        L10nKey::SettingsCommandLineDesc => "Put the tty7 command on PATH. Applies on next launch.",
         L10nKey::SettingsServer => "tty7 server",
         L10nKey::SettingsServerDesc => "Keeps terminal sessions running in the background.",
-        L10nKey::SettingsRestartServer => "Restart tty7 server…",
         L10nKey::SettingsAppHttpProxy => "Proxy for updates",
         L10nKey::SettingsAppHttpProxyDesc => {
             "For tty7's update checks. Empty uses the system proxy."
@@ -849,7 +653,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SettingsAppHttpProxyInvalid => {
             "Not a valid proxy address — this value was not saved."
         }
-        L10nKey::SettingsMuseManualInstall => "Manual install required",
         L10nKey::SettingsSearchAboutKeywords => "version license credits build update check github",
         L10nKey::SettingsSearchAppHttpProxyKeywords => {
             "proxy http https socks socks5 clash v2ray network download update"
@@ -927,9 +730,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SettingsSearchOptionAsMetaKeywords => {
             "alt keyboard modifier escape macos option meta option acts as meta"
         }
-        L10nKey::SettingsSearchPortForwardingKeywords => {
-            "ssh tunnel local remote dynamic socks forward rule"
-        }
         L10nKey::SettingsSearchProgramKeywords => {
             "shell binary zsh bash fish nu nushell pwsh powershell executable launch"
         }
@@ -956,9 +756,7 @@ pub fn translate_en(key: L10nKey) -> &'static str {
             "update download background install metered connection"
         }
         L10nKey::SettingsSearchScrollbackKeywords => "history buffer lines scroll",
-        L10nKey::SettingsSearchShowTrayIconKeywords => {
-            "tray menu bar status item system icon"
-        }
+        L10nKey::SettingsSearchShowTrayIconKeywords => "tray menu bar status item system icon",
         L10nKey::SettingsSearchSidebarGroupingKeywords => {
             "tabs group grouping auto repo repository git ssh host pinned pin ungrouped header sidebar flat folder"
         }
@@ -998,9 +796,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         }
         L10nKey::SettingsSearchStartupWindowKeywords => "launch open maximized fullscreen normal",
         L10nKey::SwitcherNoMatch => "No workspace or machine matches.",
-        L10nKey::AddSshHost => "Add SSH Host…",
-        L10nKey::RestartServer => "Restart tty7 server",
-        L10nKey::OtherMachines => "Other Machines",
         L10nKey::Ok => "OK",
         L10nKey::SftpNoTransfers => "No transfers yet.",
         L10nKey::SftpPanelTitleFiles => "Files",
@@ -1044,7 +839,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::ForwardTooltipTurnOff => "Turn off — the rule is kept",
         L10nKey::ForwardCopyError => "Copy Error",
         L10nKey::ForwardSwitchFailed => "Couldn't switch the forward — {error}",
-        L10nKey::SettingsFwdEnabled => "Open this rule with the connection",
         L10nKey::ForwardLocal => "Local",
         L10nKey::ForwardRemote => "Remote",
         L10nKey::ForwardDynamic => "Dynamic",
@@ -1120,7 +914,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SshPromptTypeYesToOverride => "Type \"yes\" to enable Override.",
         L10nKey::EditorCantOpen => "Could not open {path}: {e}",
         L10nKey::EditorCantRead => "Could not read {path}: {e}",
-        L10nKey::EditorNotUtf8 => "\"{path}\" is not valid UTF-8",
         L10nKey::EditorSaveFailed => "Could not save {name}",
         L10nKey::EditorUnsavedChanges => "\"{name}\" has unsaved changes",
         L10nKey::EditorDiscard => "Discard",
@@ -1164,26 +957,11 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::EditorDuplicateLine => "Duplicate Line",
         L10nKey::EditorDeleteLine => "Delete Line",
         L10nKey::EditorCopyRelativePath => "Copy Relative Path",
-        L10nKey::EditorGitNextChange => "Go to Next Change",
-        L10nKey::EditorGitPrevChange => "Go to Previous Change",
-        L10nKey::EditorGitRevertChange => "Revert Change",
-        L10nKey::EditorGitToggleGutter => "Toggle Git Change Markers",
-        L10nKey::EditorGitPeekRevert => "Revert",
-        L10nKey::EditorGitPeekSummary => "−{removed} +{added} lines against the staged version",
-        L10nKey::EditorGitPeekAddedOnly => {
-            "These lines are new: the staged version has nothing here."
-        }
-        L10nKey::EditorGitPeekChange => "Peek Change",
-        L10nKey::EditorGitPeekKeys => "Enter reverts · Esc closes",
         L10nKey::EditorProblemsTitle => "Problems",
         L10nKey::EditorProblemsToggle => "Toggle Problems",
         L10nKey::EditorProblemsNone => "No problems in the open files.",
         L10nKey::EditorProblemsMore => "…and {n} more",
         L10nKey::SettingsEditor => "Editor",
-        L10nKey::SettingsEditorGitGutter => "Git change markers",
-        L10nKey::SettingsEditorGitGutterDesc => {
-            "Mark lines that differ from the staged version beside the line numbers and on the scrollbar."
-        }
         L10nKey::SettingsEditorLsp => "Language servers",
         L10nKey::SettingsEditorLspDesc => {
             "Start a language server for files it knows, for errors, completion and go to definition. Only files on this machine."
@@ -1195,9 +973,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SettingsEditorMarkdownPreview => "Open Markdown rendered",
         L10nKey::SettingsEditorMarkdownPreviewDesc => {
             "Show Markdown files as a rendered preview rather than as source when they open."
-        }
-        L10nKey::SettingsSearchEditorGitGutterKeywords => {
-            "git gutter diff changes markers staged index scm vcs modified added deleted"
         }
         L10nKey::SettingsSearchEditorLspKeywords => {
             "lsp language server diagnostics errors warnings completion rust-analyzer definition"
@@ -1255,25 +1030,11 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SearchLocationsNone => "Nothing found",
         L10nKey::LspFindReferences => "Find All References",
         L10nKey::PanelInfoTitle => "Info",
-        L10nKey::PanelChangesTitle => "Changes",
-        L10nKey::PanelScmTitle => "Changes",
         L10nKey::PanelFilesTitle => "Files",
-        L10nKey::PanelSearchTitle => "Search",
         L10nKey::PanelNoSession => "No active session.",
         L10nKey::PanelNoSessionHint => {
             "Open a tab to see its shell, directory, and processes here."
         }
-        L10nKey::PanelNoWorkingDirectory => "No working directory.",
-        L10nKey::PanelNoWorkingDirectoryHint => "This pane has not reported one yet.",
-        L10nKey::PanelLoading => "Loading…",
-        L10nKey::PanelNotAGitRepo => "Not a git repository.",
-        L10nKey::PanelNotAGitRepoHint => "cd into one and this tab lists its uncommitted changes.",
-        L10nKey::PanelInitRepo => "Initialize repository",
-        L10nKey::PanelScmStatusFailed => "Couldn't read git status",
-        L10nKey::PanelScmStatusRetry => "Retry",
-        L10nKey::PanelCopyError => "Copy error",
-        L10nKey::PanelNoChanges => "No uncommitted changes.",
-        L10nKey::PanelNoChangesHint => "The working tree is clean.",
         L10nKey::PanelSessionSubtitle => "Session",
         L10nKey::PanelProcessesSubtitle => "Processes",
         L10nKey::PanelProcessesTotal => "Total",
@@ -1290,107 +1051,15 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::PanelPane => "pane",
         L10nKey::PanelShell => "shell",
         L10nKey::PanelSsh => "ssh",
-        L10nKey::PanelBranch => "branch",
-        L10nKey::PanelChangesRow => "changes",
         L10nKey::PanelRevealInFinder => "Reveal in Finder",
         L10nKey::PanelOpenFolder => "Open Folder",
         L10nKey::PanelOpenInBrowser => "Open in Browser",
-        L10nKey::ScmGroupMerge => "Merge Changes",
-        L10nKey::ScmGroupStaged => "Staged Changes",
-        L10nKey::ScmGroupChanges => "Changes",
-        L10nKey::ScmGroupUntracked => "Untracked",
-        L10nKey::ScmCommitPlaceholder => "Say what changed…",
-        L10nKey::ScmCommitButton => "Commit",
-        L10nKey::ScmCommitAllButton => "Commit All",
-        L10nKey::ScmCommitAmendButton => "Commit (Amend)",
-        L10nKey::ScmCommitAndPush => "Commit & Push",
-        L10nKey::ScmCommitAndSync => "Commit & Sync",
-        L10nKey::ScmAmendLastCommit => "Amend Last Commit",
         L10nKey::ScmCommitStaged => "Commit Staged",
-        L10nKey::ScmStashAll => "Stash All",
-        L10nKey::ScmNothingToCommit => "Nothing to commit",
-        L10nKey::ScmNetworkBusy => "Another network operation is still running for this repository",
-        L10nKey::ScmCommitNeedsMessage => "Write a commit message first",
-        L10nKey::ScmDetailFilesFailed => "The file list could not be read",
-        L10nKey::ScmTimeNow => "now",
-        L10nKey::ScmTimeMinutes => "{n}m",
-        L10nKey::ScmTimeHours => "{n}h",
-        L10nKey::ScmTimeDays => "{n}d",
-        L10nKey::ScmTimeMonths => "{n}mo",
-        L10nKey::ScmTimeYears => "{n}y",
-        L10nKey::ScmResetHardConfirm => {
-            "Reset the branch to this commit? Commits after it fall off the branch, \
-             and uncommitted changes are discarded."
-        }
-        L10nKey::ScmReset => "Reset",
-        L10nKey::ScmChipStaged => "STAGED",
-        L10nKey::ScmStage => "Stage Changes",
-        L10nKey::ScmStageAll => "Stage All Changes",
-        L10nKey::ScmUnstage => "Unstage Changes",
-        L10nKey::ScmUnstageAll => "Unstage All Changes",
-        L10nKey::ScmDiscard => "Discard Changes",
-        L10nKey::ScmDiscardAll => "Discard All Changes",
-        L10nKey::ScmDiscardConfirm => "Discard changes to {path}? This cannot be undone.",
-        L10nKey::ScmOpenConflict => "Resolve Conflict",
-        L10nKey::ScmMarkResolved => "Mark as Resolved",
-        L10nKey::ScmUnrepresentablePath => {
-            "This path is not valid UTF-8, so git cannot be asked about it — read only."
-        }
-        L10nKey::ScmPublishBranch => "Publish Branch",
-        L10nKey::ScmDetached => "detached",
-        L10nKey::ScmPushDetached => "Detached HEAD — check out a branch to push",
-        L10nKey::ScmPushNoCommits => "No commits to push yet",
-        L10nKey::ScmAmendBadge => "amend",
-        L10nKey::ScmSync => "Sync Changes",
-        L10nKey::ScmPush => "Push",
-        L10nKey::ScmPull => "Pull",
-        L10nKey::ScmFetch => "Fetch",
         L10nKey::ScmCheckoutBranch => "Checkout to…",
-        L10nKey::ScmCreateBranch => "Create Branch…",
         L10nKey::ScmSearchBranches => "Search Branches…",
         L10nKey::ScmStashAndSwitch => "Stash & Switch",
-        L10nKey::ScmGraphTitle => "History",
-        L10nKey::ScmGraphLoadMore => "Load more",
-        L10nKey::ScmGraphFilterPlaceholder => "Filter commits…",
-        L10nKey::ScmGraphAllBranches => "All Branches",
-        L10nKey::ScmGraphEmpty => "No commits yet",
-        L10nKey::ScmGraphCurrentBranch => "Current Branch",
-        L10nKey::ScmCheckoutCommit => "Checkout Commit",
-        L10nKey::ScmCreateBranchHere => "Create Branch Here…",
-        L10nKey::ScmResetSoft => "Reset (Soft)",
-        L10nKey::ScmResetMixed => "Reset (Mixed)",
-        L10nKey::ScmResetHard => "Reset (Hard)",
         L10nKey::ScmCommitDetailTitle => "Commit",
-        L10nKey::ScmCopyCommitSha => "Copy Commit SHA",
-        L10nKey::ScmCherryPick => "Cherry Pick",
-        L10nKey::ScmRevertCommit => "Revert Commit",
         L10nKey::ScmResetToCommit => "Reset to Commit",
-        L10nKey::ScmRefresh => "Refresh",
-        L10nKey::ScmBackToChanges => "Back",
-        L10nKey::ScmCommitParents => "Parents",
-        L10nKey::ScmShowMore => "Show more",
-        L10nKey::ScmShowLess => "Show less",
-        L10nKey::ScmCommitNotFound => "This commit is not in this repository.",
-        L10nKey::ScmFilterChanges => "Filter changed files…",
-        L10nKey::ScmViewAsTree => "View as Tree",
-        L10nKey::ScmViewAsList => "View as List",
-        L10nKey::ScmNoMatchingChanges => "No changed files match the filter.",
-        L10nKey::ScmTooManyChanges => "Showing the first {shown} of {total} changes.",
-        L10nKey::ScmOpenChanges => "Open Changes",
-        L10nKey::ScmDiscardAllConfirm => {
-            "Discard all unstaged and untracked changes? Staged changes are kept. \
-             This cannot be undone."
-        }
-        L10nKey::ScmAmendConfirm => {
-            "Amend the last commit? It will be replaced by a new one, so anyone who already has it has to reconcile."
-        }
-        L10nKey::ScmOpMerge => "merging",
-        L10nKey::ScmOpRebase => "rebasing",
-        L10nKey::ScmOpCherryPick => "cherry-picking",
-        L10nKey::ScmOpRevert => "reverting",
-        L10nKey::ScmOpBisect => "bisecting",
-        L10nKey::ScmOpAm => "applying",
-        L10nKey::ScmSwitchRepository => "Switch Repository",
         L10nKey::WindowStop => "Stop",
         L10nKey::WindowDelete => "Delete",
         L10nKey::WindowThisWorkspace => "this workspace",
@@ -1405,53 +1074,16 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::WindowDeleteShells => {
             "{count} running shells will be ended and the layout forgotten."
         }
-        L10nKey::DiffReading => "Reading diff…",
-        L10nKey::DiffNotARepo => "Not a git repository",
-        L10nKey::DiffReadFailed => {
-            "Could not read the working-tree diff — retrying on the next refresh."
-        }
-        L10nKey::DiffWorkingTreeClean => "Working tree clean",
-        L10nKey::DiffCloseTooltip => "Close Diff (Esc)",
         L10nKey::DiffChangedFiles => "{count} changed files",
         L10nKey::DiffUntrackedCount => " · {count} untracked",
         L10nKey::DiffMoreFiles => {
             "… and {count} more changed files — run git diff in the terminal to see them."
         }
-        L10nKey::DiffOversizedNotice => {
-            "This working tree is too large to render ({summary}). Every file is collapsed — expand them one at a time, or run git diff in the terminal."
-        }
-        L10nKey::DiffTruncatedPerFile => {
-            "Diff truncated at {limit} lines — run git diff in the terminal for the rest."
-        }
-        L10nKey::DiffTruncatedBudget => {
-            "Body not loaded — past tty7's diff budget. Run git diff in the terminal for this file."
-        }
-        L10nKey::DiffNoContentChanges => "No content changes",
         L10nKey::DiffUntrackedHeader => "Untracked files ({count})",
         L10nKey::DiffMoreUntracked => {
             "… and {count} more — run git status in the terminal to see them."
         }
-        L10nKey::DiffLines => "{count} diff lines",
-        L10nKey::DiffChangedLines => {
-            "{total} changed lines, {loaded} diff rows loaded before {cap} cut the rest"
-        }
-        L10nKey::DiffBudgetAndCap => "tty7's budget and the per-file cap",
-        L10nKey::DiffBudget => "tty7's budget",
-        L10nKey::DiffPerFileCap => "the per-file cap",
         L10nKey::DiffUntrackedSummary => "{count} untracked",
-        L10nKey::DiffViewSplit => "Side by Side",
-        L10nKey::DiffViewUnified => "Unified",
-        L10nKey::DiffCopySelection => "Copy Selected Lines",
-        L10nKey::PendingConnecting => "Connecting to {machine}…",
-        L10nKey::PendingUnreachable => "Could not reach {machine}",
-        L10nKey::WorktreePromptNeedsName => "The worktree needs a name",
-        L10nKey::WorktreePromptTitle => "New Worktree Tab",
-        L10nKey::WorktreePromptName => "Worktree Name",
-        L10nKey::WorktreePromptBranch => "New Branch",
-        L10nKey::WorktreePromptBase => "Start From",
-        L10nKey::WorktreePromptCreating => "Creating…",
-        L10nKey::WorktreePromptCreate => "Create",
-        L10nKey::AppNewWorktreeFailed => "New worktree failed: {error}",
         L10nKey::HomeTimeJustNow => "just now",
         L10nKey::HomeTimeMinutesAgo => "{count} min ago",
         L10nKey::HomeTimeHourAgo => "1 hour ago",
@@ -1462,125 +1094,15 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::HomeTimeMonthsAgo => "{count} months ago",
         L10nKey::HomeTimeOverYearAgo => "over a year ago",
         L10nKey::HomeReopenNamed => "Reopen \"{name}\"",
-        L10nKey::RemoteStripDisconnected => "Not connected to {machine}",
-        L10nKey::RemoteStripConnecting => "Connecting to {machine}…",
-        L10nKey::RemoteStripReconnecting => "Reconnecting to {machine}…",
-        L10nKey::RemoteStripReconnectingAttempt => "Reconnecting to {machine}… (attempt {count})",
-        L10nKey::RemoteStripReconnectingWhy => "Reconnecting to {machine}… — last failure: {error}",
-        L10nKey::RemoteStripReconnectingAttemptWhy => {
-            "Reconnecting to {machine}… (attempt {count}) — last failure: {error}"
-        }
-        L10nKey::RemoteStripPreempted => "This workspace was opened on {by}",
-        L10nKey::RemoteStripFailed => "Not connected to {machine} — {error}",
-        L10nKey::RemoteStripRouteLost => {
-            "The connection profile for {machine} no longer exists — it cannot reconnect"
-        }
-        L10nKey::RemoteRouteParkedHint => {
-            "Its connection profile is gone, so it will not reconnect on its own. The remote session is still there — connect with a new profile and it reappears in the workspace list."
-        }
-        L10nKey::RemoteNoticePreempted => "Opened elsewhere — typing has no effect",
-        L10nKey::RemoteNoticeDisconnected => "Not connected — typing has no effect",
-        L10nKey::RemoteActionRetryNow => "Retry Now",
         L10nKey::RemoteActionTakeBack => "Take Back",
         L10nKey::PaneLeasedBy => "In use on {by}, at its screen size",
-        L10nKey::RemoteActionConnect => "Connect",
-        L10nKey::RemoteActionRetry => "Retry",
-        L10nKey::RemoteActionRemoveEntry => "Remove entry",
-        L10nKey::RemoteNoConnectionDetails => {
-            "This window is a workspace on {machine}, but tty7 has no connection details for it — check its SSH profile or ~/.ssh/config entry still exists."
-        }
-        L10nKey::RemoteThisComputer => "this computer",
-        L10nKey::RemoteProfileGone => "deleted profile",
-        L10nKey::RemoteRestartTitle => "Restart tty7's server on \"{machine}\"?",
-        L10nKey::RemoteRestartBody => {
-            "This ends every shell on {machine}, including ones this window is not showing. Workspaces and layouts are kept and come back with fresh shells."
-        }
-        L10nKey::RemoteReplaceBody => {
-            "tty7 will install a matching server on {machine} and start it.\n\
-             \n\
-             Every session running on {machine} ends, including any this window is not \
-             connected to."
-        }
-        L10nKey::RemoteRestartFailedTitle => "tty7's server on \"{machine}\" was not restarted",
-        L10nKey::RemoteRestartFailedBody => {
-            "{error}\n\
-             \n\
-             Sessions still running there are on the older build. If they are \
-             gone, reconnecting starts this build's server."
-        }
-        L10nKey::RemoteHostUnreachable => "could not reach {machine}: {error}",
-        L10nKey::RemoteInstallTitle => "Install tty7's server on \"{machine}\"?",
-        L10nKey::RemoteInstallDetail => {
-            "tty7 will write its server binary to {machine} so this machine can host \
-             workspaces there. Nothing else on {machine} is touched, and no sudo is used.\n\
-             \n\
-             {path_label}\u{2003}{path}\n\
-             {version_label}\u{2003}{version}\n\
-             {size_label}\u{2003}{size}\n\
-             {from_label}\u{2003}{from}\n\
-             {sha_label}\u{2003}{sha256}\n\
-             \n\
-             {silent_upgrades}"
-        }
-        L10nKey::RemoteInstallPathLabel => "Path",
-        L10nKey::RemoteInstallVersionLabel => "Version",
-        L10nKey::RemoteInstallSizeLabel => "Size",
-        L10nKey::RemoteInstallFromLabel => "From",
         L10nKey::RemoteInstallShaLabel => "SHA-256",
-        L10nKey::RemoteInstallSilentUpgrades => "Later upgrades on this machine install silently.",
-        L10nKey::RemoteInstallBytes => "bytes",
-        L10nKey::RemoteMismatchTitle => "Update tty7's server on \"{machine}\"?",
-        L10nKey::RemoteMismatchDetail => {
-            "{machine} runs server {running}, which this client ({wanted}) cannot speak. A matching server is installed there, but your sessions are on the one already running.\n\n{replace_server}\u{2003}replaces it with {wanted} and ends every session it is hosting.\n{cancel}\u{2003}leaves {machine} exactly as it is. This window will not connect."
-        }
-        L10nKey::RemoteMismatchReplaceServer => "Update Server",
         // Same button, opposite direction: the machine is ahead of this build,
         // so putting our server there takes it back a version. Calling that an
         // update would be a lie, and it is the kind that ends other people's
         // sessions on the way through.
-        L10nKey::RemoteMismatchDowngradeServer => "Replace Server",
-        L10nKey::RemoteMismatchUnknownBuild => "an unknown build",
-        L10nKey::RemoteMismatchUnknownBuildFromExe => "an unknown build (from {exe})",
-        L10nKey::RemoteServerOutdated => {
-            "{machine} is running an old tty7 server ({build}) that this copy of tty7 \
-             cannot talk to. Update it to connect."
-        }
-        L10nKey::RemoteServerTooNew => {
-            "{machine} is running a newer tty7 server ({build}) than this copy of tty7. \
-             Update tty7 on this computer, or replace the server there with a matching one."
-        }
-        L10nKey::RemoteDaemonStartFailed => "tty7's local server could not be started: {error}",
-        L10nKey::RemoteDaemonUnreachable => "could not reach tty7's local server: {error}",
-        L10nKey::RemoteDaemonTooOld => {
-            "this machine's daemon is an older build and cannot restart the server on {machine}. Quit tty7 (that stops the daemon), open it again, and retry."
-        }
-        L10nKey::RemoteProfileMissing => "that saved SSH profile no longer exists",
-        L10nKey::RemoteAliasMissing => "\"{alias}\" is no longer in ~/.ssh/config",
-        L10nKey::RemoteWslNoSsh => "a WSL workspace has no SSH connection",
-        L10nKey::RemoteLocalStdioNoSsh => "a local --stdio workspace has no SSH connection",
-        L10nKey::RemoteHostNotTty7 => "{machine} answered, but not as a tty7 server: {error}",
-        L10nKey::RemoteWorkspaceListFailed => {
-            "connected to {machine}, but its workspace list failed: {error}"
-        }
-        L10nKey::RemoteServerRestartFailed => {
-            "could not restart tty7's server on {machine}: {error}"
-        }
-        L10nKey::RemoteNoRouteToHost => "tty7 no longer has a way to reach {machine}",
-        L10nKey::RemoteMachineTreeUnexpectedReply => {
-            "the server answered a machine tree with {reply}"
-        }
-        L10nKey::RemoteMismatchVersionFromExe => "{version} (from {exe})",
-        L10nKey::SwitcherThisComputer => "This Computer",
-        L10nKey::SwitcherStartingServer => "Starting tty7's server…",
-        L10nKey::SwitcherDownloadingServerWithTotal => {
-            "Downloading tty7's server… {done} / {total}"
-        }
-        L10nKey::SwitcherDownloadingServerNoTotal => "Downloading tty7's server… {done}",
-        L10nKey::SwitcherCopyingServer => "Copying tty7's server… {done} / {total}",
         L10nKey::SwitcherThisWindow => "This window",
         L10nKey::SwitcherOpen => "Open",
-        L10nKey::SwitcherOffline => "Offline",
-        L10nKey::SwitcherDisconnect => "Disconnect",
         L10nKey::SwitcherEditHost => "Edit Host…",
         L10nKey::SwitcherSaveAsHost => "Save as SSH Host…",
         L10nKey::SshSaveDroppedJumpHost => {
@@ -1591,9 +1113,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SwitcherPickAWorkspace => "Pick a workspace to see its tabs.",
         L10nKey::SwitcherNoTabs => "No tabs in this workspace.",
         L10nKey::SwitcherNoTabMatch => "No tab matches.",
-        L10nKey::SwitcherTabsAfterOpening => "Open this workspace to see its tabs.",
-        L10nKey::SwitcherOpenToManage => "Open this workspace to rename or stop it.",
-        L10nKey::SwitcherConnectToUse => "Connect to this machine to open a workspace on it.",
         L10nKey::SwitcherOrphanPanes => {
             "Background panes — shells still running outside any window:"
         }
@@ -1609,13 +1128,10 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::PanelSearchInContents => "In file contents",
         L10nKey::SwitcherHintNewWindow => "New window",
         L10nKey::SwitcherLocalHost => "local",
-        L10nKey::SwitcherConnectingTo => "Connecting to {machine}…",
         L10nKey::SwitcherFormName => "Name",
-        L10nKey::SwitcherFormHost => "Host",
         L10nKey::SwitcherFormNamePlaceholder => "Workspace name",
         L10nKey::SwitcherFormBack => "Back",
         L10nKey::SwitcherFormCreate => "Create",
-        L10nKey::SwitcherFormPickHint => "↑↓ to choose · Enter to select · Esc to close",
         L10nKey::SshPromptPasswordFor => "Password for {user}@{host}",
         L10nKey::SshPromptPassphraseFor => "Passphrase for {key_path}",
         L10nKey::SshPromptTwoFactor => "Two-factor authentication",
@@ -1627,7 +1143,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SshPromptConnect => "Connect",
         L10nKey::SshPromptUnlock => "Unlock",
         L10nKey::SshPromptSubmit => "Submit",
-        L10nKey::GitOpFailed => "git {op} failed",
         L10nKey::IoDenied => "You do not have permission.",
         L10nKey::IoGone => "It is not there any more.",
         L10nKey::IoNoSpace => "There is no space left on the disk.",
@@ -1646,8 +1161,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::CmdGroupApplication => "Application",
         L10nKey::CmdNewTab => "New Tab",
         L10nKey::CmdNewWindow => "New Window",
-        L10nKey::CmdNewWorktreeTab => "New Worktree Tab…",
-        L10nKey::CmdNewWorktreeTabSubtitle => "isolated checkout on a fresh branch",
         L10nKey::CmdNewGroup => "New Group",
         L10nKey::CmdNewGroupSubtitle => "an empty pinned group in the sidebar",
         L10nKey::CmdOpenFolderAsGroup => "Open Folder as Group…",
@@ -1677,7 +1190,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::CmdCopyWorkingDirectory => "Copy Working Directory",
         L10nKey::CmdCopyPaneAddress => "Copy Pane Address",
         L10nKey::CmdCopyPaneAddressSubtitle => "the focused pane's %id, for tty7 send/capture",
-        L10nKey::CmdMarkTabAsUnread => "Mark Tab as Unread",
         L10nKey::CmdHibernateTab => "Hibernate Tab",
         L10nKey::CmdHibernateTabSubtitle => {
             "stop its processes to free memory; selecting it wakes it"
@@ -1703,13 +1215,11 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::CmdTabBarMoveToTop => "Tab Bar: Move to Top",
         L10nKey::CmdTabBarMoveToLeftSidebar => "Tab Bar: Move to Left Sidebar",
         L10nKey::CmdRightPanelInfo => "Right Panel: Info",
-        L10nKey::CmdRightPanelChanges => "Right Panel: Changes",
         L10nKey::CmdRightPanelFiles => "Right Panel: Files",
         L10nKey::CmdRightPanelSearch => "Right Panel: Search",
         L10nKey::CmdChangeTheme => "Change Theme…",
         L10nKey::CmdResetFontSize => "Reset Font Size",
         L10nKey::CmdEnterFullScreen => "Enter Full Screen",
-        L10nKey::CmdToggleDiffViewMode => "Toggle Unified / Side-by-Side Diff",
         L10nKey::CmdDocumentDock => "Document: Dock Beside Terminal",
         L10nKey::CmdDocumentFill => "Document: Fill Window",
         L10nKey::CmdToggleDocumentFill => "Toggle Document Fill / Dock",
@@ -1724,21 +1234,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::CmdEditorTrimTrailingWhitespace => "Document: Trim Trailing Whitespace",
         L10nKey::CmdEditorJoinLines => "Document: Join Lines",
         L10nKey::CmdEditorRemoveSurroundingBrackets => "Document: Remove Surrounding Brackets",
-        L10nKey::CmdGitCommit => "Git: Commit",
-        L10nKey::CmdGitStageAll => "Git: Stage All Changes",
-        L10nKey::CmdGitUnstageAll => "Git: Unstage All Changes",
-        L10nKey::CmdGitDiscardAll => "Git: Discard All Changes",
-        L10nKey::CmdGitDiscardAllSubtitle => {
-            "Throws away every uncommitted change in the working tree."
-        }
-        L10nKey::CmdGitCheckoutTo => "Git: Checkout to…",
-        L10nKey::CmdGitCreateBranch => "Git: Create Branch…",
-        L10nKey::CmdGitSync => "Git: Sync",
-        L10nKey::CmdGitSyncSubtitle => "Pull, then push.",
-        L10nKey::CmdGitPush => "Git: Push",
-        L10nKey::CmdGitPull => "Git: Pull",
-        L10nKey::CmdGitFetch => "Git: Fetch",
-        L10nKey::CmdGitToggleGraph => "Git: Toggle Commit History",
         L10nKey::CmdClearScrollback => "Clear Scrollback",
         L10nKey::CmdFindInTerminal => "Find in Terminal…",
         L10nKey::CmdFindNext => "Find Next",
@@ -1763,37 +1258,11 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::CmdDocumentation => "Documentation",
         L10nKey::CmdJoinDiscord => "Join the Discord",
         L10nKey::CmdReportIssue => "Report an Issue…",
-        L10nKey::CmdRestartServer => "Restart tty7 server…",
-        L10nKey::CmdRestartServerSubtitle => "ends every running shell; layout is kept",
         L10nKey::CmdQuitTty7 => "Quit tty7",
         L10nKey::CmdQuitTty7Subtitle => "stops the server; every running shell ends",
         L10nKey::CmdQuickConnect => "Connect to \"{target}\"",
         L10nKey::CmdQuickConnectSaveProfile => "Save \"{target}\" as profile…",
         L10nKey::CmdRecent => "Recent",
-        L10nKey::AppRestartServerTitle => "Restart tty7 server?",
-        L10nKey::AppRestartServerAfterUpdateDetail => {
-            "tty7 was updated to {ours}; the server still runs {build}. It can swap itself for this build in place and keep your shells, but panes on tty7's built-in SSH client would close. Swap now, or later from Settings."
-        }
-        L10nKey::AppRestartServerFailed => "Could not restart tty7 server: {error}",
-        L10nKey::AppRestartDaemonMismatchDetail => {
-            "tty7 server holding your shells speaks protocol {protocol} (build v{build}); this app speaks {ours}, so your tabs are out of reach.\n\nQuit: nothing changes — tty7 server and your shells keep running.\nRestart: tabs come back with fresh shells; anything running now is killed."
-        }
-        L10nKey::AppRestartServerDialectDetail => {
-            "tty7 server holding your shells speaks control dialect v{dialect} (build v{build}); this app speaks v{ours}, so every window opens empty.\n\nQuit: nothing changes — tty7 server and your shells keep running.\nRestart: tabs come back with fresh shells; anything running now is killed."
-        }
-        L10nKey::AppRestartServerDialectNewerDetail => {
-            "tty7 server holding your shells speaks control dialect v{dialect} (build v{build}); this app speaks v{ours}, so every window opens empty.\n\nQuit and install the newer build: the real fix — your shells survive it.\nRestart: tabs come back with fresh shells; anything running now is killed."
-        }
-        L10nKey::AppRestartServerOldDetail => {
-            "tty7 server holding your shells predates the version handshake, so this app can't tell what it speaks.\n\nQuit: nothing changes — tty7 server and your shells keep running.\nRestart: tabs come back with fresh shells; anything running now is killed."
-        }
-        L10nKey::AppRestart => "Restart",
-        L10nKey::AppRestartServerNoServer => {
-            "{label} has no server of its own — it is a program this computer runs over --stdio. Stop its workspace instead."
-        }
-        L10nKey::AppRestartServerBody => {
-            "This ends every shell on this computer. Your tabs and layout are kept and reopen with fresh shells."
-        }
         L10nKey::ConfigQuarantinedStartup => {
             "config.json could not be parsed. tty7 is on default settings and kept the file's contents beside it as config.json.corrupt. Fix it and tty7 reloads; until then, Settings changes are not saved."
         }
@@ -1806,14 +1275,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::ConfigUnreadableReload => {
             "config.json could not be read. tty7 kept the settings it is running on and left the file exactly as it is. Fix its permissions or contents and tty7 reloads; saving a setting first overwrites it."
         }
-        L10nKey::AppWorktreeRemoveDetailDirty => {
-            "The closed tab's worktree at {path} has uncommitted changes. They are saved to refs/tty7/trash/{name} before anything is deleted."
-        }
-        L10nKey::AppWorktreeRemoveDetailClean => "The closed tab's worktree at {path} is clean.",
-        L10nKey::AppWorktreeRemoveTitle => "Remove worktree \"{branch}\"?",
-        L10nKey::AppWorktreeDiscardAndRemove => "Discard Changes & Remove",
-        L10nKey::AppWorktreeRemove => "Remove Worktree",
-        L10nKey::AppWorktreeKeep => "Keep",
         L10nKey::AppReopenTabFailed => "Could not reopen the tab: no terminal started",
         L10nKey::AppOpenTerminalFailed => "Could not open a terminal: {error}",
         L10nKey::AppTabsNotRestored => "{count} tabs from last time could not be reopened",
@@ -1828,40 +1289,8 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::AppSshReconnectFailed => "SSH reconnect failed: {error}",
         L10nKey::AppSplitPaneFailed => "Could not split the pane: {error}",
         L10nKey::PaneDragHandleTooltip => "Drag to move this pane",
-        L10nKey::AppWorktreeRemoved => "Removed worktree \"{branch}\"",
-        L10nKey::AppWorktreeRemoveFailed => "Worktree removal failed: {error}",
-        L10nKey::WorktreePromptSetup => "Runs .tty7/setup first",
-        L10nKey::WorktreePromptSetupHint => {
-            "No .tty7/setup. Add one to run `{command}` in new worktrees"
-        }
-        L10nKey::AppWorktreeSetupTitle => "Run this repo's setup script?",
-        L10nKey::AppWorktreeSetupDetail => {
-            "{path} runs in the new tab before anything else. Approve it only if you trust this repo; tty7 asks again whenever the script changes."
-        }
-        L10nKey::AppWorktreeSetupRun => "Run Setup",
-        L10nKey::AppWorktreeSetupSkip => "Skip",
-        L10nKey::AppWorktreeNotCarried => "Not copied from .worktreeinclude: {paths}",
-        L10nKey::AppWorktreeRemovedBranchKept => {
-            "Removed worktree; kept branch \"{branch}\", which has unmerged commits"
-        }
-        L10nKey::AppForkNoCommand => "tty7 has no fork command for {name}",
-        L10nKey::AppForkLocalOnly => {
-            "{name} sessions can't be forked from inside an SSH or WSL session"
-        }
-        L10nKey::AppForkNoSessionId => {
-            "tty7 hasn't seen a {name} session id in this pane — install its hooks in Settings → Integrations"
-        }
-        L10nKey::AppForkSessionIdNotToken => "{name}'s session id isn't a plain token",
-        L10nKey::AppForkMidTurn => "{name} is mid-turn — the fork won't include the turn in flight",
-        L10nKey::AppTabNoWorkingDirectory => "This tab has no working directory yet",
-        L10nKey::AppNothingSelected => "Nothing selected — select some terminal output first.",
-        L10nKey::AppPaneNoKnownDirectory => "This pane has no known directory.",
-        L10nKey::AppNoUncommittedChanges => {
-            "No uncommitted changes in {cwd} (or not a git repository)."
-        }
         L10nKey::AppCmdShellTitle => "Shell: {title}",
         L10nKey::AppPlaceholderDescription => "description",
-        L10nKey::AppPlaceholderSshQuickConnect => "user@host  or  user@host:port",
         L10nKey::AppPlaceholderLoginShell => "login shell",
         L10nKey::AppPlaceholderNone => "none",
         L10nKey::AppPlaceholderOpenInDefaultApp => "open in default app",
@@ -1899,19 +1328,10 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::AppSshParseBadHost => "Invalid host \"{host}\"",
         L10nKey::AppMenuMinimize => "Minimize",
         L10nKey::AppMenuZoom => "Zoom",
-        L10nKey::SwitcherStatusRestarting => "restarting…",
-        L10nKey::SwitcherStatusInstalling => "installing…",
-        L10nKey::SwitcherStatusConnecting => "connecting…",
-        L10nKey::SwitcherStatusConnectFailed => "couldn't connect",
-        L10nKey::SwitcherStatusNotConnected => "not connected",
-        L10nKey::SwitcherStatusReconnecting => "reconnecting…",
-        L10nKey::SwitcherStatusTakenOver => "taken over",
         L10nKey::SettingsFontDefault => "Default (match primary)",
         L10nKey::SettingsUiFontDefault => "Default (system UI font)",
         L10nKey::ForwardDescriptionPlaceholder => "what it's for",
         L10nKey::SettingsShellDefaultLoginShell => "your login shell",
-        L10nKey::SettingsShellDetected => "Shells tty7 found",
-        L10nKey::SftpErrorUnexpectedReply => "unexpected reply: {reply}",
         L10nKey::SftpErrorUnsafeRemoteName => "refusing unsafe remote name {name}",
         L10nKey::SftpErrorNoFreeLocalName => {
             "no free name left in Downloads for {name} — move or delete the older copies"
@@ -1922,12 +1342,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         }
         L10nKey::Replace => "Replace",
         L10nKey::SftpErrorInvalidOctalMode => "invalid octal mode",
-        L10nKey::SettingsDaemonStaleDescInPlace => {
-            "tty7 was updated. The server can swap itself in place and keep your shells; only built-in SSH panes close."
-        }
-        L10nKey::AppRestartServerBodyInPlace => {
-            "tty7 server swaps itself for this build in place: your shells keep running, and the window reconnects a moment later. Panes on tty7's built-in SSH client are the exception — those close and need reopening."
-        }
         L10nKey::PaneRestoredScreenBanner => {
             "restored screen — this shell is new, nothing above it is still running"
         }
@@ -1941,7 +1355,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::IntegrationNoticeNotEngaged => {
             "tty7 shell integration hasn't engaged in this pane, so inline completion and the Ctrl+R menu are unavailable. Usual causes: a shell you started with your own arguments, a PTY wrapper, or an unsupported shell."
         }
-        L10nKey::PaneTitleDisconnected => "{title} — disconnected",
         L10nKey::PaneTitleProcessExited => "{title} — process exited",
         L10nKey::LoopbackForwardFailed => "Couldn't forward :{port} — {error}",
         L10nKey::CursorShapeBlock => "Block",
@@ -1951,21 +1364,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::PaletteTryDifferentSearch => "Try a different search.",
         L10nKey::CompletionListingRemote => "listing remote…",
         L10nKey::CompletionRemoteListingFailed => "remote listing failed — {error}",
-        L10nKey::CmdUpdateLocalServer => "Update tty7 server on this computer…",
-        L10nKey::CmdUpdateLocalServerSubtitle => "restarts it onto this app's build",
-        L10nKey::CmdUpdateRemoteServer => "Update tty7 server on \"{machine}\"…",
-        L10nKey::CmdUpdateRemoteServerSubtitle => {
-            "reinstalls this build's server there; ends every session on it"
-        }
-        L10nKey::AppLocalServerAlreadyCurrent => {
-            "tty7 server on this computer is already running this build ({build})."
-        }
-        L10nKey::RemoteUpdateBody => {
-            "tty7 will install this build's server on {machine} — even over one that already speaks the same version — and restart it.\n\nEvery session running on {machine} ends, including any this window is not connected to."
-        }
-        L10nKey::RemoteUpdateNeedsLocalServer => {
-            "tty7 server on this computer is too old to update the one on {machine}. Update this computer's server first, then try again."
-        }
         L10nKey::PanelMoreChangedFiles => {
             "… and {count} more changed files — run git diff to see them."
         }
@@ -1986,15 +1384,11 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::AppMenuHelp => "Help",
         L10nKey::AppMenuNewTab => "New Tab",
         L10nKey::AppMenuNewWorkspace => "New Workspace…",
-        L10nKey::AppMenuNewWorktreeTab => "New Worktree Tab…",
         L10nKey::AppMenuSplitRight => "Split Right",
-        L10nKey::AppMenuSplitLeft => "Split Left",
         L10nKey::AppMenuSplitDown => "Split Down",
-        L10nKey::AppMenuSplitUp => "Split Up",
         L10nKey::AppMenuRenameTab => "Rename Tab…",
         L10nKey::AppMenuCopyWorkingDirectory => "Copy Working Directory",
         L10nKey::AppMenuCopyPaneAddress => "Copy Pane Address",
-        L10nKey::AppMenuForkSession => "Fork Session",
         L10nKey::AppMenuClosePaneTab => "Close",
         L10nKey::AppMenuCloseOtherTabs => "Close Other Tabs",
         L10nKey::AppMenuCloseTabsRight => "Close Tabs to the Right",
@@ -2033,13 +1427,11 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::AppMenuKeyboardShortcuts => "Keyboard Shortcuts",
         L10nKey::AppMenuJoinDiscord => "Join the Discord",
         L10nKey::AppMenuReportIssue => "Report an Issue…",
-        L10nKey::AppMenuRestartServer => "Restart tty7 server…",
         L10nKey::WindowUntitled => "Untitled",
         L10nKey::TrayShowTty7 => "Show tty7",
         L10nKey::TrayNotifications => "Notifications",
         L10nKey::NotifyCommandFinished => "Command finished after {secs}s",
         L10nKey::NotifyCommandFinishedWithCommand => "{command} — finished after {secs}s",
-        L10nKey::NotifyTurnFinished => "Turn finished",
         L10nKey::TabTooltipMore => "More",
         L10nKey::TabTooltipShowSidebar => "Show Sidebar",
         L10nKey::TabTooltipHideSidebar => "Hide Sidebar",
@@ -2073,12 +1465,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::TabContextCloseTab => "Close Tab",
         L10nKey::TerminalContextClear => "Clear",
         L10nKey::TabContextCloseTabsBelow => "Close Tabs Below",
-        L10nKey::AppMenuEnterFullscreen => "Enter Full Screen",
-        L10nKey::HomeTimeOverWeekAgo => "over a week ago",
-        L10nKey::Search => "Search",
-        L10nKey::SettingsDaemonStaleRestart => "Restart tty7 server",
-        L10nKey::SettingsNoneLower => "none",
-        L10nKey::SettingsSearchCommandLineToolTitle => "Command line tool",
         L10nKey::TabContextHibernate => "Hibernate",
         L10nKey::TabContextWake => "Wake",
         L10nKey::TabTooltipAsleep => "Hibernated — select to wake",

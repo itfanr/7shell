@@ -1,16 +1,16 @@
 ---
 title: "Introduction"
-description: "A terminal workbench: persistent sessions, remote work, agents."
+description: "A terminal workbench: persistent sessions and remote work."
 mode: "wide"
 ---
 
 <Frame>
-  <video autoPlay muted loop playsInline controls poster="/images/tour-poster.webp" src="/images/tour.mp4" aria-label="A one-minute tour of tty7: agents across repos, one agent driving another, the prompt editor, diffs, dragging panes, and sessions that outlive the window" />
+  <video autoPlay muted loop playsInline controls poster="/images/tour-poster.webp" src="/images/tour.mp4" aria-label="A one-minute tour of tty7: the prompt editor, dragging panes, and sessions that outlive the window" />
 </Frame>
 
 tty7 is a terminal you can leave running. Close the window, reboot the machine,
-walk to a different laptop — the shells you started are still there, and so are
-the coding agents you left working in them.
+walk to a different laptop — the shells you started are still there, and so is
+everything you left running in them.
 
 It is written in Rust, renders on the GPU through Zed's
 [gpui](https://github.com/zed-industries/zed), and parses VT with Alacritty's
@@ -29,21 +29,9 @@ something floods the screen.
     Ghost suggestions from your history, tab completion that explains each flag,
     syntax highlighting, click-to-place-caret, real multi-line editing.
   </Card>
-  <Card title="Agent-aware" icon="robot" href="/agents/overview">
-    26 coding CLIs are recognised on sight. Per-pane status dots, notifications
-    when one needs you, git context, and session resume after a reboot.
-  </Card>
   <Card title="Remote work that feels local" icon="server" href="/remote/workspaces">
     A native Rust SSH stack with profiles, SFTP, and port forwarding — plus
     remote workspaces where files, repos, and panes all stay on the far machine.
-  </Card>
-  <Card title="Git where you are looking" icon="code-branch" href="/git/source-control">
-    Branch and diff counts on every sidebar row, a source control panel, a diff
-    overlay, and worktrees in one dialog.
-  </Card>
-  <Card title="Scriptable" icon="terminal" href="/cli/overview">
-    A bundled `tty7` CLI that opens panes, sends keys, reads screens, and blocks
-    until an agent needs you — so scripts and agents can drive the workbench.
   </Card>
 </CardGroup>
 

@@ -632,9 +632,9 @@ mod macos {
                 &manifest,
                 format!(
                     "{}  tty7.zip\n",
-                    tty7_core::updater::checksums::hex(
-                        &tty7_core::updater::checksums::sha256(b"published bytes")
-                    )
+                    tty7_core::updater::checksums::hex(&tty7_core::updater::checksums::sha256(
+                        b"published bytes"
+                    ))
                 ),
             )
             .unwrap();
@@ -1297,9 +1297,9 @@ mod linux {
                 &manifest,
                 format!(
                     "{}  tty7.AppImage\n",
-                    tty7_core::updater::checksums::hex(
-                        &tty7_core::updater::checksums::sha256(b"published bytes")
-                    )
+                    tty7_core::updater::checksums::hex(&tty7_core::updater::checksums::sha256(
+                        b"published bytes"
+                    ))
                 ),
             )
             .unwrap();
@@ -2911,7 +2911,6 @@ mod windows {
     fn verify_portable_payload(payload: &Path, expected_version: &str) -> Result<(), String> {
         for required in [
             "tty7-app.exe",
-            "tty7.exe",
             "tty7-updater.exe",
             PORTABLE_MARKER,
             "LICENSE.txt",
@@ -3770,9 +3769,9 @@ mod windows {
                 &manifest,
                 format!(
                     "{}  {}\n",
-                    tty7_core::updater::checksums::hex(
-                        &tty7_core::updater::checksums::sha256(b"published bytes")
-                    ),
+                    tty7_core::updater::checksums::hex(&tty7_core::updater::checksums::sha256(
+                        b"published bytes"
+                    )),
                     installer.file_name().unwrap().to_string_lossy()
                 ),
             )
@@ -3806,9 +3805,9 @@ mod windows {
                 &manifest,
                 format!(
                     "{}  {asset_name}\n",
-                    tty7_core::updater::checksums::hex(
-                        &tty7_core::updater::checksums::sha256(&bytes)
-                    )
+                    tty7_core::updater::checksums::hex(&tty7_core::updater::checksums::sha256(
+                        &bytes
+                    ))
                 ),
             )
             .unwrap();
@@ -3834,7 +3833,6 @@ mod windows {
                 &archive,
                 &[
                     ("tty7-app.exe", executable.clone()),
-                    ("tty7.exe", executable.clone()),
                     ("tty7-updater.exe", executable),
                     (PORTABLE_MARKER, PORTABLE_MARKER_CONTENT.to_vec()),
                     ("completions/powershell.json", b"{}".to_vec()),
@@ -4147,9 +4145,9 @@ mod windows {
                 manifest,
                 format!(
                     "{}  {asset_name}\n",
-                    tty7_core::updater::checksums::hex(
-                        &tty7_core::updater::checksums::sha256(&bytes)
-                    )
+                    tty7_core::updater::checksums::hex(&tty7_core::updater::checksums::sha256(
+                        &bytes
+                    ))
                 ),
             )
             .unwrap();
