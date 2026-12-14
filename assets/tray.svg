@@ -1,16 +1,13 @@
 <svg width="96" height="96" viewBox="0 0 96 96" xmlns="http://www.w3.org/2000/svg">
-  <!-- Template (alpha-only) tray glyph: the "Duo" mark, same geometry as
-       app-icon.svg. Solid front pane with the chevron knocked out; the back
-       pane reads through partial alpha (template images keep alpha, drop
-       color). The mask spans both panes so the chevron cuts clean through. -->
+  <!-- Template (alpha-only) tray glyph: the "Seven" mark, same geometry as
+       app-icon.svg. Solid pane with the 7 knocked out; the block cursor stays
+       solid inside the cut-out (template images keep alpha, drop color). -->
   <defs>
-    <mask id="chevron-cut">
+    <mask id="seven-cut">
       <rect width="96" height="96" fill="#fff"/>
-      <path d="M24 42 L35 53 L24 64" fill="none" stroke="#000" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M29.8 28.6 L66.2 28.6 L47.8 67.4" fill="none" stroke="#000" stroke-width="11.5" stroke-linecap="round" stroke-linejoin="round"/>
     </mask>
   </defs>
-  <g mask="url(#chevron-cut)">
-    <rect x="28" y="16" width="58" height="46" rx="12" fill="#000" opacity="0.35"/>
-    <rect x="10" y="30" width="58" height="46" rx="12" fill="#000"/>
-  </g>
+  <rect x="18" y="18" width="60" height="60" rx="15" fill="#000" mask="url(#seven-cut)"/>
+  <rect x="28.2" y="54.9" width="12" height="12.5" rx="3" fill="#000"/>
 </svg>
