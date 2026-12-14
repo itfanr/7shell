@@ -12,7 +12,7 @@ use std::sync::Arc;
 use crate::core::actions::*;
 use crate::core::config::{
     Config, CursorStyle as ConfigCursorStyle, MouseZoomModifier, NewTabPosition, RightPanelTab,
-    ShellConfig, TabBarPosition, WindowBackdrop,
+    ShellConfig, WindowBackdrop,
 };
 use crate::core::session::{
     Session, SessionAxis, SessionPane, SessionTab, WorkspaceId, WorkspaceStore,
@@ -228,7 +228,7 @@ const SIDE_PANEL_MAX_RATIO: f32 = 0.5;
 pub(crate) const DOCUMENT_MIN_W: f32 = 280.;
 
 /// How wide the docked document column is, given the width the terminal and the
-/// document share — the window less the sidebar and the right panel — and the
+/// document share — the window less the right panel — and the
 /// share of it the user asked for.
 ///
 /// `None` is the narrow-window answer: there is no way to give both the
@@ -369,14 +369,6 @@ pub(crate) const TITLE_BAR_LEAD: f32 = if cfg!(target_os = "macos") {
 
 pub(crate) const WINDOW_CONTROLS_W: f32 = if cfg!(target_os = "macos") { 0. } else { 102. };
 
-pub(crate) fn title_bar_hug_offset() -> f32 {
-    if cfg!(target_os = "macos") {
-        0.
-    } else {
-        tile_trailing_inset() - TITLE_BAR_LEAD
-    }
-}
-
 /// The bounds to remember for reopening this window at the same place.
 ///
 /// Under client-side decorations the window's *outer* rectangle is the whole
@@ -420,8 +412,6 @@ fn strip_band(viewport: Size<Pixels>, pad: Edges<Pixels>) -> Bounds<Pixels> {
         ),
     }
 }
-
-pub(crate) const WINDOW_MARK_SIZE: f32 = 20.;
 
 /// A transparent sheet that answers one question: is the pointer inside the
 /// box it covers. Lay it over a region as that region's *last* child and read
@@ -534,22 +524,6 @@ pub(crate) fn window_move_gesture(
         )
 }
 
-pub(crate) fn window_mark() -> Option<impl IntoElement> {
-    if cfg!(target_os = "macos") {
-        return None;
-    }
-    static LOGO: std::sync::OnceLock<Arc<gpui::Image>> = std::sync::OnceLock::new();
-    let logo = LOGO
-        .get_or_init(|| {
-            Arc::new(gpui::Image::from_bytes(
-                gpui::ImageFormat::Png,
-                include_bytes!("../../assets/logo@256.png").to_vec(),
-            ))
-        })
-        .clone();
-    Some(img(logo).size(px(WINDOW_MARK_SIZE)).flex_shrink_0())
-}
-
 pub struct Tab {
     pub pane: Pane,
     pub name: Option<String>,
@@ -560,19 +534,6 @@ pub struct Tab {
     /// while the tab is active: then the zoom lives in `Tty7App::maximized`.
     pub(crate) zoomed: Option<Entity<TerminalView>>,
     pub(crate) code: Option<Box<crate::ui::code_editor::TabCode>>,
-    /// The pinned sidebar group this tab was put in, by id, or `None` to
-    /// leave it to auto grouping. A `Cell` because the sidebar files a tab
-    /// that walks into a pinned folder while it is working out where to draw
-    /// it, which it does from `&self`.
-    pub(crate) group: std::cell::Cell<Option<crate::core::group_key::GroupId>>,
-    /// The auto group this tab last resolved to. Stored nowhere — an auto
-    /// group is derived — but remembered here so a tab whose repo probe is
-    /// still in flight stays where it was instead of bouncing through
-    /// Ungrouped for the frames the probe takes.
-    pub(crate) auto_group: std::cell::RefCell<Option<crate::core::group_key::AutoKey>>,
-    /// Which pinned folder this tab was last seen inside, so it joins one only
-    /// on the way *in* — see [`crate::core::group_key::EntryWatch`].
-    pub(crate) folder_watch: std::cell::Cell<crate::core::group_key::EntryWatch>,
     /// Whether this tab's document fills the workspace or docks beside the
     /// terminal, once the tab has been told. `None` follows `document_layout`
     /// in the config, which is the default a fresh tab starts from and the
@@ -634,9 +595,6 @@ impl Tab {
             zoomed: None,
             code: None,
             document_layout: None,
-            group: std::cell::Cell::new(None),
-            auto_group: std::cell::RefCell::new(None),
-            folder_watch: std::cell::Cell::new(crate::core::group_key::EntryWatch::fresh()),
             tree_id: std::cell::Cell::new(tty7_core::core::machine::TabId::new()),
             last_used: std::cell::Cell::new(0),
             focus_origin: Default::default(),
@@ -652,13 +610,6 @@ impl Tab {
             zoomed: None,
             code: None,
             document_layout: None,
-            group: std::cell::Cell::new(tree.group),
-            auto_group: std::cell::RefCell::new(tree.last_auto.clone()),
-            // Only ever built for a tab that was just created elsewhere — by
-            // `tty7 tab new`, or another window — so it is as new as one
-            // opened here: opened inside a pinned folder, it joins it. Every
-            // window that hears of it reaches the same answer.
-            folder_watch: std::cell::Cell::new(crate::core::group_key::EntryWatch::fresh()),
             tree_id: std::cell::Cell::new(tree.id),
             last_used: std::cell::Cell::new(0),
             focus_origin: Default::default(),
@@ -728,15 +679,6 @@ impl Tab {
         leaf.and_then(|l| l.terminal().cloned())
     }
 
-    pub(crate) fn leaf_title(&self, window: Option<&Window>, cx: &App) -> String {
-        self.title_leaf(window, cx)
-            .map(|l| l.read(cx).title.clone())
-            .unwrap_or_default()
-    }
-
-    /// [`Self::leaf_title`] together with what a `~` in it would mean — one
-    /// leaf lookup, so the title and the home shortening it can never come
-    /// from different panes (#580).
     /// This tab as the shared label ladder reads it, together with what a `~`
     /// in whatever it ends up named would mean.
     ///
@@ -852,14 +794,6 @@ pub(crate) struct WorkspaceRename {
     _subs: Vec<Subscription>,
 }
 
-pub(crate) struct GroupRename {
-    /// The pinned group being renamed. By id, so a rename that lands after
-    /// another window reordered or renamed the groups still names this one.
-    pub(crate) group: crate::core::group_key::GroupId,
-    pub(crate) input: Entity<InputState>,
-    pub(crate) _subs: Vec<Subscription>,
-}
-
 pub(crate) struct LoopbackForwardPanelState {
     pub(crate) form_pane_id: Option<u64>,
     pub(crate) managed: Vec<crate::daemon::protocol::ManagedForward>,
@@ -941,16 +875,13 @@ pub struct Tty7App {
     pub(crate) file_tree: crate::ui::file_tree::FileTreeState,
     pub(crate) panel_search: crate::ui::panel_search::PanelSearchState,
     pub(crate) editor: crate::ui::code_editor::EditorPanelState,
-    pub(crate) sidebar_width: Rc<Cell<f32>>,
-    pub(crate) sidebar_dragging: Rc<Cell<bool>>,
-    /// Whether the pointer is over the sidebar and over the tab strip. With
-    /// `auto_hide_titlebar_buttons` on, the chrome tiles in each — new tab and
-    /// the panel toggles — are painted only while its own flag is set, so a
+    /// Whether the pointer is over the tab strip. With
+    /// `auto_hide_titlebar_buttons` on, the chrome tiles in it — new tab and
+    /// the panel toggles — are painted only while the flag is set, so a
     /// window nobody is pointing at carries no buttons at all. The right
     /// panel's own title bar is the exception: its tiles are always painted
-    /// while the panel is open. Written by [`hover_sheet`]; nobody reads them
+    /// while the panel is open. Written by [`hover_sheet`]; nobody reads it
     /// while the setting is off.
-    pub(crate) sidebar_chrome_hover: Rc<Cell<bool>>,
     pub(crate) strip_chrome_hover: Rc<Cell<bool>>,
     /// How much width a settings row will actually get, measured once per
     /// render. `settings_row` is called from page builders that never see the
@@ -976,14 +907,6 @@ pub struct Tty7App {
     pub(crate) document_dragging: Rc<Cell<bool>>,
     pub(crate) right_panel_visible: bool,
     pub(crate) right_panel_tab: RightPanelTab,
-    pub(crate) sidebar_collapsed: bool,
-    pub(crate) sidebar_scroll: gpui::ScrollHandle,
-    /// The tab whose sidebar row is brought into view the next time it is
-    /// drawn. Read by the row, not by `activate`: a new tab has no row yet,
-    /// and the list's children are groups, so a tab index is no child index.
-    /// Keyed by the tab's id, not its index, so a reorder or close in between
-    /// cannot point it at another tab.
-    pub(crate) sidebar_reveal: Rc<Cell<Option<tty7_core::core::machine::TabId>>>,
     pub(crate) reorder: Rc<RefCell<Option<crate::ui::reorder::Reorder>>>,
     /// The pane the pointer is over, so only that one offers its drag handle.
     pub(crate) pane_hover: Rc<Cell<Option<gpui::EntityId>>>,
@@ -1002,38 +925,19 @@ pub struct Tty7App {
     /// tabs it would go. Read back a frame later by the drop, like the two
     /// landings above.
     pub(crate) pane_detach: Cell<Option<(gpui::EntityId, usize)>>,
-    /// Where the strip drew each tab's chip and where the sidebar drew each
-    /// tab's row, by tab — the geometry a pane dropped on either of them reads
-    /// its new place out of.
+    /// Where the strip drew each tab's chip, by tab — the geometry a pane
+    /// dropped on the strip reads its new place out of.
     ///
     /// Written from paint, so what a frame reads is where things were on the
-    /// frame before. That is exactly as good as it needs to be: neither the
-    /// strip nor the sidebar moves while a drag is in flight. A tab with no
-    /// rectangle was not drawn — scrolled out of a full strip, filtered out of
-    /// the sidebar — and takes no part in the reading.
+    /// frame before. That is exactly as good as it needs to be: the strip does
+    /// not move while a drag is in flight. A tab with no rectangle was not
+    /// drawn — scrolled out of a full strip — and takes no part in the
+    /// reading.
     pub(crate) strip_slots: Rc<RefCell<Vec<Bounds<Pixels>>>>,
-    pub(crate) sidebar_slots: Rc<RefCell<Vec<Bounds<Pixels>>>>,
-    /// Where each pinned group's block was drawn last frame, so a tab held
-    /// over one can be told which group it is over. Only pinned groups are
-    /// here: an auto group's membership is decided by cwd, so dropping a tab
-    /// into one has no meaning to record.
-    pub(crate) sidebar_group_slots:
-        Rc<RefCell<Vec<(crate::core::group_key::GroupId, Bounds<Pixels>)>>>,
-    /// Where the divider between the pinned groups and the rest was drawn
-    /// last frame. Everything below it is auto grouping's: a tab dropped
-    /// there leaves its pinned group, and an auto group's header lifted
-    /// above it is pinned.
-    pub(crate) sidebar_divider: Rc<Cell<Option<Bounds<Pixels>>>>,
-    /// This workspace's pinned groups and folds, as the machine tree holds
-    /// them. Adopted from every pull and every `GroupsChanged`, and pushed
-    /// back as one `WorkspaceSetGroups` whenever this window edits it.
-    pub(crate) sidebar_groups: crate::core::group_key::WorkspaceGroups,
     /// Where the active tab's panes were last drawn, which is the frame of
     /// reference a drag's landing is worked out in.
     pub(crate) pane_area: Rc<Cell<Option<Bounds<Pixels>>>>,
-    pub(crate) sidebar_search: Entity<InputState>,
     pub(crate) file_search: Entity<InputState>,
-    _sidebar_search_sub: Subscription,
     _file_search_sub: Subscription,
     settings: Option<SettingsState>,
     /// The window settings are drawn in, and the workspace window that opened
@@ -1049,7 +953,6 @@ pub struct Tty7App {
     window_bounds: Bounds<Pixels>,
     pub(crate) workspace: WorkspaceId,
     pub(crate) workspace_rename: Option<WorkspaceRename>,
-    pub(crate) group_rename: Option<GroupRename>,
     window_title: std::cell::RefCell<String>,
     pub(crate) switcher: Option<crate::ui::switcher::Switcher>,
     /// Why the window opened with no terminal in it. Shown on the home screen,
@@ -1334,13 +1237,11 @@ impl Tty7App {
         let mf_description = cx.new(|cx| {
             InputState::new(window, cx).placeholder(t(L10nKey::AppPlaceholderDescription))
         });
-        let sidebar_width = cx.global::<Config>().sidebar_width;
         let right_panel_width = cx.global::<Config>().right_panel_width;
         let document_ratio = cx.global::<Config>().document_ratio;
         let right_panel_visible = cx.global::<Config>().right_panel_visible;
         let right_panel_tab =
             crate::ui::right_panel::shown_tab(cx.global::<Config>().right_panel_tab);
-        let sidebar_collapsed = cx.global::<Config>().sidebar_collapsed;
         let config_watch = cx.observe_global_in::<Config>(window, |this, window, cx| {
             this.reload_from_config(window, cx)
         });
@@ -1415,15 +1316,6 @@ impl Tty7App {
                 (tabs, active)
             }
         };
-        let sidebar_search = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(t(crate::ui::i18n::L10nKey::SearchTabs))
-        });
-        let sidebar_search_sub =
-            cx.subscribe_in(&sidebar_search, window, |_this, _i, ev, _w, cx| {
-                if matches!(ev, InputEvent::Change) {
-                    cx.notify();
-                }
-            });
         let file_search = cx.new(|cx| {
             InputState::new(window, cx).placeholder(t(crate::ui::i18n::L10nKey::SearchFiles))
         });
@@ -1487,9 +1379,6 @@ impl Tty7App {
             file_tree,
             panel_search,
             editor,
-            sidebar_width: Rc::new(Cell::new(sidebar_width)),
-            sidebar_dragging: Rc::new(Cell::new(false)),
-            sidebar_chrome_hover: Rc::new(Cell::new(false)),
             strip_chrome_hover: Rc::new(Cell::new(false)),
             settings_row_width: Cell::new(f32::MAX),
             settings_viewport_w: Cell::new(f32::MAX),
@@ -1501,22 +1390,13 @@ impl Tty7App {
             document_dragging: Rc::new(Cell::new(false)),
             right_panel_visible,
             right_panel_tab,
-            sidebar_collapsed,
-            sidebar_scroll: gpui::ScrollHandle::new(),
-            sidebar_reveal: Rc::new(Cell::new(None)),
             reorder: Rc::new(RefCell::new(None)),
             pane_hover: Rc::new(Cell::new(None)),
             pane_drag: Rc::new(RefCell::new(None)),
             tab_merge: Cell::new(None),
             pane_detach: Cell::new(None),
             strip_slots: Rc::new(RefCell::new(Vec::new())),
-            sidebar_slots: Rc::new(RefCell::new(Vec::new())),
-            sidebar_group_slots: Rc::new(RefCell::new(Vec::new())),
-            sidebar_divider: Rc::new(Cell::new(None)),
-            sidebar_groups: Default::default(),
             pane_area: Rc::new(Cell::new(None)),
-            sidebar_search,
-            _sidebar_search_sub: sidebar_search_sub,
             file_search,
             _file_search_sub: file_search_sub,
             settings: None,
@@ -1526,7 +1406,6 @@ impl Tty7App {
             window_bounds: window_bounds_to_remember(window),
             workspace,
             workspace_rename: None,
-            group_rename: None,
             window_title: std::cell::RefCell::new(String::new()),
             switcher: None,
             startup_error,
@@ -1954,11 +1833,6 @@ impl Tty7App {
                 zoomed: None,
                 code: None,
                 document_layout: None,
-                group: std::cell::Cell::new(st.group),
-                auto_group: std::cell::RefCell::new(st.last_auto),
-                // Reopened here, so it is this window's new tab: walking into
-                // a pinned folder files it there like any other.
-                folder_watch: std::cell::Cell::new(crate::core::group_key::EntryWatch::fresh()),
                 // A tab the machine kept comes back under its own id; one from
                 // this window's list never had one the machine still knows.
                 tree_id: std::cell::Cell::new(st.tree_id.unwrap_or_default()),
@@ -3312,41 +3186,6 @@ impl Tty7App {
         self.update_config(cx, |cfg| cfg.confirm_close = mode);
     }
 
-    pub(crate) fn set_tab_bar_position(&mut self, pos: TabBarPosition, cx: &mut Context<Self>) {
-        self.update_config(cx, |cfg| cfg.tab_bar_position = pos);
-    }
-
-    pub(crate) fn set_sidebar_auto_grouping(&mut self, on: bool, cx: &mut Context<Self>) {
-        self.update_config(cx, |cfg| cfg.sidebar_auto_grouping = on);
-    }
-
-    pub(crate) fn toggle_tab_sidebar(&mut self, cx: &mut Context<Self>) {
-        let next = match cx.global::<Config>().tab_bar_position {
-            TabBarPosition::Top => TabBarPosition::Left,
-            TabBarPosition::Left => TabBarPosition::Top,
-        };
-        self.set_tab_bar_position(next, cx);
-    }
-
-    pub(crate) fn toggle_left_panel(&mut self, cx: &mut Context<Self>) {
-        let (pos, collapsed) = match cx.global::<Config>().tab_bar_position {
-            TabBarPosition::Top => (TabBarPosition::Left, false),
-            TabBarPosition::Left => (TabBarPosition::Left, !self.sidebar_collapsed),
-        };
-        self.sidebar_collapsed = collapsed;
-        self.update_config(cx, |cfg| {
-            cfg.tab_bar_position = pos;
-            cfg.sidebar_collapsed = collapsed;
-        });
-        cx.notify();
-    }
-
-    pub(crate) fn left_panel_open(&self, cx: &gpui::App) -> bool {
-        matches!(cx.global::<Config>().tab_bar_position, TabBarPosition::Left)
-            && !self.sidebar_collapsed
-            && !self.tabs.is_empty()
-    }
-
     pub(crate) fn set_notify_mode(
         &mut self,
         mode: crate::core::config::NotifyMode,
@@ -3639,9 +3478,8 @@ impl Tty7App {
 
     /// ⌘T. From an SSH pane it dials the same host again, the way ⌘D does:
     /// a local shell opened from one would land in a directory the pane never
-    /// showed, and in Ungrouped rather than under the host the user was on.
-    /// The new session starts in the far directory the pane was in, as a
-    /// local ⌘T starts in the local one.
+    /// showed. The new session starts in the far directory the pane was in,
+    /// as a local ⌘T starts in the local one.
     pub(crate) fn new_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let source = self
             .tabs
@@ -3655,16 +3493,12 @@ impl Tty7App {
                 (view.ssh_spec(), remote, view.cwd())
             });
         match source {
-            Some((Some(spec), remote, cwd)) => {
+            Some((Some(spec), _, cwd)) => {
                 let start_dir = inherited_start_dir(OpenedFrom::SameSshHost, cwd, true);
-                let place = self.spawn_group(None).on_host(remote.map(|r| r.target));
                 let spec = crate::ui::ssh_connect::resolve_persisted_ssh_spec(spec, cx);
                 let before = self.tabs.len();
                 self.open_native_ssh_tab(spec, start_dir, window, cx);
-                if self.tabs.len() > before
-                    && let Some(tab) = self.tabs.get(self.active)
-                {
-                    place.seat(tab);
+                if self.tabs.len() > before {
                     self.save_session(cx);
                 }
             }
@@ -3673,12 +3507,8 @@ impl Tty7App {
             // directory it was typed in.
             Some((None, Some(remote), cwd)) if remote.kind == RemoteKind::ForegroundSsh => {
                 let line = crate::core::shell_quote::quote_for_shell(&remote.argv.join(" "), None);
-                let place = self.spawn_group(None).on_host(Some(remote.target));
                 if let Some(slot) = self.new_tab_slot(cwd, None, window, cx) {
-                    if let Some(tab) = self.tabs.get(self.active) {
-                        place.seat(tab);
-                        self.save_session(cx);
-                    }
+                    self.save_session(cx);
                     Self::run_when_ready(&slot, line, cx);
                 }
             }
@@ -3781,7 +3611,6 @@ impl Tty7App {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<PaneSlot> {
-        let group = self.spawn_group(cwd.as_deref());
         let tab = match new_terminal(
             Some(self.workspace),
             self.font_size,
@@ -3809,7 +3638,6 @@ impl Tty7App {
         self.maximized = None;
         let insert_at = self.new_tab_insert_at(cx);
         let new_tab = Tab::new(Pane::leaf(tab.clone()));
-        group.seat(&new_tab);
         self.tabs.insert(insert_at, new_tab);
         self.active = insert_at;
         self.focus_active(window, cx);
@@ -4245,7 +4073,7 @@ impl Tty7App {
     /// up — and, while that is on offer, the strip held still underneath it.
     ///
     /// A tab is dragged with the same grip that reorders it, so the two
-    /// readings share one gesture: over the strip or the sidebar it is a
+    /// readings share one gesture: over the strip it is a
     /// reorder, out over the panes it is a merge. Suspending the reorder is
     /// what keeps the drop from being both.
     fn tab_landing(&self, window: &Window, cx: &App) -> Option<gpui::AnyElement> {
@@ -4382,8 +4210,8 @@ impl Tty7App {
         cx.notify();
     }
 
-    /// The caret between two tabs where a pane carried up to the strip — or
-    /// out to the sidebar — would become a tab of its own.
+    /// The caret between two tabs where a pane carried up to the strip
+    /// would become a tab of its own.
     ///
     /// The reverse of grafting a tab in, and read the same way: offered only
     /// when the drop would change something, which for a detach means the pane
@@ -4402,7 +4230,7 @@ impl Tty7App {
         // The pane's own landing is read later in the frame and answers nothing
         // while the pointer is up here, so the two are never both on offer;
         // the drop takes this one first regardless.
-        let (at, caret) = self.detach_slot(window, cx)?;
+        let (at, caret) = self.detach_slot(window)?;
         self.pane_detach.set(Some((pane, at)));
 
         let accent = cx.theme().drag_border;
@@ -4419,81 +4247,35 @@ impl Tty7App {
         )
     }
 
-    /// Which gap between tabs the pointer is in, as the tab a newcomer would
-    /// be inserted before and the caret marking it — on the strip, or on the
-    /// sidebar, whichever the pointer is over.
+    /// Which gap between chips the pointer is in, as the tab a newcomer would
+    /// be inserted before and the caret marking it.
     ///
-    /// `viewport` and the pointer are both in the window's outer coordinates.
-    fn detach_slot(&self, window: &Window, cx: &App) -> Option<(usize, Bounds<Pixels>)> {
-        /// How far above its first row the sidebar's band starts, so the gap
-        /// over that row is inside it.
-        const BAND_REACH: f32 = 6.;
-
+    /// The pointer is in the window's outer coordinates.
+    fn detach_slot(&self, window: &Window) -> Option<(usize, Bounds<Pixels>)> {
         let pointer = window.mouse_position();
-        // The two surfaces never share a window: the sidebar *is* the tab bar
-        // when it is up, and the strip is what stands in for it when it is not.
-        let vertical = matches!(cx.global::<Config>().tab_bar_position, TabBarPosition::Left)
-            && !self.tabs.is_empty();
         let viewport = window.viewport_size();
         let pad = gpui_component::window_paddings(window);
-        // The band each surface claims, read off the tabs it drew rather than
-        // measured as an element of its own: the chips and the rows are the
-        // only part of either surface a drop has anything to say about, and a
-        // band derived from them cannot disagree with the gaps measured inside
-        // it. Stretched past the outermost tab so the empty space beyond —
-        // where the strip keeps its New Tab button, where the sidebar keeps
-        // nothing at all — still reads as "after everything".
-        let band = |axis: Axis, drawn: &[(usize, Bounds<Pixels>)]| {
-            let top = drawn.iter().map(|(_, b)| b.origin.y).reduce(Pixels::min)?;
-            let left = drawn.iter().map(|(_, b)| b.origin.x).reduce(Pixels::min)?;
-            let right = drawn
-                .iter()
-                .map(|(_, b)| b.origin.x + b.size.width)
-                .reduce(Pixels::max)?;
-            Some(match axis {
-                Axis::Horizontal => strip_band(viewport, pad),
-                Axis::Vertical => Bounds {
-                    origin: point(left, top - px(BAND_REACH)),
-                    size: size(
-                        right - left,
-                        (viewport.height - top + px(BAND_REACH)).max(px(0.)),
-                    ),
-                },
-            })
-        };
-
-        // Sorted by where they were drawn rather than by tab: the sidebar
-        // groups its rows, and a strip that has scrolled shows a window of
-        // chips. What the pointer is between is a matter of the screen.
-        let measured = |slots: &[Bounds<Pixels>]| -> Vec<(usize, Bounds<Pixels>)> {
-            slots
-                .iter()
-                .enumerate()
-                .filter(|(_, b)| b.size.width > px(0.) && b.size.height > px(0.))
-                .map(|(i, b)| (i, *b))
-                .collect()
-        };
-        let surfaces = [
-            (!vertical).then(|| (Axis::Horizontal, measured(&self.strip_slots.borrow()))),
-            self.sidebar_open(cx)
-                .then(|| (Axis::Vertical, measured(&self.sidebar_slots.borrow()))),
-        ];
-        let (axis, mut drawn) = surfaces
-            .into_iter()
-            .flatten()
-            .find(|(axis, drawn)| band(*axis, drawn).is_some_and(|b| b.contains(&pointer)))?;
-        let lead = |b: &Bounds<Pixels>| match axis {
-            Axis::Horizontal => b.origin.x,
-            Axis::Vertical => b.origin.y,
-        };
-        drawn.sort_by(|(_, a), (_, b)| lead(a).as_f32().total_cmp(&lead(b).as_f32()));
-
+        if !strip_band(viewport, pad).contains(&pointer) {
+            return None;
+        }
+        // Only chips that were drawn take part: a strip too narrow to show
+        // every chip leaves the rest out, and a tab with no rectangle has no
+        // gap to offer.
+        let drawn: Vec<(usize, Bounds<Pixels>)> = self
+            .strip_slots
+            .borrow()
+            .iter()
+            .enumerate()
+            .filter(|(_, b)| b.size.width > px(0.) && b.size.height > px(0.))
+            .map(|(i, b)| (i, *b))
+            .collect();
         let row: Vec<Bounds<Pixels>> = drawn.iter().map(|(_, b)| *b).collect();
-        let (gap, caret) = crate::ui::pane_drag::insertion(&row, axis, pointer)?;
-        // The gap counts tabs on screen; what an insert needs is a place in the
-        // list. Past the last tab drawn is the end of the list, which is not
-        // the same thing as the last tab drawn plus one: a strip too narrow to
-        // show every chip has tabs on either side of the ones it drew.
+        let (gap, caret) = crate::ui::pane_drag::insertion(&row, Axis::Horizontal, pointer)?;
+        // The gap counts chips on screen; what an insert needs is a place in
+        // the list. Past the last chip drawn is the end of the list, which is
+        // not the same thing as the last chip drawn plus one: a strip too
+        // narrow to show every chip has tabs on either side of the ones it
+        // drew.
         let at = drawn.get(gap).map(|(i, _)| *i).unwrap_or(self.tabs.len());
         Some((at, caret))
     }
@@ -4530,12 +4312,7 @@ impl Tty7App {
         let Some(slot) = tab.pane.take_leaf(&slot) else {
             return;
         };
-        let cwd = slot
-            .terminal()
-            .and_then(|view| view.read(cx).spawnable_cwd());
-        let group = self.spawn_group(cwd.as_deref());
         let fresh = Tab::new(crate::ui::pane::Pane::leaf(slot));
-        group.seat(&fresh);
         let at = at.min(self.tabs.len());
         self.tabs.insert(at, fresh);
         self.maximized = None;
@@ -4644,24 +4421,20 @@ impl Tty7App {
     }
 
     /// The neighbouring tab in the order the strip shows them, wrapping at
-    /// the ends — no switcher, no MRU (#867). "Shows" matters with the
-    /// sidebar grouping tabs: the next row is not always the next index.
+    /// the ends — no switcher, no MRU (#867).
     fn cycle_tab(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let order = self.visual_tab_order(cx);
+        let order: Vec<usize> = (0..self.tabs.len()).collect();
         if let Some(next) = step_in_order(&order, self.active, forward) {
             self.activate(next, window, cx);
         }
     }
 
-    /// Reorders the active tab one slot — the keyboard form of the drag that
-    /// the strip and the sidebar both do. Left is back along the order and
-    /// right is forward (on a left tab bar that reads as up and down), and
-    /// both wrap: past the last tab the first one follows, so a tab can walk
-    /// the whole list without letting go of the key. On a left tab bar the
-    /// list is the tab's own sidebar group: the grouping keys off the tab,
-    /// not its position, so a step out of the group would move nothing.
+    /// Reorders the active tab one slot — the keyboard form of the drag the
+    /// strip does. Left is back and right is forward, and both wrap: past the
+    /// last tab the first one follows, so a tab can walk the whole list
+    /// without letting go of the key.
     fn move_tab(&mut self, right: bool, cx: &mut Context<Self>) {
-        let run = self.tab_run(self.active, cx);
+        let run: Vec<usize> = (0..self.tabs.len()).collect();
         if let Some(permutation) = one_slot_move(&run, self.tabs.len(), self.active, right) {
             self.apply_tab_order(&permutation, cx);
         }
@@ -4694,8 +4467,6 @@ impl Tty7App {
                     .iter()
                     .any(|l| l.entity_id() == leaf.entity_id())
             });
-            self.sidebar_reveal
-                .set(Some(self.tabs[index].tree_id.get()));
             if self.code_panel_visible() {
                 self.file_tree_refresh_roots(window, cx);
                 self.file_tree.focus_handle.focus(window, cx);
@@ -4913,9 +4684,9 @@ impl Tty7App {
 
     /// The badge a zoomed pane wears in its top-right corner: that it is
     /// zoomed, how many panes it is hiding, and the chord that undoes it.
-    /// The tab's own mark (#752) sits in the chip or the sidebar row, and
-    /// neither is on screen with the sidebar collapsed — this one is in the
-    /// content, where the eye already is. Clicking it un-zooms.
+    /// Clicking it un-zooms. It lives in the content, where the eye already
+    /// is — the tab's own mark (#752) sits in its chip, which scrolling can
+    /// carry out of sight.
     fn render_zoom_badge(&self, panes: usize, cx: &mut Context<Self>) -> gpui::AnyElement {
         let theme = cx.theme();
         let (fill, hover, ink) = (
@@ -5296,7 +5067,7 @@ impl Tty7App {
         cx.notify();
     }
 
-    /// A tab's chip or sidebar row was clicked. The first click of a double
+    /// A tab's chip was clicked. The first click of a double
     /// has already put the tab on screen, so the second only opens its name.
     pub(crate) fn click_tab(
         &mut self,
@@ -5387,36 +5158,13 @@ impl Tty7App {
     /// The Actions tab: the fixed set, plus the rows only this window can
     /// judge are worth offering.
     pub(crate) fn search_actions(&self, window: &Window, cx: &App) -> Vec<Item> {
-        let mut actions = Item::actions(
-            cx,
-            ChromeState {
-                rail_collapsed: self.sidebar_collapsed,
-                right_panel_visible: self.right_panel_visible,
-                document_filled: self.document_layout(cx)
-                    == crate::core::config::DocumentLayout::Fill,
-            },
-        );
+        let mut actions = Item::actions(ChromeState {
+            right_panel_visible: self.right_panel_visible,
+            document_filled: self.document_layout(cx) == crate::core::config::DocumentLayout::Fill,
+        });
 
         // The editor's navigation, while there is a file in front of it.
         actions.extend(self.editor_palette_items());
-
-        // Groups are something the sidebar draws, so they are offered only
-        // while the tabs are in it.
-        if cx.global::<Config>().tab_bar_position == TabBarPosition::Left {
-            actions.push(
-                Item::localized(L10nKey::CmdNewGroup, CommandKind::NewGroup)
-                    .with_subtitle(t(L10nKey::CmdNewGroupSubtitle))
-                    .in_group(CommandGroup::TabsPanes),
-            );
-            actions.push(
-                Item::localized(
-                    L10nKey::CmdOpenFolderAsGroup,
-                    CommandKind::OpenFolderAsGroup,
-                )
-                .with_subtitle(t(L10nKey::CmdOpenFolderAsGroupSubtitle))
-                .in_group(CommandGroup::TabsPanes),
-            );
-        }
 
         // The editor's text commands, while there is a buffer to run them on.
         if self.editor_can_dispatch() {
@@ -5688,8 +5436,6 @@ impl Tty7App {
             MoveTabRight => self.move_tab(true, cx),
             ToggleMaximizePane => self.toggle_maximize(window, cx),
             ToggleFullscreen => self.toggle_fullscreen(window, cx),
-            ToggleTabSidebar => self.toggle_tab_sidebar(cx),
-            ToggleLeftPanel => self.toggle_left_panel(cx),
             ToggleRightPanel => self.toggle_right_panel(cx),
             ShowRightPanel(tab) => self.set_right_panel_tab(tab, cx),
             ResetFontSize => self.reset_font_size(cx),
@@ -5746,8 +5492,6 @@ impl Tty7App {
             }
             ReopenClosedTab => self.reopen_closed_tab(window, cx),
             RenameTab => self.start_rename(self.active, window, cx),
-            NewGroup => self.new_empty_group(window, cx),
-            OpenFolderAsGroup => self.open_folder_as_group(cx),
             CloseOtherTabs => self.close_other_tabs(self.active, window, cx),
             CloseTabsToTheRight => self.close_tabs_right_of(self.active, window, cx),
             CopyWorkingDirectory => self.copy_active_cwd(window, cx),
@@ -5871,12 +5615,6 @@ impl Tty7App {
                 self.set_new_tab_position(defaults.new_tab_position, cx)
             }
             L10nKey::SettingsConfirmClose => self.set_confirm_close(defaults.confirm_close, cx),
-            L10nKey::SettingsTabBarPosition => {
-                self.set_tab_bar_position(defaults.tab_bar_position, cx)
-            }
-            L10nKey::SettingsSidebarGrouping => {
-                self.set_sidebar_auto_grouping(defaults.sidebar_auto_grouping, cx)
-            }
             L10nKey::SettingsEditorLsp => self.set_editor_lsp(defaults.editor_lsp, cx),
             L10nKey::SettingsEditorSoftWrap => {
                 self.set_editor_soft_wrap(defaults.editor_soft_wrap, cx)
@@ -6317,9 +6055,6 @@ impl Tty7App {
     }
 
     pub(crate) fn refresh_locale_state(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.sidebar_search.update(cx, |state, cx| {
-            state.set_placeholder(t(L10nKey::SearchTabs), window, cx)
-        });
         self.file_search.update(cx, |state, cx| {
             state.set_placeholder(t(L10nKey::SearchFiles), window, cx)
         });
@@ -6771,7 +6506,6 @@ impl Tty7App {
                     .map(crate::core::config::gpui_font_features),
             )
         };
-        self.sidebar_width.set(cx.global::<Config>().sidebar_width);
         self.right_panel_width
             .set(cx.global::<Config>().right_panel_width);
         self.document_ratio
@@ -7724,9 +7458,6 @@ impl Render for Tty7App {
         // terminal grid, sized in absolute px from `font_size`, does not move.
         window.set_rem_size(px(cx.global::<Config>().ui_font_size));
         self.claim_pending_tab(window, cx);
-        // Before anything asks where a tab is drawn: a tab that walked into a
-        // pinned folder since the last frame is filed there on this one.
-        self.settle_sidebar_groups(cx);
         self.touch_active_tab();
         self.declare_displayed_panes(cx);
         self.declare_zoomed_pane(cx);
@@ -7744,23 +7475,8 @@ impl Render for Tty7App {
             let landed = crate::ui::reorder::take_landed(&self.reorder);
             if let Some((tab, zone)) = self.tab_merge.take() {
                 self.merge_tab(tab, zone, window, cx);
-            } else if let Some((tab, target)) = landed.regroup {
-                // A drop into another group outranks the reordering the drag
-                // did on its way out of the one it came from. The pointer
-                // left that group; the shuffle it caused before leaving is
-                // not what was being asked for.
-                self.regroup_tab(tab, target, cx);
-            } else if let Some(key) = landed.pin {
-                // The same for a header let go above the divider: it was
-                // carried there to be pinned, not to be reordered on the way.
-                self.pin_auto_group(key, cx);
             } else if let Some(order) = landed.order {
-                match landed.surface {
-                    Some(crate::ui::reorder::Surface::PinnedGroups) => {
-                        self.apply_pinned_order(&order, cx)
-                    }
-                    _ => self.apply_tab_order(&order, cx),
-                }
+                self.apply_tab_order(&order, cx);
             }
             // Also what ends the pane drag, so it is taken whichever of the two
             // readings the last frame left behind.
@@ -7784,22 +7500,13 @@ impl Render for Tty7App {
         {
             cx.set_active_drag_cursor_style(held, window);
         }
-        let vertical = matches!(cx.global::<Config>().tab_bar_position, TabBarPosition::Left)
-            && !self.tabs.is_empty();
-        // Asked through the predicate the right panel sizes itself against —
-        // two spellings of "is the rail up" is one more than the layout can
-        // afford to have disagree.
-        let rail = self.sidebar_open(cx);
         // A hover flag is only written by its sheet, and only on a change of
-        // state it saw. A sheet that is not in the tree sees none: the rail
+        // state it saw. A sheet that is not in the tree sees none: the strip
         // hidden by its own tile with the pointer on it, or the switch turned
         // off mid-hover, would leave its flag set, and the tiles would come
         // back painted, with nobody pointing at them, the next time the sheet
-        // does. Clear the flag of every sheet not built this frame.
+        // does. Clear the flag of the sheet not built this frame.
         let auto_hide_chrome = cx.global::<Config>().auto_hide_titlebar_buttons;
-        if !auto_hide_chrome || !rail {
-            self.sidebar_chrome_hover.set(false);
-        }
         if !auto_hide_chrome {
             self.strip_chrome_hover.set(false);
         }
@@ -7810,8 +7517,7 @@ impl Render for Tty7App {
         // blank and write again.
         let tab_landing = self.tab_landing(window, cx);
         let detach_caret = self.detach_caret(window, cx);
-        let strip = self.tab_strip(!vertical, window, cx);
-        let sidebar = rail.then(|| self.tab_sidebar(window, cx));
+        let strip = self.tab_strip(window, cx);
         let ssh_status = self
             .tabs
             .get(self.active)
@@ -8004,7 +7710,6 @@ impl Render for Tty7App {
             .w_full()
             .flex()
             .flex_row()
-            .when_some(sidebar, |this, sidebar| this.child(sidebar))
             .child(match spanning_title_bar {
                 Some(bar) => div()
                     .flex_1()
@@ -8106,374 +7811,360 @@ impl Render for Tty7App {
                     .child(self.render_settings(window, cx))
             });
 
-        let root =
-            div()
-                .id("tty7-root")
-                .size_full()
-                .flex()
-                .flex_col()
-                .bg(window_bg)
-                .text_color(cx.theme().foreground)
-                .on_modifiers_changed(cx.listener(Self::on_modifiers_changed))
-                .on_action(cx.listener(|this, _: &NewTab, window, cx| this.new_tab(window, cx)))
-                .on_action(cx.listener(|this, _: &SelectWorkspace1, window, cx| {
-                    this.select_workspace_slot(0, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &SelectWorkspace2, window, cx| {
-                    this.select_workspace_slot(1, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &SelectWorkspace3, window, cx| {
-                    this.select_workspace_slot(2, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &SelectWorkspace4, window, cx| {
-                    this.select_workspace_slot(3, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &SelectWorkspace5, window, cx| {
-                    this.select_workspace_slot(4, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &SelectWorkspace6, window, cx| {
-                    this.select_workspace_slot(5, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &SelectWorkspace7, window, cx| {
-                    this.select_workspace_slot(6, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &SelectWorkspace8, window, cx| {
-                    this.select_workspace_slot(7, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &SelectWorkspace9, window, cx| {
-                    this.select_workspace_slot(8, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &RenameWorkspace, window, cx| {
-                    this.start_workspace_rename(window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ToggleSwitcher, window, cx| {
+        let root = div()
+            .id("tty7-root")
+            .size_full()
+            .flex()
+            .flex_col()
+            .bg(window_bg)
+            .text_color(cx.theme().foreground)
+            .on_modifiers_changed(cx.listener(Self::on_modifiers_changed))
+            .on_action(cx.listener(|this, _: &NewTab, window, cx| this.new_tab(window, cx)))
+            .on_action(cx.listener(|this, _: &SelectWorkspace1, window, cx| {
+                this.select_workspace_slot(0, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &SelectWorkspace2, window, cx| {
+                this.select_workspace_slot(1, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &SelectWorkspace3, window, cx| {
+                this.select_workspace_slot(2, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &SelectWorkspace4, window, cx| {
+                this.select_workspace_slot(3, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &SelectWorkspace5, window, cx| {
+                this.select_workspace_slot(4, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &SelectWorkspace6, window, cx| {
+                this.select_workspace_slot(5, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &SelectWorkspace7, window, cx| {
+                this.select_workspace_slot(6, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &SelectWorkspace8, window, cx| {
+                this.select_workspace_slot(7, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &SelectWorkspace9, window, cx| {
+                this.select_workspace_slot(8, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &RenameWorkspace, window, cx| {
+                this.start_workspace_rename(window, cx)
+            }))
+            .on_action(
+                cx.listener(|this, _: &ToggleSwitcher, window, cx| {
                     this.toggle_switcher(window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &StopWorkspace, window, cx| {
-                    let id = this.workspace;
-                    this.stop_workspace(id, window, cx);
-                }))
-                .on_action(cx.listener(|this, _: &DeleteWorkspace, window, cx| {
-                    let id = this.workspace;
-                    this.delete_workspace(id, window, cx);
-                }))
-                .on_action(cx.listener(|this, _: &NewWorkspace, window, cx| {
-                    this.open_workspace_form(window, cx);
-                }))
-                .on_action(cx.listener(|this, _: &NewWindow, _window, cx| {
-                    this.new_window(cx);
-                }))
-                .on_action(
-                    cx.listener(|this, _: &CloseWindow, window, cx| this.close_window(window, cx)),
-                )
-                .on_action(cx.listener(|this, _: &CloseActiveTab, window, cx| {
-                    if !this.editor_close_active_if_focused(window, cx) {
-                        this.close_pane(window, cx)
-                    }
-                }))
-                .on_action(cx.listener(|this, _: &SplitRight, window, cx| {
-                    this.split(Axis::Horizontal, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &SplitDown, window, cx| {
+                }),
+            )
+            .on_action(cx.listener(|this, _: &StopWorkspace, window, cx| {
+                let id = this.workspace;
+                this.stop_workspace(id, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &DeleteWorkspace, window, cx| {
+                let id = this.workspace;
+                this.delete_workspace(id, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &NewWorkspace, window, cx| {
+                this.open_workspace_form(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &NewWindow, _window, cx| {
+                this.new_window(cx);
+            }))
+            .on_action(
+                cx.listener(|this, _: &CloseWindow, window, cx| this.close_window(window, cx)),
+            )
+            .on_action(cx.listener(|this, _: &CloseActiveTab, window, cx| {
+                if !this.editor_close_active_if_focused(window, cx) {
+                    this.close_pane(window, cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &SplitRight, window, cx| {
+                this.split(Axis::Horizontal, window, cx)
+            }))
+            .on_action(
+                cx.listener(|this, _: &SplitDown, window, cx| {
                     this.split(Axis::Vertical, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &FocusNextPane, window, cx| {
+                }),
+            )
+            .on_action(
+                cx.listener(|this, _: &FocusNextPane, window, cx| {
                     this.cycle_pane(true, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &FocusPrevPane, window, cx| {
+                }),
+            )
+            .on_action(
+                cx.listener(|this, _: &FocusPrevPane, window, cx| {
                     this.cycle_pane(false, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &FocusPaneLeft, window, cx| {
-                    this.focus_pane_dir(Dir::Left, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &FocusPaneRight, window, cx| {
-                    this.focus_pane_dir(Dir::Right, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &FocusPaneUp, window, cx| {
-                    this.focus_pane_dir(Dir::Up, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &FocusPaneDown, window, cx| {
-                    this.focus_pane_dir(Dir::Down, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ResizePaneLeft, window, cx| {
-                    this.resize_pane(Dir::Left, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ResizePaneRight, window, cx| {
-                    this.resize_pane(Dir::Right, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ResizePaneUp, window, cx| {
-                    this.resize_pane(Dir::Up, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ResizePaneDown, window, cx| {
-                    this.resize_pane(Dir::Down, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &SwapPaneNext, window, cx| {
-                    this.swap_pane(true, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &SwapPanePrev, window, cx| {
-                    this.swap_pane(false, window, cx)
-                }))
-                .on_action(
-                    cx.listener(|this, _: &NextTab, window, cx| this.tab_switch(true, window, cx)),
-                )
-                .on_action(
-                    cx.listener(|this, _: &PrevTab, window, cx| this.tab_switch(false, window, cx)),
-                )
-                .on_action(cx.listener(|this, _: &SelectNextTab, window, cx| {
-                    this.cycle_tab(true, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &SelectPrevTab, window, cx| {
+                }),
+            )
+            .on_action(cx.listener(|this, _: &FocusPaneLeft, window, cx| {
+                this.focus_pane_dir(Dir::Left, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &FocusPaneRight, window, cx| {
+                this.focus_pane_dir(Dir::Right, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &FocusPaneUp, window, cx| {
+                this.focus_pane_dir(Dir::Up, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &FocusPaneDown, window, cx| {
+                this.focus_pane_dir(Dir::Down, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ResizePaneLeft, window, cx| {
+                this.resize_pane(Dir::Left, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ResizePaneRight, window, cx| {
+                this.resize_pane(Dir::Right, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ResizePaneUp, window, cx| {
+                this.resize_pane(Dir::Up, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ResizePaneDown, window, cx| {
+                this.resize_pane(Dir::Down, window, cx)
+            }))
+            .on_action(
+                cx.listener(|this, _: &SwapPaneNext, window, cx| this.swap_pane(true, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &SwapPanePrev, window, cx| this.swap_pane(false, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &NextTab, window, cx| this.tab_switch(true, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &PrevTab, window, cx| this.tab_switch(false, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &SelectNextTab, window, cx| this.cycle_tab(true, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &SelectPrevTab, window, cx| {
                     this.cycle_tab(false, window, cx)
-                }))
-                .on_action(
-                    cx.listener(|this, _: &MoveTabLeft, _window, cx| this.move_tab(false, cx)),
-                )
-                .on_action(
-                    cx.listener(|this, _: &MoveTabRight, _window, cx| this.move_tab(true, cx)),
-                )
-                .on_action(cx.listener(|this, _: &ActivateTab1, window, cx| {
-                    this.activate_visual(0, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ActivateTab2, window, cx| {
-                    this.activate_visual(1, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ActivateTab3, window, cx| {
-                    this.activate_visual(2, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ActivateTab4, window, cx| {
-                    this.activate_visual(3, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ActivateTab5, window, cx| {
-                    this.activate_visual(4, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ActivateTab6, window, cx| {
-                    this.activate_visual(5, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ActivateTab7, window, cx| {
-                    this.activate_visual(6, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ActivateTab8, window, cx| {
-                    this.activate_visual(7, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ActivateTab9, window, cx| {
-                    this.activate_visual(8, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &IncreaseFontSize, _window, cx| {
-                    this.change_font_size(FONT_SIZE_STEP, cx)
-                }))
-                .on_action(cx.listener(|this, _: &DecreaseFontSize, _window, cx| {
-                    this.change_font_size(-FONT_SIZE_STEP, cx)
-                }))
-                .on_action(
-                    cx.listener(|this, _: &ResetFontSize, _window, cx| this.reset_font_size(cx)),
-                )
-                .on_action(
-                    cx.listener(|this, _: &TogglePalette, window, cx| {
-                        this.toggle_search(window, cx)
-                    }),
-                )
-                .on_action(cx.listener(|this, _: &QuickOpenFile, window, cx| {
-                    this.quick_open_file(window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ReopenClosedTab, window, cx| {
-                    this.reopen_closed_tab(window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ToggleMaximizePane, window, cx| {
-                    this.toggle_maximize(window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ToggleFullscreen, window, cx| {
-                    this.toggle_fullscreen(window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ToggleTabSidebar, _window, cx| {
-                    this.toggle_tab_sidebar(cx)
-                }))
-                .on_action(
-                    cx.listener(|this, _: &ToggleLeftPanel, _window, cx| {
-                        this.toggle_left_panel(cx)
-                    }),
-                )
-                .on_action(cx.listener(|this, _: &ToggleRightPanel, _window, cx| {
-                    this.toggle_right_panel(cx)
-                }))
-                .on_action(cx.listener(|this, _: &ShowRightPanelInfo, _window, cx| {
-                    this.set_right_panel_tab(crate::core::config::RightPanelTab::Info, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ShowRightPanelFiles, _window, cx| {
-                    this.set_right_panel_tab(crate::core::config::RightPanelTab::Files, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ShowRightPanelSearch, _window, cx| {
-                    this.set_right_panel_tab(crate::core::config::RightPanelTab::Search, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ToggleDocumentFill, _window, cx| {
-                    this.toggle_document_fill(cx)
-                }))
-                .on_action(cx.listener(|this, _: &DocumentWidthThird, _window, cx| {
-                    this.set_document_ratio(crate::core::config::DOCUMENT_RATIO_THIRD, cx)
-                }))
-                .on_action(cx.listener(|this, _: &DocumentWidthHalf, _window, cx| {
-                    this.set_document_ratio(crate::core::config::DOCUMENT_RATIO_HALF, cx)
-                }))
-                .on_action(
-                    cx.listener(|this, _: &DocumentWidthTwoThirds, _window, cx| {
-                        this.set_document_ratio(crate::core::config::DOCUMENT_RATIO_TWO_THIRDS, cx)
-                    }),
-                )
-                .on_action(cx.listener(|this, _: &ToggleDocumentPreview, _window, cx| {
-                    this.toggle_document_preview(cx)
-                }))
-                .on_action(cx.listener(|this, _: &ToggleDocumentWrap, window, cx| {
-                    this.toggle_document_wrap(window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &OpenSettings, window, cx| {
-                    this.toggle_settings(window, cx)
-                }))
-                .on_action(
-                    cx.listener(|this, _: &ToggleSftp, window, cx| this.toggle_sftp(window, cx)),
-                )
-                .on_action(cx.listener(|this, _: &ShowSshForwards, window, cx| {
-                    this.show_ssh_forwards(window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ToggleCodePanel, window, cx| {
-                    this.toggle_code_panel(window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &EditorSave, window, cx| {
-                    if !this.editor_panel_has_focus(window, cx) {
-                        cx.propagate();
-                        return;
-                    }
-                    this.editor_save_active(window, cx)
-                }))
-                // Same shape as `EditorSave`: the chord belongs to the editor
-                // only while it has the focus, and reaches the terminal
-                // otherwise — Ctrl+G is BEL to a shell.
-                .on_action(cx.listener(|this, _: &EditorSaveAs, window, cx| {
-                    if !this.editor_panel_has_focus(window, cx) {
-                        cx.propagate();
-                        return;
-                    }
-                    this.editor_save_as_active(window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &EditorGoToLine, window, cx| {
-                    if !this.editor_panel_has_focus(window, cx) {
-                        cx.propagate();
-                        return;
-                    }
-                    this.editor_go_to_line(window, cx)
-                }))
-                // The language-server commands (`ui::lsp`) belong to the
-                // editor only while it has the focus; F2 and F12 mean
-                // something to programs in the terminal too.
-                .on_action(cx.listener(|this, _: &EditorGoToDefinition, window, cx| {
-                    if !this.editor_has_focus(window, cx) {
-                        cx.propagate();
-                        return;
-                    }
-                    this.lsp_go_to_definition(window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &EditorQuickFix, window, cx| {
-                    if !this.editor_has_focus(window, cx) {
-                        cx.propagate();
-                        return;
-                    }
-                    this.lsp_code_actions(window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &EditorRenameSymbol, window, cx| {
-                    if !this.editor_has_focus(window, cx) {
-                        cx.propagate();
-                        return;
-                    }
-                    this.lsp_rename_start(window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &EditorFormatDocument, window, cx| {
-                    if !this.editor_has_focus(window, cx) {
-                        cx.propagate();
-                        return;
-                    }
-                    this.lsp_format_document(window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &EditorFindReferences, window, cx| {
-                    if !this.editor_has_focus(window, cx) {
-                        cx.propagate();
-                        return;
-                    }
-                    this.lsp_find_references(window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &EditorNewFile, window, cx| {
-                    this.editor_new_file(window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ToggleEditorProblems, _, cx| {
-                    if !this.code_panel_visible() {
-                        cx.propagate();
-                        return;
-                    }
-                    this.toggle_editor_problems(cx)
-                }))
-                .on_action(
-                    cx.listener(|this, _: &Quit, window, cx| this.quit_stop_sessions(window, cx)),
-                )
-                .on_action(cx.listener(|this, _: &OpenSshProfiles, window, cx| {
-                    this.open_settings_section(SettingsSection::Ssh, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &RestartSshSession, window, cx| {
-                    this.restart_ssh_session(window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &RenameTab, window, cx| {
-                    this.start_rename(this.active, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &CloseOtherTabs, window, cx| {
-                    this.close_other_tabs(this.active, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &CloseTabsToTheRight, window, cx| {
-                    this.close_tabs_right_of(this.active, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &CopyWorkingDirectory, window, cx| {
-                    this.copy_active_cwd(window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &CopyPaneAddress, window, cx| {
-                    this.copy_pane_address(window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &HibernateTab, window, cx| {
-                    this.hibernate_tab(this.active, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ShowKeyboardShortcuts, window, cx| {
-                    this.open_settings_section(SettingsSection::Keybindings, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &About, window, cx| {
-                    this.open_settings_section(SettingsSection::About, window, cx)
-                }))
-                .on_action(cx.listener(|this, _: &CheckForUpdates, window, cx| {
-                    this.check_for_updates_now(window, cx)
-                }))
-                .on_action(cx.listener(|_, _: &HideApp, _window, cx| cx.hide()))
-                .on_action(cx.listener(|_, _: &HideOthers, _window, cx| cx.hide_other_apps()))
-                .on_action(cx.listener(|_, _: &ShowAll, _window, cx| cx.unhide_other_apps()))
-                .on_action(
-                    cx.listener(|_, _: &MinimizeWindow, window, _cx| window.minimize_window()),
-                )
-                .on_action(cx.listener(|_, _: &ZoomWindow, window, _cx| window.zoom_window()))
-                .on_action(
-                    cx.listener(|_, _: &OpenDocumentation, _window, cx| cx.open_url(DOCS_URL)),
-                )
-                .on_action(cx.listener(|_, _: &OpenDiscord, _window, cx| cx.open_url(DISCORD_URL)))
-                .on_action(cx.listener(|_, _: &ReportIssue, _window, cx| cx.open_url(ISSUES_URL)))
-                .children(bg_image)
-                .child(main_layout)
-                // Window-level because the strip lives in the title bar and the
-                // sidebar down the side: the caret between two tabs is in
-                // neither of the boxes the rest of the drag feedback is drawn
-                // in.
-                .when_some(detach_caret, |this, caret| this.child(caret))
-                .when_some(settings_overlay, |this, overlay| this.child(overlay))
-                // Same reason, and the ssh prompt has more claim to it than any
-                // of them: nothing in the window can proceed until the password
-                // is answered, so the scrim has to cover the whole window and
-                // not stop at the terminal area.
-                .when_some(self.render_ssh_prompt_overlay(window, cx), |this, el| {
-                    this.child(el)
-                })
-                .children(self.render_switcher(window, cx))
-                .when_some(self.search.clone(), |this, search| this.child(search))
-                .children(gpui_component::Root::render_notification_layer(window, cx));
+                }),
+            )
+            .on_action(cx.listener(|this, _: &MoveTabLeft, _window, cx| this.move_tab(false, cx)))
+            .on_action(cx.listener(|this, _: &MoveTabRight, _window, cx| this.move_tab(true, cx)))
+            .on_action(
+                cx.listener(|this, _: &ActivateTab1, window, cx| this.activate(0, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &ActivateTab2, window, cx| this.activate(1, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &ActivateTab3, window, cx| this.activate(2, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &ActivateTab4, window, cx| this.activate(3, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &ActivateTab5, window, cx| this.activate(4, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &ActivateTab6, window, cx| this.activate(5, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &ActivateTab7, window, cx| this.activate(6, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &ActivateTab8, window, cx| this.activate(7, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &ActivateTab9, window, cx| this.activate(8, window, cx)),
+            )
+            .on_action(cx.listener(|this, _: &IncreaseFontSize, _window, cx| {
+                this.change_font_size(FONT_SIZE_STEP, cx)
+            }))
+            .on_action(cx.listener(|this, _: &DecreaseFontSize, _window, cx| {
+                this.change_font_size(-FONT_SIZE_STEP, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ResetFontSize, _window, cx| this.reset_font_size(cx)))
+            .on_action(
+                cx.listener(|this, _: &TogglePalette, window, cx| this.toggle_search(window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &QuickOpenFile, window, cx| this.quick_open_file(window, cx)),
+            )
+            .on_action(cx.listener(|this, _: &ReopenClosedTab, window, cx| {
+                this.reopen_closed_tab(window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ToggleMaximizePane, window, cx| {
+                this.toggle_maximize(window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ToggleFullscreen, window, cx| {
+                this.toggle_fullscreen(window, cx)
+            }))
+            .on_action(
+                cx.listener(|this, _: &ToggleRightPanel, _window, cx| this.toggle_right_panel(cx)),
+            )
+            .on_action(cx.listener(|this, _: &ShowRightPanelInfo, _window, cx| {
+                this.set_right_panel_tab(crate::core::config::RightPanelTab::Info, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ShowRightPanelFiles, _window, cx| {
+                this.set_right_panel_tab(crate::core::config::RightPanelTab::Files, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ShowRightPanelSearch, _window, cx| {
+                this.set_right_panel_tab(crate::core::config::RightPanelTab::Search, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ToggleDocumentFill, _window, cx| {
+                this.toggle_document_fill(cx)
+            }))
+            .on_action(cx.listener(|this, _: &DocumentWidthThird, _window, cx| {
+                this.set_document_ratio(crate::core::config::DOCUMENT_RATIO_THIRD, cx)
+            }))
+            .on_action(cx.listener(|this, _: &DocumentWidthHalf, _window, cx| {
+                this.set_document_ratio(crate::core::config::DOCUMENT_RATIO_HALF, cx)
+            }))
+            .on_action(
+                cx.listener(|this, _: &DocumentWidthTwoThirds, _window, cx| {
+                    this.set_document_ratio(crate::core::config::DOCUMENT_RATIO_TWO_THIRDS, cx)
+                }),
+            )
+            .on_action(cx.listener(|this, _: &ToggleDocumentPreview, _window, cx| {
+                this.toggle_document_preview(cx)
+            }))
+            .on_action(cx.listener(|this, _: &ToggleDocumentWrap, window, cx| {
+                this.toggle_document_wrap(window, cx)
+            }))
+            .on_action(
+                cx.listener(|this, _: &OpenSettings, window, cx| this.toggle_settings(window, cx)),
+            )
+            .on_action(cx.listener(|this, _: &ToggleSftp, window, cx| this.toggle_sftp(window, cx)))
+            .on_action(cx.listener(|this, _: &ShowSshForwards, window, cx| {
+                this.show_ssh_forwards(window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ToggleCodePanel, window, cx| {
+                this.toggle_code_panel(window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &EditorSave, window, cx| {
+                if !this.editor_panel_has_focus(window, cx) {
+                    cx.propagate();
+                    return;
+                }
+                this.editor_save_active(window, cx)
+            }))
+            // Same shape as `EditorSave`: the chord belongs to the editor
+            // only while it has the focus, and reaches the terminal
+            // otherwise — Ctrl+G is BEL to a shell.
+            .on_action(cx.listener(|this, _: &EditorSaveAs, window, cx| {
+                if !this.editor_panel_has_focus(window, cx) {
+                    cx.propagate();
+                    return;
+                }
+                this.editor_save_as_active(window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &EditorGoToLine, window, cx| {
+                if !this.editor_panel_has_focus(window, cx) {
+                    cx.propagate();
+                    return;
+                }
+                this.editor_go_to_line(window, cx)
+            }))
+            // The language-server commands (`ui::lsp`) belong to the
+            // editor only while it has the focus; F2 and F12 mean
+            // something to programs in the terminal too.
+            .on_action(cx.listener(|this, _: &EditorGoToDefinition, window, cx| {
+                if !this.editor_has_focus(window, cx) {
+                    cx.propagate();
+                    return;
+                }
+                this.lsp_go_to_definition(window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &EditorQuickFix, window, cx| {
+                if !this.editor_has_focus(window, cx) {
+                    cx.propagate();
+                    return;
+                }
+                this.lsp_code_actions(window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &EditorRenameSymbol, window, cx| {
+                if !this.editor_has_focus(window, cx) {
+                    cx.propagate();
+                    return;
+                }
+                this.lsp_rename_start(window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &EditorFormatDocument, window, cx| {
+                if !this.editor_has_focus(window, cx) {
+                    cx.propagate();
+                    return;
+                }
+                this.lsp_format_document(window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &EditorFindReferences, window, cx| {
+                if !this.editor_has_focus(window, cx) {
+                    cx.propagate();
+                    return;
+                }
+                this.lsp_find_references(window, cx)
+            }))
+            .on_action(
+                cx.listener(|this, _: &EditorNewFile, window, cx| this.editor_new_file(window, cx)),
+            )
+            .on_action(cx.listener(|this, _: &ToggleEditorProblems, _, cx| {
+                if !this.code_panel_visible() {
+                    cx.propagate();
+                    return;
+                }
+                this.toggle_editor_problems(cx)
+            }))
+            .on_action(
+                cx.listener(|this, _: &Quit, window, cx| this.quit_stop_sessions(window, cx)),
+            )
+            .on_action(cx.listener(|this, _: &OpenSshProfiles, window, cx| {
+                this.open_settings_section(SettingsSection::Ssh, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &RestartSshSession, window, cx| {
+                this.restart_ssh_session(window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &RenameTab, window, cx| {
+                this.start_rename(this.active, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &CloseOtherTabs, window, cx| {
+                this.close_other_tabs(this.active, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &CloseTabsToTheRight, window, cx| {
+                this.close_tabs_right_of(this.active, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &CopyWorkingDirectory, window, cx| {
+                this.copy_active_cwd(window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &CopyPaneAddress, window, cx| {
+                this.copy_pane_address(window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &HibernateTab, window, cx| {
+                this.hibernate_tab(this.active, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ShowKeyboardShortcuts, window, cx| {
+                this.open_settings_section(SettingsSection::Keybindings, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &About, window, cx| {
+                this.open_settings_section(SettingsSection::About, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &CheckForUpdates, window, cx| {
+                this.check_for_updates_now(window, cx)
+            }))
+            .on_action(cx.listener(|_, _: &HideApp, _window, cx| cx.hide()))
+            .on_action(cx.listener(|_, _: &HideOthers, _window, cx| cx.hide_other_apps()))
+            .on_action(cx.listener(|_, _: &ShowAll, _window, cx| cx.unhide_other_apps()))
+            .on_action(cx.listener(|_, _: &MinimizeWindow, window, _cx| window.minimize_window()))
+            .on_action(cx.listener(|_, _: &ZoomWindow, window, _cx| window.zoom_window()))
+            .on_action(cx.listener(|_, _: &OpenDocumentation, _window, cx| cx.open_url(DOCS_URL)))
+            .on_action(cx.listener(|_, _: &OpenDiscord, _window, cx| cx.open_url(DISCORD_URL)))
+            .on_action(cx.listener(|_, _: &ReportIssue, _window, cx| cx.open_url(ISSUES_URL)))
+            .children(bg_image)
+            .child(main_layout)
+            // Window-level because the strip lives in the title bar: the
+            // caret between two tabs is outside the boxes the rest of the
+            // drag feedback is drawn in.
+            .when_some(detach_caret, |this, caret| this.child(caret))
+            .when_some(settings_overlay, |this, overlay| this.child(overlay))
+            // Same reason, and the ssh prompt has more claim to it than any
+            // of them: nothing in the window can proceed until the password
+            // is answered, so the scrim has to cover the whole window and
+            // not stop at the terminal area.
+            .when_some(self.render_ssh_prompt_overlay(window, cx), |this, el| {
+                this.child(el)
+            })
+            .children(self.render_switcher(window, cx))
+            .when_some(self.search.clone(), |this, search| this.child(search))
+            .children(gpui_component::Root::render_notification_layer(window, cx));
         let root = Self::with_editor_text_commands(root, cx);
 
         if let Some(start) = prof {
@@ -8509,8 +8200,8 @@ fn step_in_order(order: &[usize], active: usize, forward: bool) -> Option<usize>
 /// within `run` — a move, not a trade: the tab is lifted out and put back at
 /// the neighbour's place, so through a wrap the run it crossed shifts one slot
 /// (`[a, b, c]` with `c` moved right becomes `[c, a, b]`, not `[c, b, a]`).
-/// `run` is the tabs drawn together (a sidebar section, or every tab on a top
-/// bar) as ascending `self.tabs` indices out of `n`; only their slots are
+/// `run` is the tabs drawn together as ascending `self.tabs` indices out of
+/// `n`; only their slots are
 /// reassigned, so no tab in another run moves, not even out of sight. `None`
 /// when there is nothing to move: a run of fewer than two tabs, or one that
 /// does not hold the active tab.
@@ -8551,8 +8242,6 @@ fn tab_to_session(tab: &Tab, cx: &App) -> SessionTab {
             Some(layout) => layout.clone(),
             None => pane_to_session(&tab.pane, cx),
         },
-        group: tab.group.get(),
-        last_auto: tab.auto_group.borrow().clone(),
         tree_id: None,
         hibernated: false,
         asleep_view: None,
@@ -8720,11 +8409,6 @@ fn tabs_from_session(
             zoomed: None,
             code: None,
             document_layout: None,
-            group: std::cell::Cell::new(st.group),
-            // The hint the tree kept: the tab is drawn in its auto group from
-            // the first frame, not parked in Ungrouped until its probe lands.
-            auto_group: std::cell::RefCell::new(st.last_auto.clone()),
-            folder_watch: std::cell::Cell::new(crate::core::group_key::EntryWatch::baseline()),
             tree_id: std::cell::Cell::new(
                 st.tree_id
                     .unwrap_or_else(tty7_core::core::machine::TabId::new),
@@ -8738,13 +8422,11 @@ fn tabs_from_session(
     (tabs, active, dropped)
 }
 
-/// A tab restored asleep: its place, its name and its group, and nothing
-/// running behind them.
+/// A tab restored asleep: its place and its name, and nothing running
+/// behind them.
 fn asleep_tab(st: &SessionTab, home: Option<std::path::PathBuf>) -> Tab {
     let mut tab = Tab::new(Pane::Empty);
     tab.name = st.name.clone();
-    tab.group.set(st.group);
-    *tab.auto_group.borrow_mut() = st.last_auto.clone();
     if let Some(id) = st.tree_id {
         tab.tree_id.set(id);
     }
@@ -9657,7 +9339,9 @@ mod tests {
         );
     }
 
-    const SIDEBAR_MIN: f32 = crate::ui::tab_sidebar::MIN_SIDEBAR_WIDTH;
+    /// A stand-in width for a panel left of the terminal, as the width
+    /// fitter sees one.
+    const SIDEBAR_MIN: f32 = 180.;
     const PANEL_MIN: f32 = crate::ui::right_panel::MIN_WIDTH;
 
     /// #738: which pane a directional move came from is remembered against the
@@ -10020,8 +9704,8 @@ mod tests {
     }
 
     #[test]
-    fn stepping_follows_the_grouped_sidebar_order_not_the_index() {
-        // Sidebar groups reorder the rows: index 2 is shown second.
+    fn stepping_walks_the_order_given_not_the_index() {
+        // The helper takes whatever order the caller drew: index 2 second.
         let order = [0, 2, 1, 3];
         assert_eq!(step_in_order(&order, 0, true), Some(2));
         assert_eq!(step_in_order(&order, 2, true), Some(1));
@@ -10052,9 +9736,9 @@ mod tests {
     }
 
     #[test]
-    fn a_move_inside_a_sidebar_group_leaves_the_other_groups_alone() {
-        // Tabs 0, 2 and 4 are one group, 1 and 3 another: only the group's
-        // own slots are reassigned, and the wrap stays inside it.
+    fn a_move_inside_a_run_leaves_the_other_tabs_alone() {
+        // A run covers only part of the list: only the run's own slots are
+        // reassigned, and the wrap stays inside it.
         assert_eq!(
             one_slot_move(&[0, 2, 4], 5, 2, true),
             Some(vec![0, 1, 4, 3, 2])
@@ -10609,8 +10293,6 @@ mod ssh_rebuild_gpui_tests {
             let tab = TreeTab {
                 id: app.tabs[0].tree_id.get(),
                 name: None,
-                group: None,
-                last_auto: None,
                 root: PaneNode::Split {
                     axis: Axis::Horizontal,
                     ratio: 0.5,
@@ -10672,8 +10354,6 @@ mod ssh_rebuild_gpui_tests {
                 .map(|(tab, pane)| TreeTab {
                     id: tab.tree_id.get(),
                     name: None,
-                    group: None,
-                    last_auto: None,
                     root: PaneNode::Leaf { pane },
                     hibernated: false,
                 })

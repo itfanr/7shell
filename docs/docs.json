@@ -32,7 +32,6 @@
             "group": "The window",
             "pages": [
               "window/tabs-and-splits",
-              "window/sidebar",
               "window/search-everywhere",
               "window/search",
               "window/side-panel"

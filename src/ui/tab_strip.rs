@@ -8,9 +8,7 @@ use gpui_component::input::Input;
 use gpui_component::kbd::Kbd;
 use gpui_component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_component::tooltip::Tooltip;
-use gpui_component::{
-    ActiveTheme as _, Icon, IconName, Selectable as _, Side, Sizable as _, h_flex,
-};
+use gpui_component::{ActiveTheme as _, Icon, IconName, Selectable as _, Sizable as _, h_flex};
 use unicode_segmentation::UnicodeSegmentation as _;
 
 use crate::core::actions::{
@@ -234,9 +232,9 @@ fn tooltip_of(
 /// Width of `text` shaped in `font` at `size`, in pixels.
 ///
 /// The window's text system caches shaped runs, so measuring the same labels
-/// across frames is cheap. The sidebar elides against real glyph widths
-/// instead of guessing at character counts — that is the only way a mixed
-/// CJK/Latin label can be squeezed without tearing mid-token.
+/// across frames is cheap. Width budgets are measured against real glyph
+/// widths instead of guessing at character counts — that is the only way a
+/// mixed CJK/Latin label gets room that actually fits it.
 pub(crate) fn measure_text(
     text_system: &gpui::WindowTextSystem,
     font: &gpui::Font,
@@ -261,91 +259,6 @@ pub(crate) fn measure_text(
         .as_f32()
 }
 
-/// Elides a path from the front when it cannot fit `max_width`, keeping the
-/// root marker (drive letter, `~`, or the leading slash) and every trailing
-/// segment that fits.
-///
-/// The tail is what a user identifies a tab by — the file or directory they
-/// are actually working on — so it is never torn: whole segments drop off the
-/// front first (a half-eaten directory name reads as noise), and when even
-/// the last segment is too wide, only that segment is elided character by
-/// character, still tail-first.
-pub(crate) fn elide_path_keep_tail(
-    text_system: &gpui::WindowTextSystem,
-    font: &gpui::Font,
-    size: f32,
-    path: &str,
-    max_width: f32,
-) -> SharedString {
-    let path = path.trim();
-    if path.is_empty() || measure_text(text_system, font, size, path) <= max_width {
-        return SharedString::from(path);
-    }
-    let sep = path_separator(path);
-    let segments: Vec<&str> = path.split(['/', '\\']).collect();
-    // A leading slash splits into an empty first segment; `~` and drive
-    // letters (`E:`) carry the same "where this tree lives" weight, and a
-    // leading `…` means `short_title` already elided once — that marker is
-    // replaced by the new elision instead of stacking two ellipses. Keep
-    // whichever marker there is so the result never reads as a bare
-    // relative path.
-    let root: &str = match segments.first() {
-        Some(&"") => "/",
-        Some(&"~") => "~",
-        Some(&"…") => "",
-        Some(head) if head.ends_with(':') => head,
-        _ => "",
-    };
-    let root_kept = segments
-        .first()
-        .is_some_and(|s| s.is_empty() || *s == "~" || *s == "…" || s.ends_with(':'));
-    let prefix = if root.is_empty() {
-        format!("…{sep}")
-    } else if root == "/" {
-        // The absolute-path root is already the slash itself.
-        format!("/…{sep}")
-    } else {
-        format!("{root}{sep}…{sep}")
-    };
-    // Drop whole segments from the front until the remaining tail fits. The
-    // width only shrinks as segments leave, so the first fit is the widest
-    // one — greedy is optimal here.
-    //
-    // With a root marker, `head = 1` would spell the root, the ellipsis, and
-    // then every remaining segment — strictly wider than the original that
-    // already failed to fit — so that candidate is skipped rather than
-    // measured.
-    let mut head = if root_kept { 2 } else { 0 };
-    while head < segments.len() {
-        let candidate = if head == 0 {
-            join_segments(&segments, sep)
-        } else {
-            format!("{prefix}{}", join_segments(&segments[head..], sep))
-        };
-        if measure_text(text_system, font, size, &candidate) <= max_width {
-            return SharedString::from(candidate);
-        }
-        if head + 1 >= segments.len() {
-            break;
-        }
-        head += 1;
-    }
-    // Even the last segment alone is too wide: keep its tail after the
-    // ellipsis, with no slash so the reader sees the segment was torn.
-    elide_tail_clusters(
-        text_system,
-        font,
-        size,
-        segments[segments.len() - 1],
-        max_width,
-    )
-}
-
-/// Characters a token is allowed to break on. Space is in the set because
-/// this also elides labels a human typed — `Backend server logs` — not just
-/// branch names, and a word boundary is the cut a reader forgives.
-const TOKEN_BREAKS: [char; 5] = ['-', '_', '/', '.', ' '];
-
 /// Splits `text` into grapheme clusters — what a reader counts as one
 /// character, and the only place a label may be cut.
 ///
@@ -358,158 +271,6 @@ fn clusters(text: &str) -> Vec<&str> {
     text.graphemes(true).collect()
 }
 
-/// The head this token would rather keep: six clusters, extended to just past
-/// the next break so the cut lands on a boundary (`window-…` rather than
-/// `window…`). When no break is within reach the plain six is kept — running
-/// on to the cap would spend the whole budget on a prefix and leave the tail,
-/// which is what identifies the token, with nothing.
-fn preferred_head(clusters: &[&str]) -> usize {
-    let base = clusters.len().min(6);
-    let cap = clusters.len().min(12);
-    if base >= cap {
-        return base;
-    }
-    match clusters[base..cap]
-        .iter()
-        .position(|c| c.chars().next().is_some_and(|c| TOKEN_BREAKS.contains(&c)))
-    {
-        Some(offset) => base + offset + 1,
-        None => base,
-    }
-}
-
-/// Elides the middle of a single token (a branch name, a shell name, a label
-/// the user typed) so both its head and its identifying tail survive:
-/// `window-transparency-backdrop` reads `window-…backdrop` in a narrow
-/// sidebar instead of losing its tail to a trailing ellipsis.
-///
-/// A head that fits but leaves no room for a tail is worse than no head at
-/// all, so the preferred head is given up for a shorter one when that is what
-/// it takes to keep a few trailing clusters; only when even a three-cluster
-/// head cannot buy a tail does this fall back to a tail-only elision.
-pub(crate) fn elide_keep_edges(
-    text_system: &gpui::WindowTextSystem,
-    font: &gpui::Font,
-    size: f32,
-    text: &str,
-    max_width: f32,
-) -> SharedString {
-    let text = text.trim();
-    if text.is_empty() || measure_text(text_system, font, size, text) <= max_width {
-        return SharedString::from(text);
-    }
-    let cells = clusters(text);
-    let shaped = |head_n: usize, tail_n: usize| -> f32 {
-        let mut s = cells[..head_n].concat();
-        s.push('…');
-        s.push_str(&cells[cells.len() - tail_n..].concat());
-        measure_text(text_system, font, size, &s)
-    };
-    // Width is monotone in the tail length, so a binary search finds the
-    // longest tail that still fits behind a given head.
-    let longest_tail = |head_n: usize| -> usize {
-        let (mut lo, mut hi) = (0usize, cells.len() - head_n);
-        while lo < hi {
-            let mid = (lo + hi).div_ceil(2);
-            if shaped(head_n, mid) <= max_width {
-                lo = mid;
-            } else {
-                hi = mid - 1;
-            }
-        }
-        lo
-    };
-    /// Enough trailing clusters to tell two sibling branches apart.
-    const MIN_TAIL: usize = 3;
-    let preferred = preferred_head(&cells);
-    let mut candidates = vec![preferred, 6, 3];
-    candidates.retain(|&h| h > 0 && h <= cells.len());
-    candidates.dedup();
-    let mut best: Option<(usize, usize)> = None;
-    for head_n in candidates {
-        if shaped(head_n, 0) > max_width {
-            continue;
-        }
-        let tail = longest_tail(head_n);
-        if tail >= MIN_TAIL.min(cells.len() - head_n) {
-            best = Some((head_n, tail));
-            break;
-        }
-        if best.is_none_or(|(_, best_tail)| tail > best_tail) {
-            best = Some((head_n, tail));
-        }
-    }
-    let Some((head, tail)) = best.filter(|&(_, tail)| tail > 0) else {
-        // No head buys a tail worth showing; a bare tail says more.
-        return elide_tail_clusters(text_system, font, size, text, max_width);
-    };
-    let mut out = cells[..head].concat();
-    out.push('…');
-    out.push_str(&cells[cells.len() - tail..].concat());
-    SharedString::from(out)
-}
-
-/// Elides a row label. A path keeps its tail — the file or directory being
-/// worked on — while anything else keeps both edges.
-///
-/// A shell title is not always a path: `npm run dev`, `man git-log`, or a name
-/// the user typed into the rename box. Running those through the path rule
-/// drops their head, which is the part that names them, and `… server logs`
-/// says less than the CSS truncation this replaced.
-pub(crate) fn elide_label(
-    text_system: &gpui::WindowTextSystem,
-    font: &gpui::Font,
-    size: f32,
-    text: &str,
-    max_width: f32,
-) -> SharedString {
-    if text.contains('/') || text.contains('\\') {
-        elide_path_keep_tail(text_system, font, size, text, max_width)
-    } else {
-        elide_keep_edges(text_system, font, size, text, max_width)
-    }
-}
-
-/// Keeps the longest tail of `text` that fits after a bare ellipsis. Shared
-/// by the path and token elisions as their last resort.
-pub(crate) fn elide_tail_clusters(
-    text_system: &gpui::WindowTextSystem,
-    font: &gpui::Font,
-    size: f32,
-    text: &str,
-    max_width: f32,
-) -> SharedString {
-    // Nothing to cut. The search below is bounded by the budget *after* the
-    // ellipsis, so without this a branch that fit came back as "…" plus the
-    // whole of itself — the rail's group header printed `…feat/v4-redesign`
-    // with room to spare.
-    if measure_text(text_system, font, size, text) <= max_width {
-        return SharedString::from(text.to_string());
-    }
-    let budget = max_width - measure_text(text_system, font, size, "…");
-    if budget <= 0. {
-        return SharedString::from("…");
-    }
-    let cells = clusters(text);
-    let (mut lo, mut hi) = (0usize, cells.len());
-    while lo < hi {
-        let mid = (lo + hi).div_ceil(2);
-        let s = cells[cells.len() - mid..].concat();
-        if measure_text(text_system, font, size, &s) <= budget {
-            lo = mid;
-        } else {
-            hi = mid - 1;
-        }
-    }
-    if lo == 0 {
-        return SharedString::from("…");
-    }
-    let mut out = String::with_capacity(1 + text.len());
-    out.push('…');
-    out.push_str(&cells[cells.len() - lo..].concat());
-    SharedString::from(out)
-}
-
 #[derive(Clone)]
 pub(crate) struct DragTab;
 
@@ -520,11 +281,10 @@ impl Render for DragTab {
 }
 
 /// What a chrome tile says on hover: what it does, then the chord that does it.
-/// The tile's own name is no use as a tooltip — the workspace head already
-/// wears it as its label.
+/// The tile is icon-only, so this tooltip is the only place its name appears.
 ///
 /// This used to be `chord_hint`, which pasted the two together into one string
-/// — `"Hide sidebar  \u{2318}B"` — and handed that to `Button::tooltip`. Inside the
+/// — `"New tab  \u{2318}T"` — and handed that to `Button::tooltip`. Inside the
 /// card the chord then wore the label's own size and colour, so the tooltip
 /// read as one odd sentence rather than as a name with a shortcut beside it.
 /// `Tooltip` has a `key_binding` slot that already renders a chord the way a
@@ -543,20 +303,15 @@ pub(crate) fn chord_tooltip(
     move |_window, cx| cx.new(|_| Tooltip::new(what.clone()).key_binding(kbd.clone()))
 }
 
-pub(crate) fn chrome_tile_variant(cx: &gpui::App) -> ButtonCustomVariant {
-    chrome_tile_variant_for(false, cx)
-}
-
 pub(crate) fn chrome_tile_variant_for(selected: bool, cx: &gpui::App) -> ButtonCustomVariant {
     ButtonCustomVariant::new(cx)
         .color(cx.theme().transparent)
-        // Resting chrome is *not* body ink. `sidebar_foreground` is the rung a
-        // tab title is written at, so a toolbar drawn in it made the two
-        // controls at the top of the rail the darkest marks in the whole
-        // sidebar — louder than the twenty rows they exist to act on, which is
-        // the opposite of how a native sidebar ranks itself. One rung down puts
-        // them level with the workspace chip beside them, and the hover fill
-        // this variant already carries is what answers the pointer.
+        // Resting chrome is *not* body ink: these tiles sit beside the tab
+        // labels they act on, and drawing them at full strength made the
+        // controls the darkest marks in the bar — louder than the content
+        // they exist to serve. One rung down keeps the labels in charge,
+        // and the hover fill this variant already carries is what answers
+        // the pointer.
         .foreground(if selected {
             cx.theme().foreground
         } else {
@@ -574,14 +329,13 @@ pub(crate) fn chrome_tile_variant_for(selected: bool, cx: &gpui::App) -> ButtonC
 pub(crate) const BUTTON_ICON_SCALE: f32 = 0.75;
 
 /// Compact tiles for document headers and overlays: 26px boxes with a 6px
-/// corner and a glyph a notch under the toolbar's. Sidebar navigation uses
-/// the full title-bar size so opening a panel does not resize its controls.
-pub(crate) const RAIL_TILE: f32 = 26.;
+/// corner and a glyph a notch under the toolbar's.
+pub(crate) const DOC_TILE: f32 = 26.;
 
-/// A sidebar row's trailing status dot.
+/// A row's trailing status dot.
 pub(crate) const ROW_STATUS_DOT: f32 = 5.;
-pub(crate) const RAIL_TILE_GLYPH: f32 = 14.;
-pub(crate) const RAIL_TILE_RADIUS: f32 = 6.;
+pub(crate) const DOC_TILE_GLYPH: f32 = 14.;
+pub(crate) const DOC_TILE_RADIUS: f32 = 6.;
 
 /// WCAG 2.2 SC 2.5.8 puts the desktop floor for a pointer target at 24×24, and
 /// gpui-component renders an icon-only `.xsmall()` button as a 20×20 box (18×18
@@ -727,96 +481,6 @@ const MENU_HOSTS: usize = 6;
 /// click" — and the rest of the rows go to whatever has actually been opened,
 /// by frecency. Everything else is one row away, in the search.
 const MENU_SHELLS: usize = 3;
-
-/// The Search Everywhere button in the middle of the title bar: the width of
-/// a field that reads as one, and the 28px of the rail's own search.
-const TITLEBAR_SEARCH_W: f32 = 360.;
-const TITLEBAR_SEARCH_H: f32 = 28.;
-
-/// Air between the search box and the nearest chrome tile when the bar is too
-/// narrow for the box to sit at its full width.
-const TITLEBAR_SEARCH_CLEAR_GAP: f32 = 8.;
-
-/// Where the title-bar search box is centred, as offsets from the tab strip it
-/// is drawn inside.
-///
-/// The strip does not start at the terminal column's left edge. The title bar
-/// leaves a lead before it — `TRAFFIC_LIGHTS_LEAD` on macOS, for the traffic lights, whether or
-/// not the rail is standing in front of them, plus the bar's own inset in
-/// fullscreen; 12 elsewhere — and a box centred on the strip was centred that
-/// much too far right by half: 40pt on macOS then, which is plainly visible with
-/// the rail collapsed and the box standing alone in an empty bar (#1033).
-/// So the band reaches back over the lead, and its left edge is the column's.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct SearchBand {
-    /// `left` for the band, against the strip's left edge: the lead, negated.
-    pub(crate) left: f32,
-    /// `right` for the band, against the strip's right edge.
-    pub(crate) right: f32,
-    /// How much of *each* end of the band the box keeps clear of, so that in
-    /// a narrow bar it shrinks rather than slides under the chrome tiles. The
-    /// same at both ends, because a box clear of only one is no longer
-    /// centred.
-    pub(crate) clear: f32,
-}
-
-/// [`SearchBand`] for a strip that starts `lead` in from the terminal column's
-/// left edge.
-///
-/// `docked_right` is what is docked to the right of the terminal — the detail
-/// panel and a document column. Off macOS the bar spans those too, so the band
-/// stops at the terminal column: the strip already stops short of the window
-/// controls, so they come off the columns' share. On macOS the bar is inside
-/// the terminal column already and the strip runs to its end.
-///
-/// `leading_w` is the collapsed rail's group at the strip's left end, measured
-/// from the strip's left edge; `trailing_w` the chrome tiles at the band's
-/// right end, when they are there rather than off over a docked column.
-pub(crate) fn search_band(
-    macos: bool,
-    lead: f32,
-    docked_right: f32,
-    controls_w: f32,
-    leading_w: Option<f32>,
-    trailing_w: Option<f32>,
-) -> SearchBand {
-    let right = match !macos && docked_right > 0. {
-        true => (docked_right - controls_w).max(0.),
-        false => 0.,
-    };
-    let leading = leading_w.map_or(0., |w| lead + w + TITLEBAR_SEARCH_CLEAR_GAP);
-    let trailing = trailing_w.map_or(0., |w| w + TITLEBAR_SEARCH_CLEAR_GAP);
-    SearchBand {
-        left: -lead,
-        right,
-        clear: leading.max(trailing),
-    }
-}
-
-/// How far the title bar's lead reaches before the tab strip starts: the room
-/// we have `TitleBar` leave for the traffic lights on macOS, and the bar's own inset
-/// that gpui-component adds to it in fullscreen, where the lights are gone but
-/// the room is not; `TITLE_BAR_LEAD` elsewhere, in both of the rows the strip
-/// can sit in.
-fn title_bar_strip_lead(fullscreen: bool, rem: f32) -> f32 {
-    match cfg!(target_os = "macos") && fullscreen {
-        // `pl_3` on the bar inside `TitleBar`.
-        true => crate::ui::app::TITLE_BAR_LEAD + 0.75 * rem,
-        false => crate::ui::app::TITLE_BAR_LEAD,
-    }
-}
-
-/// How wide the collapsed rail's group at the start of the strip is: the
-/// window mark where there is one, then New Tab and Show Sidebar. Mirrors the
-/// `left_group` built in `tab_strip`, `ml` included.
-fn collapsed_rail_group_w() -> f32 {
-    use crate::ui::app::{CONTENT_INSET, TILE_SIZE, WINDOW_MARK_SIZE, tile_trailing_inset};
-    let mark = match cfg!(target_os = "macos") {
-        true => 0.,
-        false => (CONTENT_INSET - tile_trailing_inset()) + WINDOW_MARK_SIZE + 4. + 2.,
-    };
-    crate::ui::app::title_bar_hug_offset() + mark + TILE_SIZE + 2. + TILE_SIZE
-}
 
 /// How wide the New Tab menu is allowed to get.
 const MENU_W: Pixels = px(360.);
@@ -1173,119 +837,7 @@ pub(crate) fn select_workspace_action(index: usize) -> Option<Box<dyn gpui::Acti
 }
 
 impl Tty7App {
-    pub(crate) const AVATAR_PX: f32 = 18.0;
-
-    pub(crate) fn workspace_head(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        if let Some(rename) = self.workspace_rename.as_ref() {
-            return h_flex()
-                .id("workspace-rename")
-                .flex_shrink_0()
-                .items_center()
-                .h(px(28.))
-                .w_full()
-                .px(px(9.))
-                .rounded_md()
-                .bg(cx.theme().sidebar_accent)
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .child(Input::new(&rename.input).appearance(false).xsmall())
-                .into_any_element();
-        }
-
-        crate::terminal::pane_liveness::sweep(cx);
-        let current = crate::ui::machine_mirror::display_name_for(cx, self.workspace)
-            .unwrap_or_else(|| "tty7".to_string());
-        let monogram: String = current
-            .chars()
-            .next()
-            .map(|c| c.to_uppercase().to_string())
-            .unwrap_or_else(|| "~".to_string());
-
-        div()
-            .occlude()
-            .w_full()
-            .capture_any_mouse_down(|ev: &gpui::MouseDownEvent, _window, cx| {
-                if ev.button == MouseButton::Right {
-                    cx.stop_propagation();
-                }
-            })
-            .child(
-                Button::new("rail-workspace-head")
-                    .custom(chrome_tile_variant(cx))
-                    .child(
-                        h_flex()
-                            .id("rail-workspace-head-ink")
-                            .w_full()
-                            .h_full()
-                            .items_center()
-                            .gap(px(6.))
-                            // The tile's own hover is a fill the palette keeps
-                            // a hair off the surface, which on the rail is
-                            // barely a change at all — and the name and the
-                            // chevron pinned their own ink, so the pointer
-                            // landing on the one control at the top of the
-                            // column said nothing. Answer the way a group
-                            // header does: the ink steps up to full strength.
-                            .text_color(cx.theme().muted_foreground)
-                            .hover(|s| s.text_color(cx.theme().foreground))
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_shrink_0()
-                                    .items_center()
-                                    .justify_center()
-                                    .size(px(Self::AVATAR_PX))
-                                    .rounded_full()
-                                    .bg(cx.theme().secondary)
-                                    .text_size(px(10.))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .child(monogram),
-                            )
-                            .child(
-                                // Chrome, not a row: the tile inherits the
-                                // rail's title ink, which now belongs to the
-                                // tabs. The workspace name reads at the group
-                                // headers' weight so the one dark line in
-                                // the column stays the tab in front.
-                                div()
-                                    .flex_shrink(1.)
-                                    .min_w_0()
-                                    .truncate()
-                                    .text_size(px(13.))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(cx.theme().foreground)
-                                    .child(SharedString::from(current.clone())),
-                            )
-                            .child(
-                                // Not a chevron-down: this opens a centred
-                                // panel, not a menu hanging off the button.
-                                Icon::empty()
-                                    .path("icons/chevrons-up-down.svg")
-                                    .size(px(11.))
-                                    .flex_shrink_0(),
-                            ),
-                    )
-                    .xsmall()
-                    .w_full()
-                    .h(px(28.))
-                    .rounded(px(7.))
-                    // Button pins the arrow for every non-link variant; the
-                    // switcher's own rows point, so the tile that opens them
-                    // does too.
-                    .cursor_pointer()
-                    .accessible_label(t(L10nKey::HomeSwitchWorkspace))
-                    .tooltip_element(chord_tooltip(
-                        t(L10nKey::HomeSwitchWorkspace),
-                        "ToggleSwitcher",
-                        cx,
-                    ))
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.toggle_switcher(window, cx);
-                    })),
-            )
-            .into_any_element()
-    }
-
-    /// Persistent window controls, including when either sidebar is collapsed.
+    /// Persistent window controls, including when the panel is collapsed.
     pub(crate) fn window_chrome(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let trailing = match cfg!(target_os = "macos") {
             true => tile_trailing_inset(),
@@ -1517,36 +1069,6 @@ impl Tty7App {
         label_of(&view, index, home.as_deref())
     }
 
-    /// The same ladder as [`tab_label`](Self::tab_label), left whole: a path
-    /// is only abbreviated under the home and stripped of its `user@host:`,
-    /// never cut down to its last segments. For the surfaces with room to
-    /// spare — the rail's rows and the centred title — where only the width
-    /// they have may decide what gets elided, not a segment count picked for
-    /// the chips. `None` when there is nothing to say and the caller should
-    /// fall back to its own placeholder.
-    pub(crate) fn full_tab_label(
-        &self,
-        tab: &Tab,
-        window: Option<&Window>,
-        cx: &App,
-    ) -> Option<String> {
-        use crate::ui::machine_mirror::TabLabel;
-
-        if let Some(name) = tab.name.as_ref().filter(|n| !n.trim().is_empty()) {
-            return Some(name.trim().to_string());
-        }
-        let (view, home) = tab.label_view(window, cx);
-        let raw = match view.label() {
-            TabLabel::Osc(title) | TabLabel::Cwd(title) => {
-                abbreviate_home(strip_host_prefix(title.trim()), home.as_deref()).into_owned()
-            }
-            TabLabel::Named(name) => name.to_string(),
-            TabLabel::Process(title) => title.to_string(),
-            TabLabel::Unknown => String::new(),
-        };
-        (!raw.trim().is_empty()).then_some(raw)
-    }
-
     /// The New Tab control: one `+` that drops the list of everything it could
     /// open — the installed shells, and the saved SSH hosts.
     ///
@@ -1578,7 +1100,7 @@ impl Tty7App {
     ) -> impl IntoElement + use<> {
         let app = cx.entity().downgrade();
         let glyph = match tile < crate::ui::app::TILE_SIZE {
-            true => RAIL_TILE_GLYPH,
+            true => DOC_TILE_GLYPH,
             false => TILE_GLYPH,
         };
         chrome_tile_sized(
@@ -1588,12 +1110,11 @@ impl Tty7App {
             false,
             cx,
         )
-        .rounded(px(RAIL_TILE_RADIUS))
-        // Every other tile in this row names itself on hover — Switch
-        // Workspace, More, Hide Sidebar. The three New Tab buttons that
-        // come through here were the ones left silent. The chord is worth
-        // more here than anywhere else in the row: it is the way back to
-        // opening a tab without reading a menu first.
+        .rounded(px(DOC_TILE_RADIUS))
+        // Icon-only, so the tooltip is where both its name and its chord
+        // live — and the chord is worth more here than anywhere else in
+        // the strip: it is the way back to opening a tab without reading
+        // a menu first.
         .accessible_label(t(L10nKey::AppMenuNewTab))
         .tooltip_element(chord_tooltip(t(L10nKey::AppMenuNewTab), "NewTab", cx))
         // Built when the menu opens, not when the strip draws: this
@@ -1667,18 +1188,6 @@ impl Tty7App {
             return menu;
         };
         let this = entity.read(cx);
-        // Taken before `this` is let go for the Move to Group submenu below.
-        let sidebar =
-            cx.global::<Config>().tab_bar_position == crate::core::config::TabBarPosition::Left;
-        let move_targets = sidebar.then(|| {
-            let keys = this.sidebar_group_keys(cx);
-            crate::ui::tab_sidebar::move_targets(&keys, &this.sidebar_groups, index)
-        });
-        let in_kept_group = this
-            .tabs
-            .get(index)
-            .and_then(|t| t.group.get())
-            .is_some_and(|g| this.sidebar_groups.contains(g));
         let tab_count = this.tabs.len();
         let cwd = this.tab_cwd_text(index, window, cx);
         let has_cwd = cwd.is_some();
@@ -1731,73 +1240,6 @@ impl Tty7App {
             );
         }
 
-        // Where this tab sits, and where it could be put instead: every group
-        // the sidebar draws, auto ones included, behind a submenu — a sidebar
-        // grouping by repo can hold dozens, far too many to lay out flat.
-        //
-        // An auto group's membership is its tabs' cwds, so a tab can only be
-        // put in one by keeping the group: picking it pins the group (as its
-        // header's pin does) and the tab with it. Remove from Group, offered
-        // only for a tab kept in a group, hands it back to auto grouping.
-        //
-        // Offered only with the tabs in the sidebar — a group is something the
-        // sidebar draws, and "move to group" from the top tab bar would name
-        // something the user cannot see.
-        if let Some(targets) = move_targets {
-            let app = app.clone();
-            menu = menu.separator().submenu(
-                t(L10nKey::SidebarMoveToGroup),
-                window,
-                cx,
-                move |sub, _window, _cx| {
-                    // A left check makes every row of the menu reserve a
-                    // check column, so the whole submenu sat one icon's
-                    // width right of the tab menu beside it. On the right,
-                    // its labels line up with the parent's.
-                    let mut sub = sub.check_side(Side::Right);
-                    for (i, target) in targets.iter().enumerate() {
-                        // Pinned groups, then the auto ones, as the divider
-                        // splits them in the sidebar.
-                        if i > 0 && targets[i - 1].key.is_pinned() && !target.key.is_pinned() {
-                            sub = sub.separator();
-                        }
-                        let mut item =
-                            PopupMenuItem::new(target.name.clone()).checked(target.checked);
-                        if !target.checked {
-                            let app = app.clone();
-                            let key = target.key.clone();
-                            item = item.on_click(move |_, _window, cx| {
-                                let _ = app.update(cx, |this, cx| {
-                                    this.move_tab_to(index, key.clone(), cx)
-                                });
-                            });
-                        }
-                        sub = sub.item(item);
-                    }
-                    if !targets.is_empty() {
-                        sub = sub.separator();
-                    }
-                    let remove = app.clone();
-                    let new = app.clone();
-                    sub.item(
-                        PopupMenuItem::new(t(L10nKey::SidebarRemoveFromGroup))
-                            .disabled(!in_kept_group)
-                            .on_click(move |_, _window, cx| {
-                                let _ = remove
-                                    .update(cx, |this, cx| this.set_tab_group(index, None, cx));
-                            }),
-                    )
-                    .item(
-                        PopupMenuItem::new(t(L10nKey::SidebarNewGroup)).on_click(
-                            move |_, window, cx| {
-                                let _ = new
-                                    .update(cx, |this, cx| this.new_tab_group(index, window, cx));
-                            },
-                        ),
-                    )
-                },
-            );
-        }
         // Read again: the submenu above needed `cx` mutably.
         let this = entity.read(cx);
 
@@ -1903,7 +1345,6 @@ impl Tty7App {
 
     pub(crate) fn tab_strip(
         &self,
-        show_chips: bool,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
@@ -1999,9 +1440,6 @@ impl Tty7App {
         let display = visible_chips(&display, active, f32::from(chips_avail));
 
         for i in display {
-            if !show_chips {
-                break;
-            }
             let dragged = preview.as_ref().is_some_and(|p| p.from == i);
             let tab = &self.tabs[i];
             let is_active = i == active;
@@ -2240,63 +1678,13 @@ impl Tty7App {
             .flex_shrink_0()
             .child(self.new_tab_button("tab-add", cx));
 
-        // Same bargain the rail's own tiles keep when the Appearance switch is
-        // on: present in the layout, painted only while the pointer is on the
-        // bar. The New Tab button that trails the chips is left alone — it is
-        // part of the row of tabs, not of the window's chrome.
+        // The auto-hide switch covers the window's chrome tiles only: they
+        // stay present in the layout, painted only while the pointer is on
+        // the bar. The New Tab button that trails the chips is left alone —
+        // it is part of the row of tabs, not of the window's chrome.
         let auto_hide_chrome = cx.global::<Config>().auto_hide_titlebar_buttons;
         let strip_chrome_shown =
             crate::ui::app::titlebar_chrome_shown(auto_hide_chrome, self.strip_chrome_hover.get());
-        let rail_collapsed = !show_chips && !self.left_panel_open(cx);
-        let left_group = rail_collapsed.then(|| {
-            h_flex()
-                .flex_shrink_0()
-                .items_center()
-                .gap(px(2.))
-                .ml(px(crate::ui::app::title_bar_hug_offset()))
-                .when_some(crate::ui::app::window_mark(), |group, mark| {
-                    group.child(
-                        div()
-                            .flex_shrink_0()
-                            .pl(px(crate::ui::app::CONTENT_INSET
-                                - crate::ui::app::tile_trailing_inset()))
-                            .pr(px(4.))
-                            .child(mark),
-                    )
-                })
-                // The logo above stays put: it is the window's mark, not a
-                // control, and a window that loses its identity when nobody is
-                // pointing at it reads as a different window.
-                .child(
-                    crate::ui::app::resting_chrome(
-                        div().occlude().flex_shrink_0(),
-                        strip_chrome_shown,
-                    )
-                    .child(self.new_tab_button("titlebar-add-collapsed", cx)),
-                )
-                .child(
-                    crate::ui::app::resting_chrome(
-                        div().occlude().flex_shrink_0(),
-                        strip_chrome_shown,
-                    )
-                    .child(
-                        chrome_tile(
-                            Button::new("titlebar-expand-sidebar")
-                                .icon(Icon::empty().path("icons/panel-left-collapsed.svg")),
-                            false,
-                            cx,
-                        )
-                        .rounded_lg()
-                        .accessible_label(t(L10nKey::TabTooltipShowSidebar))
-                        .tooltip_element(chord_tooltip(
-                            t(L10nKey::TabTooltipShowSidebar),
-                            "ToggleLeftPanel",
-                            cx,
-                        ))
-                        .on_click(cx.listener(|this, _, _window, cx| this.toggle_left_panel(cx))),
-                    ),
-                )
-        });
 
         // macOS places these controls in the open panel's own title bar, and
         // drops them while a docked document holds the right edge.
@@ -2311,108 +1699,16 @@ impl Tty7App {
                 .child(self.window_chrome(cx))
         });
 
-        // With the tabs in the rail, the middle of the bar over the terminal
-        // is the way into Search Everywhere: a field-shaped button, centred,
-        // that opens the search where it stands. The rail beside it already
-        // names every tab, so the bar has no title of its own to repeat. The
-        // box alone takes the pointer; the rest of the bar still drags.
-        //
-        // Centred over the terminal column, not the bar: see `search_band`.
-        // Off macOS the bar spans the workspace while a document or the detail
-        // panel is docked, and centred on all of it the box landed under the
-        // document's hoisted header, which has no fill to hide it.
-        let docked_right = document_w
-            + match self.right_panel_open(cx) {
-                true => self.right_panel_px(window, cx),
-                false => 0.,
-            };
-        let band = search_band(
-            cfg!(target_os = "macos"),
-            title_bar_strip_lead(window.is_fullscreen(), window.rem_size().as_f32()),
-            docked_right,
-            controls_w,
-            rail_collapsed.then(collapsed_rail_group_w),
-            (strip_chrome && docked_right <= 0.).then(trailing_chrome_tiles_w),
-        );
-        let centre_search = (!show_chips).then(|| {
-            // The chord as text, not caps: a cap's fill is this box's own
-            // grey, so on it a cap is only a gap between two letters.
-            let chord = crate::ui::keymap::effective_key("TogglePalette", cx)
-                .map(|spec| crate::ui::keymap::key_tokens(&spec).join(""));
-            // Two equal springs either side keep the box centred; each stops
-            // at the band's `clear`, and past that it is the box that gives.
-            let spring = || div().flex_1().min_w(px(band.clear));
-            div()
-                .absolute()
-                .top_0()
-                .bottom_0()
-                .left(px(band.left))
-                .right(px(band.right))
-                .flex()
-                .items_center()
-                .child(spring())
-                .child(
-                    h_flex()
-                        .id("titlebar-search")
-                        .occlude()
-                        .w(px(TITLEBAR_SEARCH_W))
-                        .min_w_0()
-                        // Enough of the bar that the label and its chord still
-                        // fit with a document docked beside the terminal; at a
-                        // half it read `Search Everywhe…` in exactly the
-                        // layout people search from most.
-                        .max_w(gpui::relative(0.6))
-                        .h(px(TITLEBAR_SEARCH_H))
-                        .items_center()
-                        .gap(px(7.))
-                        .pl(px(10.))
-                        .pr(px(10.))
-                        .rounded(px(7.))
-                        // The left rail's fill (`Surfaces::rail`, #f5f5f3 /
-                        // #1e1e20 on the default pair) — not `sidebar`, which
-                        // is the window's own fill and vanished into the bar.
-                        .bg(gpui::rgb(
-                            cx.global::<crate::ui::presets::Surfaces>().rail.base,
-                        ))
-                        .cursor_pointer()
-                        .text_size(window.rem_size() * 0.8125)
-                        .text_color(cx.theme().muted_foreground)
-                        .hover(|s| s.text_color(cx.theme().foreground))
-                        .child(Icon::new(IconName::Search).size(px(12.)).flex_shrink_0())
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .truncate()
-                                .child(t(L10nKey::AppMenuSearchEverywhere)),
-                        )
-                        .when_some(chord, |row, chord| {
-                            row.child(div().flex_shrink_0().child(chord))
-                        })
-                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                        .on_click(
-                            cx.listener(|this, _, window, cx| match this.search.is_some() {
-                                true => this.close_search(window, cx),
-                                false => this.open_search(SearchTab::All, "", window, cx),
-                            }),
-                        ),
-                )
-                .child(spring())
-        });
-
         h_flex()
             .id("tab-strip")
             .relative()
             .items_center()
             .gap_1p5()
-            .when(show_chips, |this| this.w(strip_w))
-            .when(!show_chips, |this| this.w_full())
+            .w(strip_w)
             .pl_0()
             .min_w_0()
-            .when_some(centre_search, |this, search| this.child(search))
-            .when_some(left_group, |this, g| this.child(g))
             .child(chips)
-            .when(show_chips, move |this| this.child(add_button))
+            .child(add_button)
             .child(div().flex_1().min_w(px(GRAB_HANDLE_W)))
             .when_some(right_chrome, |this, chrome| match chrome_band_w {
                 Some(w) => this.child(
@@ -2653,7 +1949,6 @@ mod ssh_host_row_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ui::theme::TRAFFIC_LIGHTS_LEAD;
     use gpui::TestAppContext;
     use std::path::Path;
     use unicode_segmentation::UnicodeSegmentation;
@@ -2663,16 +1958,10 @@ mod tests {
     /// box the context menu opens.
     #[gpui::test]
     fn double_clicking_a_chip_renames_its_tab(cx: &mut TestAppContext) {
-        use crate::core::config::{Config, TabBarPosition};
         use crate::ui::app::test_window::{double_click, harness_with_tabs};
         use gpui::Focusable;
 
         let (app, mut vcx, _streams) = harness_with_tabs(cx, 2);
-        vcx.update(|_, cx| {
-            let mut cfg = cx.global::<Config>().clone();
-            cfg.tab_bar_position = TabBarPosition::Top;
-            cx.set_global(cfg);
-        });
         vcx.simulate_resize(gpui::size(px(1200.), px(800.)));
         app.update(&mut vcx, |_, cx| cx.notify());
         vcx.run_until_parked();
@@ -2712,75 +2001,6 @@ mod tests {
         // maximized/tiled CSD window): the strip keeps the width it always had.
         let bare = strip_width(px(1200.), Edges::all(px(0.)), lead + controls, 140.);
         assert_eq!(bare, px(1200. - lead - controls));
-    }
-
-    /// Where a band lands in the terminal column, for a strip that starts
-    /// `lead` in and ends `strip_end` from the column's left edge.
-    fn band_in_column(band: SearchBand, lead: f32, strip_end: f32) -> (f32, f32) {
-        (lead + band.left, strip_end - band.right)
-    }
-
-    /// #1033, with the reporter's window: 1946pt wide, the rail collapsed.
-    /// The strip started 80pt in, after the traffic lights, and centred on it
-    /// the box sat at 1013 — 40pt right of the window's middle at 973.
-    #[test]
-    fn with_the_rail_collapsed_on_macos_the_search_box_centres_on_the_window() {
-        let (w, lead) = (1946., TRAFFIC_LIGHTS_LEAD);
-        let band = search_band(true, lead, 0., 0., Some(58.), Some(49.));
-        let (l, r) = band_in_column(band, lead, w);
-        assert_eq!((l, r), (0., w));
-        assert_eq!((l + r) / 2., 973.);
-        // Clear of the traffic lights and the two tiles after them, at both
-        // ends so that clearing them does not pull the box off centre.
-        assert_eq!(band.clear, lead + 58. + TITLEBAR_SEARCH_CLEAR_GAP);
-    }
-
-    /// With the rail open, the title bar sits in the terminal column but
-    /// still leaves the traffic lights' lead before the strip, over nothing
-    /// — the lights are over the rail. The band reaches back over that too,
-    /// and centres on the column.
-    #[test]
-    fn with_the_rail_open_on_macos_the_search_box_centres_on_the_terminal_column() {
-        let (column, lead) = (1200., TRAFFIC_LIGHTS_LEAD);
-        let band = search_band(true, lead, 0., 0., None, Some(49.));
-        assert_eq!(band_in_column(band, lead, column), (0., column));
-        assert_eq!(band.clear, 49. + TITLEBAR_SEARCH_CLEAR_GAP);
-
-        // A docked panel on macOS is beside the column, not under its bar:
-        // nothing to subtract from the strip's end.
-        let docked = search_band(true, lead, 360., 0., None, None);
-        assert_eq!(band_in_column(docked, lead, column), (0., column));
-        assert_eq!(docked.clear, 0.);
-    }
-
-    /// Fullscreen keeps the traffic lights' lead and adds the bar's own inset.
-    #[test]
-    fn fullscreen_on_macos_reaches_back_over_the_bars_extra_inset_as_well() {
-        let lead = TRAFFIC_LIGHTS_LEAD + 12.;
-        let band = search_band(true, lead, 0., 0., Some(58.), Some(49.));
-        assert_eq!(band_in_column(band, lead, 1440.), (0., 1440.));
-    }
-
-    /// Off macOS the bar spans the docked columns and stops short of the
-    /// window buttons; the band ends where the terminal column does, as it
-    /// always has, and now starts where it does too.
-    #[test]
-    fn off_macos_the_band_is_the_terminal_column_beside_a_docked_panel() {
-        let (w, lead, controls, panel) = (1600., 12., 102., 360.);
-        let strip_end = w - controls;
-        let band = search_band(false, lead, panel, controls, None, None);
-        assert_eq!(band.right, panel - controls);
-        assert_eq!(band_in_column(band, lead, strip_end), (0., w - panel));
-
-        // Nothing docked: the band runs to the end of the strip, short of
-        // the window buttons, and keeps clear of the tiles standing there.
-        let bare = search_band(false, lead, 0., controls, None, Some(38.));
-        assert_eq!(band_in_column(bare, lead, strip_end), (0., strip_end));
-        assert_eq!(bare.clear, 38. + TITLEBAR_SEARCH_CLEAR_GAP);
-
-        // A panel narrower than the buttons leaves no room to take off.
-        let thin = search_band(false, lead, 80., controls, None, None);
-        assert_eq!(thin.right, 0.);
     }
 
     /// Most of these tests are about where a title is *cut*, not about what
@@ -2923,229 +2143,6 @@ mod tests {
         assert!(out.ends_with('…'));
     }
 
-    /// `TestAppContext` shapes through gpui's `NoopTextSystem`, where every
-    /// glyph is exactly one em — weight-agnostic and, more to the point,
-    /// CJK-agnostic. That keeps these tests identical on all three CI targets,
-    /// but it also means they cannot speak to the proportional and mixed-script
-    /// widths the elision exists for: what they pin is the contract — which
-    /// parts of a label must survive, and that the result fits its budget.
-    fn elide_setup(cx: &mut TestAppContext) -> (gpui::WindowTextSystem, gpui::Font, f32) {
-        let size = 14.;
-        (
-            gpui::WindowTextSystem::new(cx.text_system().clone()),
-            gpui::Font::default(),
-            size,
-        )
-    }
-
-    #[gpui::test]
-    fn elide_path_fits_shallow_paths_untouched(cx: &mut TestAppContext) {
-        let (ts, font, size) = elide_setup(cx);
-        let path = "~/tty7";
-        let max = measure_text(&ts, &font, size, path) + 1.;
-        assert_eq!(elide_path_keep_tail(&ts, &font, size, path, max), "~/tty7");
-    }
-
-    #[gpui::test]
-    fn elide_path_shows_the_whole_deep_path_when_the_budget_allows(cx: &mut TestAppContext) {
-        let (ts, font, size) = elide_setup(cx);
-        // A wide sidebar must not elide a deep path: only the width may
-        // decide, never a fixed segment cap.
-        let path = "E:/work/toolbox/crates/tty7-core/src/client";
-        let max = measure_text(&ts, &font, size, path) + 1.;
-        assert_eq!(elide_path_keep_tail(&ts, &font, size, path, max), path);
-    }
-
-    #[gpui::test]
-    fn elide_path_keeps_drive_tail_and_budget(cx: &mut TestAppContext) {
-        let (ts, font, size) = elide_setup(cx);
-        let path = "E:/work/toolbox/src/ui/tab_sidebar.rs";
-        let max = 200.;
-        assert!(
-            measure_text(&ts, &font, size, path) > max,
-            "the fixture has to be wider than the budget to exercise elision"
-        );
-        let out = elide_path_keep_tail(&ts, &font, size, path, max);
-        assert!(out.starts_with("E:/…/"), "drive letter survives: {out}");
-        assert!(
-            out.ends_with("tab_sidebar.rs"),
-            "the file name always survives: {out}"
-        );
-        assert!(
-            measure_text(&ts, &font, size, &out) <= max,
-            "the elided label fits the budget"
-        );
-    }
-
-    #[gpui::test]
-    fn elide_path_keeps_tilde_and_leading_slash(cx: &mut TestAppContext) {
-        let (ts, font, size) = elide_setup(cx);
-        let home = "~/projects/toolbox/src/ui/tab_sidebar.rs";
-        assert!(
-            measure_text(&ts, &font, size, home) > 200.,
-            "the fixture has to be wider than the budget to exercise elision"
-        );
-        let out = elide_path_keep_tail(&ts, &font, size, home, 200.);
-        assert!(out.starts_with("~/…/"), "tilde root survives: {out}");
-        assert!(out.ends_with("tab_sidebar.rs"));
-
-        let abs = "/usr/local/share/man/man1/git.1";
-        assert!(
-            measure_text(&ts, &font, size, abs) > 120.,
-            "the fixture has to be wider than the budget to exercise elision"
-        );
-        let out = elide_path_keep_tail(&ts, &font, size, abs, 120.);
-        assert!(out.starts_with("/…/"), "absolute root survives: {out}");
-        assert!(out.ends_with("git.1"));
-    }
-
-    #[gpui::test]
-    fn elide_path_tears_only_the_last_segment_as_a_last_resort(cx: &mut TestAppContext) {
-        let (ts, font, size) = elide_setup(cx);
-        let path = "E:/supercalifragilisticexpialidocious";
-        let max = 60.;
-        assert!(measure_text(&ts, &font, size, path) > max);
-        let out = elide_path_keep_tail(&ts, &font, size, path, max);
-        assert!(out.starts_with('…'), "a torn segment reads as torn: {out}");
-        assert!(
-            out.chars().nth(1) != Some('/'),
-            "no slash after a torn segment: {out}"
-        );
-        assert!(out.ends_with('s'), "the word's tail survives: {out}");
-        assert!(measure_text(&ts, &font, size, &out) <= max);
-    }
-
-    #[gpui::test]
-    fn elide_edges_keeps_both_ends_of_a_branch(cx: &mut TestAppContext) {
-        let (ts, font, size) = elide_setup(cx);
-        let branch = "window-transparency-backdrop";
-        let max = 140.;
-        assert!(measure_text(&ts, &font, size, branch) > max);
-        let out = elide_keep_edges(&ts, &font, size, branch, max);
-        assert!(out.starts_with("window-"), "head survives: {out}");
-        assert!(out.ends_with("backdrop"), "tail survives: {out}");
-        assert!(out.contains('…'));
-        assert!(measure_text(&ts, &font, size, &out) <= max);
-        assert!(out.chars().count() < branch.chars().count());
-    }
-
-    #[gpui::test]
-    fn elide_edges_leaves_short_branches_alone(cx: &mut TestAppContext) {
-        let (ts, font, size) = elide_setup(cx);
-        let branch = "main";
-        let max = measure_text(&ts, &font, size, branch) + 1.;
-        assert_eq!(elide_keep_edges(&ts, &font, size, branch, max), "main");
-    }
-
-    #[gpui::test]
-    fn elide_edges_falls_back_to_a_tail_sliver_when_the_head_cannot_fit(cx: &mut TestAppContext) {
-        let (ts, font, size) = elide_setup(cx);
-        let branch = "window-transparency-backdrop";
-        let out = elide_keep_edges(&ts, &font, size, branch, 30.);
-        assert!(out.starts_with('…'));
-        assert!(measure_text(&ts, &font, size, &out) <= 30.);
-    }
-
-    #[gpui::test]
-    fn elide_path_cuts_windows_backslash_paths_on_segments(cx: &mut TestAppContext) {
-        let (ts, font, size) = elide_setup(cx);
-        let path = r"C:\Users\dev\AppData\Local\Temp\verify-build";
-        let max = 200.;
-        assert!(measure_text(&ts, &font, size, path) > max);
-        let out = elide_path_keep_tail(&ts, &font, size, path, max);
-        assert!(out.starts_with(r"C:\…\"), "drive letter survives: {out}");
-        assert!(
-            out.ends_with("verify-build"),
-            "the leaf segment survives: {out}"
-        );
-        assert!(measure_text(&ts, &font, size, &out) <= max);
-    }
-
-    /// One tab must not spell its location two ways depending on how wide the
-    /// sidebar happens to be.
-    #[gpui::test]
-    fn elide_path_keeps_the_separator_the_path_arrived_with(cx: &mut TestAppContext) {
-        let (ts, font, size) = elide_setup(cx);
-        let windows = r"C:\Users\dev\projects\toolbox\src\ui\app.rs";
-        let wide = measure_text(&ts, &font, size, windows) + 1.;
-        assert_eq!(
-            elide_path_keep_tail(&ts, &font, size, windows, wide),
-            windows,
-            "a path that fits is left exactly as it arrived"
-        );
-        let out = elide_path_keep_tail(&ts, &font, size, windows, 120.);
-        assert!(!out.contains('/'), "no forward slash creeps in: {out}");
-
-        let unix = "/home/dev/projects/toolbox/src/ui/app.rs";
-        let out = elide_path_keep_tail(&ts, &font, size, unix, 120.);
-        assert!(!out.contains('\\'), "no backslash creeps in: {out}");
-    }
-
-    /// A branch with no `-`, `_`, `/` or `.` in reach used to lose its head
-    /// entirely, which is the one thing this function promises not to do.
-    #[gpui::test]
-    fn elide_edges_keeps_a_head_on_a_separatorless_token(cx: &mut TestAppContext) {
-        let (ts, font, size) = elide_setup(cx);
-        let branch = "verylongbranchnamewithoutseps";
-        for max in [60., 80., 100., 120.] {
-            let out = elide_keep_edges(&ts, &font, size, branch, max);
-            assert!(
-                out.starts_with('v'),
-                "head survives at {max}px: {out}",
-                max = max
-            );
-            assert!(out.ends_with('s'), "tail survives at {max}px: {out}");
-            assert!(measure_text(&ts, &font, size, &out) <= max);
-        }
-    }
-
-    /// A head that fits but leaves nothing behind the ellipsis says less than
-    /// a shorter head that keeps the identifying tail.
-    #[gpui::test]
-    fn elide_edges_gives_up_head_room_to_keep_a_tail(cx: &mut TestAppContext) {
-        let (ts, font, size) = elide_setup(cx);
-        let branch = "feature/some-really-long-thing";
-        let max = 80.;
-        assert!(measure_text(&ts, &font, size, branch) > max);
-        let out = elide_keep_edges(&ts, &font, size, branch, max);
-        assert!(
-            !out.ends_with('…'),
-            "the tail is never traded away for a longer head: {out}"
-        );
-        assert!(out.ends_with('g'), "the identifying tail survives: {out}");
-        assert!(measure_text(&ts, &font, size, &out) <= max);
-    }
-
-    /// The sidebar title is not always a path. `elide_label` has to notice,
-    /// because the path rule drops the head — and for a command line or a name
-    /// the user typed, the head is the part that names it.
-    #[gpui::test]
-    fn elide_label_keeps_the_head_of_a_non_path(cx: &mut TestAppContext) {
-        let (ts, font, size) = elide_setup(cx);
-        for text in ["Backend server logs", "npm run dev -- --watch"] {
-            let max = 90.;
-            assert!(measure_text(&ts, &font, size, text) > max);
-            let out = elide_label(&ts, &font, size, text, max);
-            let first = text.chars().next().unwrap();
-            assert!(
-                out.starts_with(first),
-                "a non-path keeps its head: {out} (from {text})"
-            );
-            assert!(measure_text(&ts, &font, size, &out) <= max);
-        }
-    }
-
-    /// …while a path still gets the tail-first treatment through the same
-    /// entry point.
-    #[gpui::test]
-    fn elide_label_still_keeps_the_tail_of_a_path(cx: &mut TestAppContext) {
-        let (ts, font, size) = elide_setup(cx);
-        let path = "~/projects/toolbox/src/ui/tab_sidebar.rs";
-        let out = elide_label(&ts, &font, size, path, 200.);
-        assert!(out.starts_with("~/…/"), "root survives: {out}");
-        assert!(out.ends_with("tab_sidebar.rs"), "leaf survives: {out}");
-    }
-
     #[test]
     fn short_title_cuts_windows_paths_on_backslashes() {
         assert_eq!(
@@ -3166,88 +2163,6 @@ mod tests {
         (0..=clusters.len())
             .map(|n| clusters[..n].concat())
             .collect()
-    }
-
-    fn cluster_suffixes(text: &str) -> Vec<String> {
-        let clusters: Vec<&str> = text.graphemes(true).collect();
-        (0..=clusters.len())
-            .map(|n| clusters[clusters.len() - n..].concat())
-            .collect()
-    }
-
-    /// An elision may only drop whole grapheme clusters, so whatever survives
-    /// on either side of the ellipsis has to be a cluster-aligned prefix and
-    /// suffix of what went in. Slicing by `char` instead passes every width
-    /// check and still tears `👨‍👩‍👧` into a dangling joiner, strips the
-    /// variation selector off `❤️`, or leaves half of `🇨🇳` to render as a
-    /// bare letter.
-    #[track_caller]
-    fn assert_cut_on_cluster_boundaries(input: &str, out: &str, max: f32) {
-        let Some((head, tail)) = out.split_once('…') else {
-            assert_eq!(out, input, "an unelided label comes back verbatim");
-            return;
-        };
-        assert!(
-            cluster_prefixes(input).iter().any(|p| p == head),
-            "head {head:?} is not a cluster-aligned prefix of {input:?} (@{max}px)"
-        );
-        assert!(
-            cluster_suffixes(input).iter().any(|s| s == tail),
-            "tail {tail:?} is not a cluster-aligned suffix of {input:?} (@{max}px)"
-        );
-    }
-
-    /// Fixtures whose clusters are wider than one `char`, placed so that a
-    /// `char`-indexed cut lands inside one at some width.
-    const CLUSTER_FIXTURES: [&str; 7] = [
-        "ab\u{1F468}\u{200d}\u{1F469}\u{200d}\u{1F467}cdefghijklmnop",
-        "release-notes-final-ab\u{1F468}\u{200d}\u{1F469}\u{200d}\u{1F467}",
-        "abcdef\u{2764}\u{fe0f}ghijklmnopqr",
-        "long-branch-name-x\u{2764}\u{fe0f}",
-        "abcdef\u{1F1E8}\u{1F1F3}ghijklmnopqr",
-        "abcde\u{301}fghijklmnopqrst",
-        "review-\u{1F44D}\u{1F3FD}-approved-changes",
-    ];
-
-    #[gpui::test]
-    fn elide_edges_cuts_only_on_cluster_boundaries(cx: &mut TestAppContext) {
-        let (ts, font, size) = elide_setup(cx);
-        for text in CLUSTER_FIXTURES {
-            let mut max = 30.;
-            while max <= 200. {
-                let out = elide_keep_edges(&ts, &font, size, text, max);
-                assert_cut_on_cluster_boundaries(text, &out, max);
-                assert!(
-                    measure_text(&ts, &font, size, &out) <= max,
-                    "{out:?} still has to fit its budget (@{max}px)"
-                );
-                max += 2.;
-            }
-        }
-    }
-
-    /// The path elision tears its last segment character by character as a
-    /// last resort; that resort has to respect clusters too.
-    #[gpui::test]
-    fn elide_path_tears_its_last_segment_on_cluster_boundaries(cx: &mut TestAppContext) {
-        let (ts, font, size) = elide_setup(cx);
-        for leaf in CLUSTER_FIXTURES {
-            let path = format!("~/projects/toolbox/{leaf}");
-            let mut max = 30.;
-            while max <= 120. {
-                let out = elide_path_keep_tail(&ts, &font, size, &path, max);
-                // Whatever it settled on, the tail after the ellipsis has to
-                // be cluster-aligned against the path it came from.
-                if let Some((_, tail)) = out.split_once('…') {
-                    let tail = tail.trim_start_matches('/');
-                    assert!(
-                        cluster_suffixes(&path).iter().any(|s| s == tail),
-                        "tail {tail:?} is not a cluster-aligned suffix of {path:?} (@{max}px)"
-                    );
-                }
-                max += 2.;
-            }
-        }
     }
 
     /// `short_title`'s 40-glyph clamp is the other `char`-indexed cut.

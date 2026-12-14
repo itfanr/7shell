@@ -451,7 +451,7 @@ impl Tty7App {
                         )
                         .w(px(crate::ui::tab_strip::MIN_TARGET))
                         .h(px(crate::ui::tab_strip::MIN_TARGET))
-                        .rounded(px(crate::ui::tab_strip::RAIL_TILE_RADIUS))
+                        .rounded(px(crate::ui::tab_strip::DOC_TILE_RADIUS))
                         .tooltip(t(L10nKey::ForwardTooltipRemove))
                         .on_click(cx.listener(
                             move |this, _, _window, cx| {

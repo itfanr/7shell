@@ -43,7 +43,6 @@ pub mod sftp_host;
 pub mod ssh_connect;
 pub mod ssh_prompt;
 pub mod switcher;
-pub mod tab_sidebar;
 pub mod tab_strip;
 pub mod theme;
 pub mod tray;

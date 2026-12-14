@@ -243,7 +243,7 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsDimInactivePanesDesc => "在分屏中淡化未聚焦的窗格，让活动窗格更突出。",
         L10nKey::SettingsAutoHideTitlebarButtons => "悬停时显示标题栏按钮",
         L10nKey::SettingsAutoHideTitlebarButtonsDesc => {
-            "新标签页、侧栏开关等按钮平时隐藏，鼠标移到标题栏上才出现。"
+            "新标签页、面板开关等按钮平时隐藏，鼠标移到标题栏上才出现。"
         }
         L10nKey::SettingsOpenThemesFolder => "打开主题文件夹",
         L10nKey::SettingsChangeThemeImage => "更改…",
@@ -444,12 +444,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::ConfirmCloseNever => "从不",
         L10nKey::ConfirmCloseWhenBusy => "有程序在运行时",
         L10nKey::ConfirmCloseAlways => "总是",
-        L10nKey::SettingsTabBarPosition => "标签栏位置",
-        L10nKey::SettingsTabBarPositionDesc => "将标签页显示为顶部横向条或左侧垂直侧栏。",
-        L10nKey::SettingsSidebarGrouping => "自动分组",
-        L10nKey::SettingsSidebarGroupingDesc => {
-            "未固定的标签页按 git 仓库分组，SSH 标签页按主机分组。"
-        }
         L10nKey::DocumentDock => "停靠在终端旁",
         L10nKey::DocumentFill => "铺满窗口",
         L10nKey::SettingsNotifications => "通知",
@@ -466,8 +460,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsStartupFullscreen => "全屏",
         L10nKey::SettingsAfterCurrent => "当前之后",
         L10nKey::SettingsAtEnd => "末尾",
-        L10nKey::SettingsTop => "顶部",
-        L10nKey::SettingsLeft => "左侧",
         L10nKey::SettingsPrefix => "前缀",
         L10nKey::SettingsKeybindingsIntroDesc => {
             "点击快捷键后按新按键，连按可组成序列（如 Ctrl-B X）。Esc 取消，Backspace 清除。"
@@ -604,7 +596,7 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
             "调暗 非活动窗格 淡化 未聚焦 分屏 高亮 active dimming pane focus"
         }
         L10nKey::SettingsSearchAutoHideTitlebarButtonsKeywords => {
-            "自动隐藏 标题栏 按钮 悬停 鼠标 简洁 新标签页 侧栏 auto hide title bar buttons hover"
+            "自动隐藏 标题栏 按钮 悬停 鼠标 简洁 新标签页 auto hide title bar buttons hover"
         }
         L10nKey::SettingsSearchFocusFollowsMouseKeywords => {
             "焦点跟随鼠标 悬停 激活 窗格 focus follows mouse hover activate pane"
@@ -698,9 +690,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsSearchShowTrayIconKeywords => {
             "显示托盘图标 托盘 菜单栏 状态 图标 show tray icon menu bar status"
         }
-        L10nKey::SettingsSearchSidebarGroupingKeywords => {
-            "自动分组 标签页 分组 仓库 git ssh 主机 固定 未分组 侧栏 sidebar auto grouping tabs repo repository pinned pin host ungrouped"
-        }
         L10nKey::SettingsSearchSmartSelectionKeywords => {
             "智能选择 双击 选择 单词 URL 路径 邮箱 括号 smart selection double click"
         }
@@ -715,9 +704,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         }
         L10nKey::SettingsSearchPromptEditorKeywords => {
             "提示符编辑器 提示符 编辑器 原生输入 行编辑 键位 快捷键 输入法 粘贴 prompt editor native shell input zle readline"
-        }
-        L10nKey::SettingsSearchTabBarPositionKeywords => {
-            "标签栏位置 标签栏 侧边栏 左侧 顶部 布局 tab bar position tabs sidebar left top"
         }
         L10nKey::SettingsSearchTabCompletionKeywords => {
             "Tab补全 补全 菜单 建议 tab completion suggestions prompt"
@@ -815,7 +801,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::FileTreeDownloadTooLarge => "超过 {limit} MB，请改用 scp 或 rsync 下载。",
         L10nKey::FileTreeContextOpen => "打开",
         L10nKey::FileTreeContextCdHere => "cd 到此处",
-        L10nKey::FileTreeContextPinAsGroup => "固定为分组",
         L10nKey::FileTreeContextInsertPath => "在终端中插入路径",
         L10nKey::FileTreeContextNewFile => "新建文件",
         L10nKey::FileTreeContextNewFolder => "新建文件夹",
@@ -1070,10 +1055,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdGroupApplication => "应用",
         L10nKey::CmdNewTab => "新标签页",
         L10nKey::CmdNewWindow => "新建窗口",
-        L10nKey::CmdNewGroup => "新建分组",
-        L10nKey::CmdNewGroupSubtitle => "在侧栏新建一个空的固定分组",
-        L10nKey::CmdOpenFolderAsGroup => "将文件夹作为分组打开…",
-        L10nKey::CmdOpenFolderAsGroupSubtitle => "固定一个文件夹；在其中打开的标签页会加入",
         L10nKey::CmdRenameTab => "重命名标签页…",
         L10nKey::CmdSplitRight => "向右分屏",
         L10nKey::CmdSplitDown => "向下分屏",
@@ -1114,13 +1095,9 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdStopWorkspaceSubtitle => "结束其 shell，保留布局",
         L10nKey::CmdDeleteWorkspace => "删除工作区…",
         L10nKey::CmdDeleteWorkspaceSubtitle => "结束其 shell，清除布局",
-        L10nKey::CmdShowLeftSidebar => "显示左侧边栏",
-        L10nKey::CmdHideLeftSidebar => "隐藏左侧边栏",
         L10nKey::CmdHideRightPanel => "隐藏右侧面板",
         L10nKey::CmdShowRightPanel => "显示右侧面板",
         L10nKey::CmdShowCodePanel => "显示代码面板",
-        L10nKey::CmdTabBarMoveToTop => "标签栏：移到顶部",
-        L10nKey::CmdTabBarMoveToLeftSidebar => "标签栏：移到左侧边栏",
         L10nKey::CmdRightPanelInfo => "右侧面板：信息",
         L10nKey::CmdRightPanelFiles => "右侧面板：文件",
         L10nKey::CmdRightPanelSearch => "右侧面板：搜索",
@@ -1188,7 +1165,7 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::AppFullscreenEntered => "已进入全屏，按 {key} 退出",
         L10nKey::AppFullscreenEnteredNoKey => "已进入全屏，窗口按钮在退出前会一直隐藏",
         L10nKey::LaunchWorkspacesLeftRunning => {
-            "只恢复了这个窗口——还有 {count} 个工作区在后台运行，可从侧边栏重新打开。"
+            "只恢复了这个窗口——还有 {count} 个工作区在后台运行，可从工作区切换器重新打开。"
         }
         L10nKey::AppSshConnectionFailed => "SSH 连接失败：{error}",
         L10nKey::AppSshReconnectFailed => "SSH 重新连接失败：{error}",
@@ -1308,10 +1285,8 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::AppMenuIncreaseFontSize => "增大字号",
         L10nKey::AppMenuDecreaseFontSize => "减小字号",
         L10nKey::AppMenuResetFontSize => "重置字号",
-        L10nKey::AppMenuLeftSidebar => "左侧边栏",
         L10nKey::AppMenuRightPanel => "右侧面板",
         L10nKey::AppMenuCodePanel => "代码面板",
-        L10nKey::AppMenuTabBarPosition => "标签栏位置",
         L10nKey::AppMenuFocusNextPane => "聚焦下一个窗格",
         L10nKey::AppMenuFocusPreviousPane => "聚焦上一个窗格",
         L10nKey::AppMenuZoomPane => "缩放窗格",
@@ -1332,8 +1307,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::NotifyCommandFinished => "命令运行完成，用时 {secs} 秒",
         L10nKey::NotifyCommandFinishedWithCommand => "{command} 已完成，用时 {secs} 秒",
         L10nKey::TabTooltipMore => "更多",
-        L10nKey::TabTooltipShowSidebar => "显示侧栏",
-        L10nKey::TabTooltipHideSidebar => "隐藏侧栏",
         L10nKey::TabTooltipHideDetailPanel => "隐藏详情面板",
         L10nKey::TabTooltipShowDetailPanel => "显示详情面板",
         L10nKey::TabTooltipZoomed => "窗格已缩放，其他窗格已隐藏",
@@ -1345,22 +1318,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::TabMenuSplitHint => "按住 {key} 可分屏打开",
         L10nKey::TabUnnamedShell => "终端 {n}",
         L10nKey::ShellDefault => "默认",
-        L10nKey::SidebarUngroupedGroup => "未分组",
-        L10nKey::SidebarMoveToGroup => "移到分组",
-        L10nKey::SidebarNewGroup => "新建分组…",
-        L10nKey::SidebarRemoveFromGroup => "移出分组",
-        L10nKey::SidebarNewGroupName => "新建分组",
-        L10nKey::SidebarRenameGroup => "重命名分组",
-        L10nKey::SidebarPinGroup => "固定分组",
-        L10nKey::SidebarUnpinGroup => "取消固定",
-        L10nKey::SidebarPinnedFolderMark => "已固定的文件夹",
-        L10nKey::SidebarPinnedGroupMark => "已固定的分组",
-        L10nKey::SidebarGroupNewTab => "新建标签页",
-        L10nKey::SidebarSetGroupFolder => "设置文件夹…",
-        L10nKey::SidebarUseCurrentTabFolder => "使用当前标签页的文件夹",
-        L10nKey::SidebarClearGroupFolder => "清除文件夹",
-        L10nKey::SidebarDeleteGroup => "删除分组",
-        L10nKey::SidebarDropToPin => "拖到此处固定",
         L10nKey::TabContextCloseTab => "关闭标签页",
         L10nKey::TerminalContextClear => "清屏",
         L10nKey::TabContextCloseTabsBelow => "关闭下方标签页",
@@ -1448,10 +1405,10 @@ pub fn translate_variant_zh(key: L10nKey, branch: &'static str) -> Option<&'stat
         (L10nKey::AppTabsNotRestored, "one") => "上次的 1 个标签页没能重新打开",
         (L10nKey::AppTabsNotRestored, "other") => "上次的 {count} 个标签页没能重新打开",
         (L10nKey::LaunchWorkspacesLeftRunning, "one") => {
-            "只恢复了这个窗口——还有 1 个工作区在后台运行，可从侧边栏重新打开。"
+            "只恢复了这个窗口——还有 1 个工作区在后台运行，可从工作区切换器重新打开。"
         }
         (L10nKey::LaunchWorkspacesLeftRunning, "other") => {
-            "只恢复了这个窗口——还有 {count} 个工作区在后台运行，可从侧边栏重新打开。"
+            "只恢复了这个窗口——还有 {count} 个工作区在后台运行，可从工作区切换器重新打开。"
         }
         (L10nKey::PanelMoreChangedFiles, "zero") => "…还有 0 个变更文件——运行 git diff 查看。",
         (L10nKey::PanelMoreChangedFiles, "one") => "…还有 1 个变更文件——运行 git diff 查看。",

@@ -730,7 +730,7 @@ mod tests {
     #[gpui::test]
     fn actions_are_filed_under_their_group_whatever_order_they_came_in(cx: &mut TestAppContext) {
         with_config(cx);
-        let late = Item::new("Late", CommandKind::NewGroup).in_group(CommandGroup::TabsPanes);
+        let late = Item::new("Late", CommandKind::RenameTab).in_group(CommandGroup::TabsPanes);
         let first = Item::new("First", CommandKind::NewTab).in_group(CommandGroup::TabsPanes);
         let app = Item::new("Quit", CommandKind::Quit).in_group(CommandGroup::Application);
         let catalog = Catalog::new(vec![app, first, late], Vec::new(), Vec::new());

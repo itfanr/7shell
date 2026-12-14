@@ -6,7 +6,6 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use crate::core::group_key::{AutoKey, GroupId, WorkspaceGroups};
 use crate::core::session::WorkspaceId;
 use crate::daemon::protocol::{NativeSshSpec, ShellSpec};
 
@@ -117,11 +116,6 @@ pub struct Workspace {
     pub tabs: Vec<Tab>,
     #[serde(default)]
     pub active_tab: Option<TabId>,
-    /// The workspace's pinned sidebar groups and which groups are folded.
-    /// Kept here, beside the tabs that point into it, so every window onto
-    /// the workspace draws the same groups in the same order.
-    #[serde(default, skip_serializing_if = "WorkspaceGroups::is_empty")]
-    pub groups: WorkspaceGroups,
     /// Tabs closed from this workspace that ⌘⇧T can still put back, oldest
     /// first (#1021).
     ///
@@ -142,7 +136,7 @@ pub struct Workspace {
 /// A tab closed from a workspace, as the machine keeps it for reopening.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ClosedTab {
-    /// The tab as it stood when it closed: its id, name, group and layout. The
+    /// The tab as it stood when it closed: its id, name and layout. The
     /// pane ids in `root` are dead by the time anyone reads this; they are the
     /// keys a reopen asks the daemon to restore each pane's screen from.
     pub tab: Tab,
@@ -186,7 +180,6 @@ impl Default for Workspace {
             last_active: unix_now(),
             tabs: Vec::new(),
             active_tab: None,
-            groups: WorkspaceGroups::default(),
             closed: Vec::new(),
         }
     }
@@ -198,20 +191,6 @@ pub struct Tab {
     pub id: TabId,
     #[serde(default)]
     pub name: Option<String>,
-    /// The pinned group this tab was put in, or `None` for one the sidebar
-    /// files by itself. Only pinned groups are stored: an auto group is
-    /// worked out from the tab's cwd every time it is drawn.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub group: Option<GroupId>,
-    /// The auto group this tab last resolved to — a hint, not a membership.
-    ///
-    /// Auto groups are worked out from a repo probe, and at launch no probe
-    /// has answered yet: without this every restored tab sat in Ungrouped
-    /// until its own came back, then jumped. The GUI draws the tab here until
-    /// the live answer lands, and the live answer always wins and rewrites
-    /// it. It never outranks `group`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub last_auto: Option<AutoKey>,
     pub root: PaneNode,
     /// The tab was put to sleep: its panes were stopped to give their memory
     /// back, and it stays in the workspace to be woken later (#762).
@@ -233,8 +212,6 @@ impl Tab {
         Tab {
             id: TabId::new(),
             name: None,
-            group: None,
-            last_auto: None,
             root: PaneNode::Leaf { pane },
             hibernated: false,
         }
@@ -476,15 +453,6 @@ pub enum LayoutDelta {
     TabMoved {
         tab: TabId,
         to: usize,
-    },
-    TabRegrouped {
-        tab: TabId,
-        group: Option<GroupId>,
-        #[serde(default)]
-        last_auto: Option<AutoKey>,
-    },
-    GroupsChanged {
-        groups: WorkspaceGroups,
     },
     TabRestructured {
         tab: Tab,
@@ -988,72 +956,6 @@ impl MachineStore {
                 pane: None,
             };
             Ok((panes, vec![(workspace, delta)]))
-        })
-    }
-
-    pub fn tab_set_group(
-        &self,
-        workspace: WorkspaceId,
-        tab: TabId,
-        group: Option<GroupId>,
-        last_auto: Option<AutoKey>,
-        origin: Option<SubscriberId>,
-    ) -> io::Result<()> {
-        self.mutate(origin, |m| {
-            let t = find_tab(m, workspace, tab)?;
-            t.group = group;
-            t.last_auto = last_auto.clone();
-            Ok((
-                (),
-                vec![(
-                    workspace,
-                    LayoutDelta::TabRegrouped {
-                        tab,
-                        group,
-                        last_auto,
-                    },
-                )],
-            ))
-        })
-    }
-
-    /// Replaces the workspace's sidebar groups whole.
-    ///
-    /// Whole rather than one verb per edit: the set is small, edited by hand,
-    /// and every edit to it — a pin, a rename, a drag that reorders — is
-    /// "this is the list now". Last writer wins, which for two windows racing
-    /// to fold the same header is the answer either of them would have given.
-    ///
-    /// A tab still pointing at a group this drops is handed back to auto
-    /// grouping here, in the same mutation, so the tree never holds a tab
-    /// filed under a group nobody can see. Each such tab is announced like any
-    /// other regroup; the client that sent the new set is left out of those
-    /// deltas as usual and has already cleared the tabs itself.
-    pub fn workspace_set_groups(
-        &self,
-        workspace: WorkspaceId,
-        groups: WorkspaceGroups,
-        origin: Option<SubscriberId>,
-    ) -> io::Result<()> {
-        self.mutate(origin, |m| {
-            let ws = find_workspace(m, workspace)?;
-            let mut deltas = Vec::new();
-            for t in &mut ws.tabs {
-                if t.group.is_some_and(|g| !groups.contains(g)) {
-                    t.group = None;
-                    deltas.push((
-                        workspace,
-                        LayoutDelta::TabRegrouped {
-                            tab: t.id,
-                            group: None,
-                            last_auto: t.last_auto.clone(),
-                        },
-                    ));
-                }
-            }
-            ws.groups = groups.clone();
-            deltas.push((workspace, LayoutDelta::GroupsChanged { groups }));
-            Ok(((), deltas))
         })
     }
 
@@ -2353,7 +2255,7 @@ mod tests {
     }
 
     #[test]
-    fn tabs_rename_move_and_regroup_in_place() {
+    fn tabs_rename_and_move_in_place() {
         let (store, _dir, ws, first) = store_with_tab();
         let second = store
             .tab_create(ws, None, seed(2, "/b"), None, None)
@@ -2362,64 +2264,11 @@ mod tests {
         store
             .tab_rename(ws, first.id, Some("build".into()), None)
             .unwrap();
-        let group = GroupId::new();
-        store
-            .tab_set_group(ws, first.id, Some(group), None, None)
-            .unwrap();
         store.tab_move(ws, first.id, 1, None).unwrap();
 
         let workspace = store.workspace(ws).unwrap();
         assert_eq!(workspace.tabs[0].id, second.id);
         assert_eq!(workspace.tabs[1].name.as_deref(), Some("build"));
-        assert_eq!(workspace.tabs[1].group, Some(group));
-    }
-
-    /// Dropping a group hands its tabs back to auto grouping in the same
-    /// mutation, and says so — a window that only heard `GroupsChanged` would
-    /// otherwise keep a tab filed under a group it can no longer draw.
-    #[test]
-    fn dropping_a_group_returns_its_tabs_to_auto_grouping() {
-        use crate::core::group_key::PinnedGroup;
-        let (store, _dir, ws, first) = store_with_tab();
-        let second = store
-            .tab_create(ws, None, seed(2, "/b"), None, None)
-            .unwrap();
-        let (keep, drop) = (PinnedGroup::label("keep"), PinnedGroup::label("drop"));
-        let groups = WorkspaceGroups {
-            pinned: vec![keep.clone(), drop.clone()],
-            ..Default::default()
-        };
-        store.workspace_set_groups(ws, groups, None).unwrap();
-        store
-            .tab_set_group(ws, first.id, Some(drop.id), None, None)
-            .unwrap();
-        store
-            .tab_set_group(ws, second.id, Some(keep.id), None, None)
-            .unwrap();
-
-        let (_sub, heard) = recorded(&store);
-        let kept = WorkspaceGroups {
-            pinned: vec![keep.clone()],
-            ..Default::default()
-        };
-        store.workspace_set_groups(ws, kept.clone(), None).unwrap();
-
-        let workspace = store.workspace(ws).unwrap();
-        assert_eq!(workspace.groups, kept);
-        assert_eq!(workspace.tabs[0].group, None, "back to auto grouping");
-        assert_eq!(workspace.tabs[1].group, Some(keep.id), "untouched");
-        let heard = heard.lock().unwrap();
-        assert_eq!(
-            heard.iter().map(|(_, d)| d.clone()).collect::<Vec<_>>(),
-            vec![
-                LayoutDelta::TabRegrouped {
-                    tab: first.id,
-                    group: None,
-                    last_auto: None,
-                },
-                LayoutDelta::GroupsChanged { groups: kept },
-            ]
-        );
     }
 
     #[test]

@@ -53,11 +53,11 @@ use super::protocol::{MAX_FRAME, read_frame, write_frame};
 /// one. A new filename is what gets them uploaded, at the price of one Update
 /// Server per host, which ends the sessions on it.
 ///
-/// v11 replaces the sidebar's hand-made groups. A tab now names a pinned group
-/// by id (`TabSetGroup` carries a `GroupId`, not a string), the groups
-/// themselves live on the workspace and move as `WorkspaceSetGroups` and
-/// `LayoutDelta::GroupsChanged`, and a v10 peer can decode none of that.
-pub const CONTROL_VERSION: u32 = 12;
+/// v13 removes the left tab sidebar along with the groups it pinned. Tabs run
+/// straight across the top strip, so `TabSetGroup`, `WorkspaceSetGroups` and
+/// `LayoutDelta::GroupsChanged` no longer exist, and a v12 peer can decode
+/// none of a session's tabs.
+pub const CONTROL_VERSION: u32 = 13;
 
 const DIALECT_MARKER: &str = "speaks control v";
 
@@ -312,19 +312,6 @@ pub enum ControlRequest {
         tab: TabId,
         to: u64,
     },
-    TabSetGroup {
-        workspace: WorkspaceId,
-        tab: TabId,
-        group: Option<crate::core::group_key::GroupId>,
-        /// The auto group the tab last resolved to — see `Tab::last_auto`.
-        #[serde(default)]
-        last_auto: Option<crate::core::group_key::AutoKey>,
-    },
-    /// The workspace's pinned sidebar groups and folds, replaced whole.
-    WorkspaceSetGroups {
-        workspace: WorkspaceId,
-        groups: crate::core::group_key::WorkspaceGroups,
-    },
     /// Put a tab to sleep or mark it awake. Going to sleep, the peer also
     /// stops every pane the tab holds, keeping each one's screen on disk for
     /// the wake to restore; waking only clears the mark, because the panes a
@@ -446,8 +433,6 @@ impl ControlRequest {
             | TabReopen { .. }
             | TabRename { .. }
             | TabMove { .. }
-            | TabSetGroup { .. }
-            | WorkspaceSetGroups { .. }
             | TabSetHibernated { .. }
             | PaneSplit { .. }
             | PaneClose { .. }

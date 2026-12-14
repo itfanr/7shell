@@ -42,7 +42,7 @@ shell — [shells you start yourself](#shells-you-start-yourself) have none.
 | Prompt begins / input begins | `OSC 133;A`, `133;B` | The [prompt layer](/terminal/prompt): suggestions, completion, multi-line editing |
 | Command submitted | `OSC 133;C` | Knowing a command is running — the busy-close warning and command-finish notifications |
 | Command finished, with exit code | `OSC 133;D` | The "finished after 42s" notification, failure marks in [history](/terminal/history) |
-| Working directory | `OSC 7` | New tabs and splits opening in the right place, the sidebar's repo grouping |
+| Working directory | `OSC 7` | New tabs and splits opening in the right place, the tab strip's labels |
 | Editing mode (vi / emacs) | `OSC 133;V` | Matching tty7's key handling to your shell's mode |
 | Window title | `OSC 0` | Tab labels. Only PowerShell is given this — zsh, bash, and fish already set a title of their own, and tty7 reads whatever they emit |
 

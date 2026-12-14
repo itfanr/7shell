@@ -3250,7 +3250,7 @@ impl Tty7App {
         // `TITLE_BAR_LEAD` is the room macOS's traffic lights need. Only a
         // header that starts at the left edge of the window has them to clear,
         // and a docked column never does.
-        let lead = if self.left_panel_open(cx) || chrome.is_dock() {
+        let lead = if chrome.is_dock() {
             crate::ui::app::CONTENT_INSET
         } else {
             crate::ui::app::TITLE_BAR_LEAD
@@ -3265,8 +3265,8 @@ impl Tty7App {
         // the text are one plane — and only as many file cells as the column
         // has room for, the rest behind a `+N` list (see `strip`).
         let (tile, glyph) = (
-            crate::ui::tab_strip::RAIL_TILE,
-            crate::ui::tab_strip::RAIL_TILE_GLYPH,
+            crate::ui::tab_strip::DOC_TILE,
+            crate::ui::tab_strip::DOC_TILE_GLYPH,
         );
         let cap = self.editor_strip_cap(chrome, cx);
         let (shown, hidden) = self
@@ -3337,7 +3337,7 @@ impl Tty7App {
                         false,
                         cx,
                     )
-                    .rounded(px(crate::ui::tab_strip::RAIL_TILE_RADIUS))
+                    .rounded(px(crate::ui::tab_strip::DOC_TILE_RADIUS))
                     .tooltip(t(L10nKey::EditorNewFile))
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.editor_new_file(window, cx);
@@ -3356,7 +3356,7 @@ impl Tty7App {
                         false,
                         cx,
                     )
-                    .rounded(px(crate::ui::tab_strip::RAIL_TILE_RADIUS))
+                    .rounded(px(crate::ui::tab_strip::DOC_TILE_RADIUS))
                     .tooltip(t(L10nKey::EditorBackToTerminal))
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.toggle_code_panel(window, cx);

@@ -650,21 +650,6 @@ fn run_request(
                 .tab_move(workspace, tab, clamp_usize(to), conn.machine_origin)?;
             (ReplyOk::Unit, Vec::new())
         }
-        ControlRequest::TabSetGroup {
-            workspace,
-            tab,
-            group,
-            last_auto,
-        } => {
-            conn.machine()?
-                .tab_set_group(workspace, tab, group, last_auto, conn.machine_origin)?;
-            (ReplyOk::Unit, Vec::new())
-        }
-        ControlRequest::WorkspaceSetGroups { workspace, groups } => {
-            conn.machine()?
-                .workspace_set_groups(workspace, groups, conn.machine_origin)?;
-            (ReplyOk::Unit, Vec::new())
-        }
         ControlRequest::TabSetHibernated {
             workspace,
             tab,

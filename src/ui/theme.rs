@@ -125,10 +125,8 @@ pub(crate) fn set_menus(cx: &mut App) {
             MenuItem::action(t(L10nKey::AppMenuDecreaseFontSize), DecreaseFontSize),
             MenuItem::action(t(L10nKey::AppMenuResetFontSize), ResetFontSize),
             MenuItem::separator(),
-            MenuItem::action(t(L10nKey::AppMenuLeftSidebar), ToggleLeftPanel),
             MenuItem::action(t(L10nKey::AppMenuRightPanel), ToggleRightPanel),
             MenuItem::action(t(L10nKey::AppMenuCodePanel), ToggleCodePanel),
-            MenuItem::action(t(L10nKey::AppMenuTabBarPosition), ToggleTabSidebar),
             MenuItem::separator(),
             MenuItem::action(t(L10nKey::CmdSshRemoteFiles), ToggleSftp),
             MenuItem::action(t(L10nKey::CmdSshPortForwarding), ShowSshForwards),
@@ -465,8 +463,8 @@ pub(crate) fn resolved_background_appearance(
 ///
 /// `Auto` never counts, even when the legacy blur toggle resolves it to
 /// `Blurred`. It is the default for every config written before this
-/// setting existed, and those windows were opaque with opaque sidebars —
-/// treating them as materials would silently turn an untouched install
+/// setting existed, and those windows were fully opaque — treating them
+/// as materials would silently turn an untouched install
 /// see-through on first launch after an update. Only an explicit pick in
 /// the backdrop dropdown opts a window into the translucent defaults.
 pub(crate) fn material_active(backdrop: WindowBackdrop, blur: bool) -> bool {
@@ -493,7 +491,7 @@ pub(crate) fn default_window_opacity(backdrop: WindowBackdrop, blur: bool) -> f3
     }
 }
 
-/// The fill for the workspace's large translucent surfaces (file sidebar,
+/// The fill for the workspace's large translucent surfaces (file tree,
 /// right panel, SFTP panel). While a material is active and the window is
 /// translucent, the surface paints on top of the already-alpha window
 /// background, so its own alpha stacks (src-over) and the material would
@@ -503,14 +501,6 @@ pub(crate) fn default_window_opacity(backdrop: WindowBackdrop, blur: bool) -> f3
 /// with it on top of the opaque settings overlay and must stay legible.
 pub(crate) fn workspace_surface_color(cx: &App) -> Hsla {
     translucent_surface(cx.theme().sidebar, cx)
-}
-
-/// The left tab rail's fill: the one tinted surface in the workspace (see
-/// `Neutrals::rail`), with the same translucency rule as
-/// [`workspace_surface_color`].
-pub(crate) fn rail_surface_color(cx: &App) -> Hsla {
-    let base: Hsla = rgb(cx.global::<presets::Surfaces>().rail.base).into();
-    translucent_surface(base, cx)
 }
 
 fn translucent_surface(base: Hsla, cx: &App) -> Hsla {
@@ -931,13 +921,13 @@ pub(crate) fn apply_theme(mut window: Option<&mut Window>, cx: &mut App) {
     t.shadow = false;
 
     let sidebar_bg = Hsla::from(rgb(m.sidebar));
-    // The current tab is a place, not an action: a neutral step of the rail's
-    // own ladder plus a heavier title, never the accent. Blue is left to the
-    // things that can be pressed.
+    // The current tab is a place, not an action: a neutral step of the
+    // sidebar's own ladder plus a heavier title, never the accent. Blue is
+    // left to the things that can be pressed.
     let sidebar_sel = rgb(surfaces.sidebar.selected);
     // `t.sidebar` stays the opaque theme token: the settings theme picker
     // paints with it on top of the (opaque) settings overlay, so diluting
-    // it would wash out that panel. The workspace sidebar/right-panel
+    // it would wash out that panel. The workspace's file-tree and panel
     // surfaces get their translucent variant at render time instead —
     // see `workspace_surface_color`.
     t.sidebar = sidebar_bg;
@@ -1278,7 +1268,7 @@ mod tests {
         use crate::core::config::WindowBackdrop;
         // Every config written before this setting existed carries `Auto`,
         // and many of them carry `window_blur: true` from the old switch.
-        // Those windows were opaque, with opaque sidebars — an update must
+        // Those windows were fully opaque — an update must
         // not silently turn them see-through, so `Auto` gets the plain 1.0
         // default no matter which way the legacy toggle points.
         for blur in [false, true] {

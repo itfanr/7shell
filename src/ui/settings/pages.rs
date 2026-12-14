@@ -1397,11 +1397,6 @@ impl Tty7App {
             NewTabPosition::AfterCurrent => 0,
             NewTabPosition::End => 1,
         };
-        let tab_bar_idx = match cfg.tab_bar_position {
-            TabBarPosition::Top => 0,
-            TabBarPosition::Left => 1,
-        };
-        let sidebar_auto_grouping = cfg.sidebar_auto_grouping;
         let confirm_idx = match cfg.confirm_close {
             ConfirmClose::Never => 0,
             ConfirmClose::WhenBusy => 1,
@@ -1441,28 +1436,6 @@ impl Tty7App {
                 );
             },
         );
-        let tab_bar = self.settings_choice(
-            "wt-tab-bar-pos",
-            &[t(L10nKey::SettingsTop), t(L10nKey::SettingsLeft)],
-            tab_bar_idx,
-            cx,
-            |this, ix, _w, cx| {
-                this.set_tab_bar_position(
-                    if ix == 0 {
-                        TabBarPosition::Top
-                    } else {
-                        TabBarPosition::Left
-                    },
-                    cx,
-                );
-            },
-        );
-        let grouping = self.settings_switch(
-            "wt-sidebar-auto-grouping",
-            sidebar_auto_grouping,
-            cx,
-            |this, on, _, cx| this.set_sidebar_auto_grouping(on, cx),
-        );
         self.settings_group(
             Some(t(L10nKey::SettingsTabs)),
             None,
@@ -1471,18 +1444,6 @@ impl Tty7App {
                     t(L10nKey::SettingsNewTabPosition),
                     t(L10nKey::SettingsNewTabPositionDesc),
                     new_tab,
-                    cx,
-                ),
-                self.settings_row(
-                    t(L10nKey::SettingsTabBarPosition),
-                    t(L10nKey::SettingsTabBarPositionDesc),
-                    tab_bar,
-                    cx,
-                ),
-                self.settings_row(
-                    t(L10nKey::SettingsSidebarGrouping),
-                    t(L10nKey::SettingsSidebarGroupingDesc),
-                    grouping,
                     cx,
                 ),
                 self.settings_row(
