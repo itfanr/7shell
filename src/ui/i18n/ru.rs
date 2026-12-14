@@ -1161,6 +1161,7 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::AppMenuSplitRight => "Разделить вправо",
         L10nKey::AppMenuSplitDown => "Разделить вниз",
         L10nKey::AppMenuRenameTab => "Переименовать вкладку…",
+        L10nKey::AppMenuDuplicateTab => "Дублировать вкладку",
         L10nKey::AppMenuCopyWorkingDirectory => "Копировать рабочую папку",
         L10nKey::AppMenuCopyPaneAddress => "Копировать адрес панели",
         L10nKey::AppMenuClosePaneTab => "Закрыть",

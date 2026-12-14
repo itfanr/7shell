@@ -1257,6 +1257,18 @@ impl Tty7App {
         // this the tab menu was the one context menu in the app that taught no
         // shortcuts — right-clicking a pane offered "Split Right ⌘D" while
         // right-clicking its tab offered a bare "Split Right".
+        // Leads the menu: duplicating is the gesture right-clicking a tab
+        // asks for most, and it has no chord, so nothing competes for the
+        // first row the eye lands on.
+        menu = menu.item(
+            PopupMenuItem::new(t(L10nKey::AppMenuDuplicateTab)).on_click({
+                let app = app.clone();
+                move |_, window, cx| {
+                    let _ = app.update(cx, |this, cx| this.duplicate_tab(index, window, cx));
+                }
+            }),
+        );
+
         menu = menu.item(
             PopupMenuItem::new(t(L10nKey::AppMenuRenameTab))
                 .action(Box::new(RenameTab))

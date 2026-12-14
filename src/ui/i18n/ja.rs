@@ -1393,6 +1393,7 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::AppMenuSplitRight => "右に分割",
         L10nKey::AppMenuSplitDown => "下に分割",
         L10nKey::AppMenuRenameTab => "タブの名前を変更…",
+        L10nKey::AppMenuDuplicateTab => "タブを複製",
         L10nKey::AppMenuCopyWorkingDirectory => "作業ディレクトリをコピー",
         L10nKey::AppMenuCopyPaneAddress => "ペインアドレスをコピー",
         L10nKey::AppMenuClosePaneTab => "閉じる",

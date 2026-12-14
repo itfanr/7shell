@@ -1364,6 +1364,7 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::AppMenuSplitRight => "Split Right",
         L10nKey::AppMenuSplitDown => "Split Down",
         L10nKey::AppMenuRenameTab => "Rename Tab…",
+        L10nKey::AppMenuDuplicateTab => "Duplicate Tab",
         L10nKey::AppMenuCopyWorkingDirectory => "Copy Working Directory",
         L10nKey::AppMenuCopyPaneAddress => "Copy Pane Address",
         L10nKey::AppMenuClosePaneTab => "Close",

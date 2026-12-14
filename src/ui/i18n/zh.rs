@@ -1265,6 +1265,7 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::AppMenuSplitRight => "向右分屏",
         L10nKey::AppMenuSplitDown => "向下分屏",
         L10nKey::AppMenuRenameTab => "重命名标签页…",
+        L10nKey::AppMenuDuplicateTab => "复制标签页",
         L10nKey::AppMenuCopyWorkingDirectory => "复制工作目录",
         L10nKey::AppMenuCopyPaneAddress => "复制面板地址",
         L10nKey::AppMenuClosePaneTab => "关闭",

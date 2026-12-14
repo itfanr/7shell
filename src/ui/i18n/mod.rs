@@ -874,6 +874,7 @@ l10n_keys! {
     AppMenuSplitRight,
     AppMenuSplitDown,
     AppMenuRenameTab,
+    AppMenuDuplicateTab,
     AppMenuCopyWorkingDirectory,
     AppMenuCopyPaneAddress,
     AppMenuClosePaneTab,
