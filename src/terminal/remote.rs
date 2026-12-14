@@ -1955,6 +1955,15 @@ impl RemoteTerminal {
             .and_then(|mut q| q.pop_front())
     }
 
+    /// Test seam: the queue is otherwise fed only by the reader thread, so a
+    /// UI test has no way to raise a banner or a prompt on a quiet pane.
+    #[cfg(test)]
+    pub(crate) fn queue_auth_prompt_for_test(&self, request_id: u64, kind: AuthPromptKind) {
+        if let Ok(mut q) = self.auth_prompts.lock() {
+            q.push_back((request_id, kind));
+        }
+    }
+
     pub fn take_auth_banner(&self) -> Option<String> {
         let mut q = self.auth_prompts.lock().ok()?;
         if matches!(q.front(), Some((_, AuthPromptKind::Banner { .. })))

@@ -19,6 +19,11 @@ use super::right_panel::{META, META_MONO, TEXT};
 /// column reads as one.
 const SHEET_W: f32 = 440.;
 
+/// How long a banner with nothing to answer stays on screen. It floats over
+/// the terminal and takes itself down; Dismiss remains for anyone who wants
+/// it gone sooner.
+const BANNER_LINGER: std::time::Duration = std::time::Duration::from_secs(10);
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct KiRow {
     pub text: String,
@@ -284,6 +289,12 @@ pub(crate) struct SshPromptState {
     request_id: u64,
     model: Option<PromptModel>,
     banners: Vec<String>,
+    /// Bumped every time the banner batch changes hands: a new collection
+    /// replaces the old one, and `clear` retires the batch outright. An
+    /// outstanding auto-dismiss timer carries the generation it was raised
+    /// for and only acts when it still matches, so a timer from one batch
+    /// never wipes a batch collected after it.
+    banners_gen: u64,
     inputs: Vec<Entity<InputState>>,
     remember: bool,
     phase: Option<SshPhase>,
@@ -299,6 +310,7 @@ impl SshPromptState {
             request_id: 0,
             model: None,
             banners: Vec::new(),
+            banners_gen: 0,
             inputs: Vec::new(),
             remember: false,
             phase: None,
@@ -312,6 +324,14 @@ impl SshPromptState {
         self.pane_id = None;
         self.request_id = 0;
         self.model = None;
+        // The banners went up with the handshake that carried them. Once the
+        // sheet's flow ends they are stale — a server banner that stays up
+        // after a successful login dims a terminal that has nothing left to
+        // ask — so they go with the sheet. The bump also retires this flow's
+        // auto-dismiss timer, keeping it from wiping banners a later connect
+        // is collecting.
+        self.banners.clear();
+        self.banners_gen += 1;
         self.inputs.clear();
         self.remember = false;
         self._subs.clear();
@@ -362,6 +382,12 @@ impl Tty7App {
             )
         };
 
+        if !banners.is_empty() {
+            // Another batch lands on the stack. The pending timer was raised
+            // for the batch before it, so the bump retires that timer; the
+            // stack below gets a fresh one covering all of it.
+            self.ssh_prompt.banners_gen += 1;
+        }
         self.ssh_prompt.banners.extend(banners);
         if phase.is_some() {
             self.ssh_prompt.phase = phase;
@@ -396,7 +422,36 @@ impl Tty7App {
             self.ssh_prompt._subs = subs;
             self.focus_ssh_sheet(window, cx);
         }
+        // Banners with nothing to answer float on their own timer; banners
+        // above a sheet belong to that sheet and go when it goes.
+        if self.ssh_prompt.model.is_none() && !self.ssh_prompt.banners.is_empty() {
+            self.start_banner_auto_dismiss(cx);
+        }
         cx.notify();
+    }
+
+    /// Banner-only overlays must not hold the window: a server that sends a
+    /// banner with a login that then succeeds on its own (key auth) used to
+    /// dim the whole window behind one card and wait out a click. The batch
+    /// takes itself down after [`BANNER_LINGER`]. The guards keep a stale
+    /// timer from acting: a sheet raised meanwhile owns the banners, and a
+    /// newer batch carries a generation this timer does not know.
+    fn start_banner_auto_dismiss(&mut self, cx: &mut Context<Self>) {
+        let batch = self.ssh_prompt.banners_gen;
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(BANNER_LINGER).await;
+            this.update(cx, |this, cx| {
+                if this.ssh_prompt.model.is_none()
+                    && this.ssh_prompt.banners_gen == batch
+                    && !this.ssh_prompt.banners.is_empty()
+                {
+                    this.ssh_prompt.banners.clear();
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// Put the keyboard on the sheet just raised: its first field, or the
@@ -496,7 +551,11 @@ impl Tty7App {
     }
 
     pub(crate) fn push_ssh_connect_error(&mut self, reason: String, cx: &mut Context<Self>) {
+        self.ssh_prompt.banners_gen += 1;
         self.ssh_prompt.banners.push(reason);
+        if self.ssh_prompt.model.is_none() {
+            self.start_banner_auto_dismiss(cx);
+        }
         cx.notify();
     }
 
@@ -624,15 +683,19 @@ impl Tty7App {
             stack = stack.child(self.render_ssh_sheet(model, cx));
         }
 
+        // A sheet is the one thing here that a stray click must not reach
+        // past — a mis-aimed click would abandon an authentication attempt
+        // mid-handshake — so it gets the scrim and reads as modal. Banners
+        // with nothing to answer float instead: no scrim, no occlusion
+        // outside the cards themselves, and the terminal behind stays
+        // usable while the batch waits out its auto-dismiss.
+        let modal = self.ssh_prompt.model.is_some();
+
         Some(
             div()
                 .absolute()
                 .inset_0()
-                // This is the one modal that must not be dismissed by a stray
-                // click — a mis-aimed click would abandon an authentication
-                // attempt mid-handshake. It gets the scrim, so it reads as
-                // modal, and Escape stays the only way out.
-                .bg(crate::ui::presets::scrim_fill(cx))
+                .when(modal, |panel| panel.bg(crate::ui::presets::scrim_fill(cx)))
                 .flex()
                 .flex_col()
                 .items_center()
@@ -1481,5 +1544,174 @@ mod focus_tests {
         window
             .update(cx, |app, _, _| assert!(app.ssh_prompt.model.is_some()))
             .unwrap();
+    }
+}
+
+#[cfg(test)]
+mod banner_gpui_tests {
+    use super::*;
+    use crate::terminal::view::quiet_test_pane;
+    use crate::ui::app::Tab;
+    use crate::ui::app::test_window::harness_with_pane;
+    use crate::ui::pane::{Pane, PaneSlot};
+    use gpui::TestAppContext;
+    use std::time::Duration;
+
+    /// One quiet local pane as the active tab, so the overlay's pane guards
+    /// have something to read. The prompts are queued straight into the
+    /// pane's terminal; a banner never had another road in.
+    fn pane_with_banner(
+        cx: &mut TestAppContext,
+        request_id: u64,
+        kinds: Vec<AuthPromptKind>,
+    ) -> (
+        gpui::Entity<Tty7App>,
+        gpui::VisualTestContext,
+        gpui::Entity<TerminalView>,
+    ) {
+        let (app, mut vcx, _stream) = harness_with_pane(cx);
+        let view = app.update_in(&mut vcx, |app, window, cx| {
+            let (view, _stream) = quiet_test_pane(7, window, cx);
+            app.tabs
+                .push(Tab::new(Pane::leaf(PaneSlot::Ready(view.clone()))));
+            app.active = 0;
+            cx.notify();
+            view
+        });
+        app.update_in(&mut vcx, |app, window, cx| {
+            view.update(cx, |view, _| {
+                for kind in kinds {
+                    view.terminal.queue_auth_prompt_for_test(request_id, kind);
+                }
+            });
+            app.on_auth_prompt_ready(view.clone(), window, cx);
+        });
+        (app, vcx, view)
+    }
+
+    /// A server banner on a login that needs no answers — key auth simply
+    /// succeeds — used to pin the whole window behind a scrimmed card and
+    /// wait out a click. The batch now takes itself down.
+    #[gpui::test]
+    fn a_banner_with_nothing_to_answer_takes_itself_down(cx: &mut TestAppContext) {
+        let (app, mut vcx, _view) = pane_with_banner(
+            cx,
+            1,
+            vec![AuthPromptKind::Banner {
+                text: "authorized access only".into(),
+            }],
+        );
+        app.update(&mut vcx, |app, _| {
+            assert_eq!(app.ssh_prompt.banners, ["authorized access only"]);
+            assert!(app.ssh_prompt.model.is_none(), "no sheet for a banner");
+        });
+        vcx.executor().advance_clock(Duration::from_secs(11));
+        vcx.background_executor.run_until_parked();
+        app.update(&mut vcx, |app, _| {
+            assert!(app.ssh_prompt.banners.is_empty())
+        });
+    }
+
+    /// ...and answering the sheet it rides on takes the banner with it: the
+    /// banner was consumed out of the queue when the sheet was raised, so
+    /// before this it survived a successful login and kept the window dimmed
+    /// until a second click.
+    #[gpui::test]
+    fn answering_the_sheet_takes_its_banner_with_it(cx: &mut TestAppContext) {
+        let (app, mut vcx, _view) = pane_with_banner(
+            cx,
+            1,
+            vec![
+                AuthPromptKind::Banner {
+                    text: "legal notice".into(),
+                },
+                AuthPromptKind::Password {
+                    user: "deploy".into(),
+                    host: "box".into(),
+                },
+            ],
+        );
+        app.update(&mut vcx, |app, _| {
+            assert_eq!(app.ssh_prompt.banners, ["legal notice"]);
+            assert!(app.ssh_prompt.model.is_some());
+        });
+        app.update_in(&mut vcx, |app, window, cx| {
+            app.submit_ssh_prompt(window, cx);
+            assert!(
+                app.ssh_prompt.banners.is_empty(),
+                "the banner goes with the sheet"
+            );
+            assert!(app.ssh_prompt.model.is_none());
+        });
+    }
+
+    /// While a sheet is up the banner belongs to it, and no clock takes it
+    /// away mid-handshake — the auto-dismiss never starts for a modal batch.
+    #[gpui::test]
+    fn a_banner_above_a_sheet_outlives_the_timer(cx: &mut TestAppContext) {
+        let (app, mut vcx, _view) = pane_with_banner(
+            cx,
+            1,
+            vec![
+                AuthPromptKind::Banner {
+                    text: "legal notice".into(),
+                },
+                AuthPromptKind::Password {
+                    user: "deploy".into(),
+                    host: "box".into(),
+                },
+            ],
+        );
+        vcx.executor().advance_clock(Duration::from_secs(30));
+        vcx.background_executor.run_until_parked();
+        app.update(&mut vcx, |app, _| {
+            assert_eq!(app.ssh_prompt.banners, ["legal notice"]);
+            assert!(app.ssh_prompt.model.is_some());
+        });
+    }
+
+    /// Two banner-only batches in a row: the first batch's timer must not
+    /// eat the second batch early, so each collection retires the batch
+    /// before it by generation.
+    #[gpui::test]
+    fn a_fresh_banner_batch_outlives_the_previous_batchs_timer(cx: &mut TestAppContext) {
+        let (app, mut vcx, view) = pane_with_banner(
+            cx,
+            1,
+            vec![AuthPromptKind::Banner {
+                text: "first notice".into(),
+            }],
+        );
+        // Halfway through the first batch's linger, a second banner lands.
+        vcx.executor().advance_clock(Duration::from_secs(5));
+        vcx.background_executor.run_until_parked();
+        app.update_in(&mut vcx, |app, window, cx| {
+            view.update(cx, |view, _| {
+                view.terminal.queue_auth_prompt_for_test(
+                    2,
+                    AuthPromptKind::Banner {
+                        text: "second notice".into(),
+                    },
+                );
+            });
+            app.on_auth_prompt_ready(view.clone(), window, cx);
+            assert_eq!(
+                app.ssh_prompt.banners,
+                ["first notice", "second notice"],
+                "batches stack"
+            );
+        });
+        // The first timer comes due now; the generation guard holds it off.
+        vcx.executor().advance_clock(Duration::from_secs(6));
+        vcx.background_executor.run_until_parked();
+        app.update(&mut vcx, |app, _| {
+            assert_eq!(app.ssh_prompt.banners, ["first notice", "second notice"]);
+        });
+        // The second batch's own timer takes the batch down.
+        vcx.executor().advance_clock(Duration::from_secs(5));
+        vcx.background_executor.run_until_parked();
+        app.update(&mut vcx, |app, _| {
+            assert!(app.ssh_prompt.banners.is_empty())
+        });
     }
 }
