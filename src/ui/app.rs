@@ -102,6 +102,25 @@ impl SpawnWhere {
     }
 }
 
+/// What duplicating a tab would open, decided without spawning anything:
+/// see [`Tty7App::tab_duplicate_origin`].
+enum DuplicateOrigin {
+    /// Dial the tab's host again, its shell starting in `cwd` on the far
+    /// side.
+    Ssh(
+        Box<crate::daemon::protocol::NativeSshSpec>,
+        Option<std::path::PathBuf>,
+    ),
+    /// Type the tab's onward ssh command again from `cwd`: a foreground hop
+    /// carries no spec to dial.
+    ForegroundSsh {
+        line: String,
+        cwd: Option<std::path::PathBuf>,
+    },
+    /// A plain local shell starting in `cwd`.
+    Local { cwd: Option<std::path::PathBuf> },
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ThemeEdit {
     Background,
@@ -3476,24 +3495,27 @@ impl Tty7App {
         }
     }
 
-    /// ⌘T. From an SSH pane it dials the same host again, the way ⌘D does:
-    /// a local shell opened from one would land in a directory the pane never
-    /// showed. The new session starts in the far directory the pane was in,
-    /// as a local ⌘T starts in the local one.
+    /// ⌘T. Duplicates the tab in front. From an SSH pane it dials the same
+    /// host again, the way ⌘D does: a local shell opened from one would land
+    /// in a directory the pane never showed. The new session starts in the
+    /// far directory the pane was in, as a local ⌘T starts in the local one.
     pub(crate) fn new_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let source = self
-            .tabs
-            .get(self.active)
-            .and_then(|t| t.pane.focused_or_first(window, cx))
-            .map(|view| {
-                let view = view.read(cx);
-                let remote = view.remote_context().filter(|r| {
-                    matches!(r.kind, RemoteKind::ForegroundSsh | RemoteKind::NativeSsh)
-                });
-                (view.ssh_spec(), remote, view.cwd())
-            });
-        match source {
-            Some((Some(spec), _, cwd)) => {
+        self.duplicate_tab(self.active, window, cx);
+    }
+
+    /// The tab at `index`, again — the host it is on, the command it ran
+    /// onward, or the directory its shell sits in — as a new tab. The tab
+    /// menu's Duplicate asks for a tab the user is not necessarily looking
+    /// at, so everything reads off `index`; in particular the local
+    /// fallback cannot quietly inherit the active tab's cwd.
+    pub(crate) fn duplicate_tab(
+        &mut self,
+        index: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match self.tab_duplicate_origin(index, window, cx) {
+            DuplicateOrigin::Ssh(spec, cwd) => {
                 let start_dir = inherited_start_dir(OpenedFrom::SameSshHost, cwd, true);
                 let spec = crate::ui::ssh_connect::resolve_persisted_ssh_spec(spec, cx);
                 let before = self.tabs.len();
@@ -3505,14 +3527,45 @@ impl Tty7App {
             // A shell that ssh'd onward from a local prompt: the far side is
             // only reachable by typing the same command again, from the
             // directory it was typed in.
-            Some((None, Some(remote), cwd)) if remote.kind == RemoteKind::ForegroundSsh => {
-                let line = crate::core::shell_quote::quote_for_shell(&remote.argv.join(" "), None);
+            DuplicateOrigin::ForegroundSsh { line, cwd } => {
                 if let Some(slot) = self.new_tab_slot(cwd, None, window, cx) {
                     self.save_session(cx);
                     Self::run_when_ready(&slot, line, cx);
                 }
             }
-            _ => self.new_tab_with_shell(None, window, cx),
+            // A local shell: the copy starts where the original's shell is.
+            DuplicateOrigin::Local { cwd } => {
+                self.new_tab_slot(cwd, None, window, cx);
+            }
+        }
+    }
+
+    /// What duplicating the tab at `index` would open, decided without
+    /// spawning anything: its host to dial again, the command it typed
+    /// onward, or the directory a local copy would start in.
+    fn tab_duplicate_origin(&self, index: usize, window: &Window, cx: &App) -> DuplicateOrigin {
+        let Some(view) = self
+            .tabs
+            .get(index)
+            .and_then(|t| t.pane.focused_or_first(window, cx))
+        else {
+            return DuplicateOrigin::Local { cwd: None };
+        };
+        let view = view.read(cx);
+        if let Some(spec) = view.ssh_spec() {
+            return DuplicateOrigin::Ssh(spec, view.cwd());
+        }
+        if let Some(remote) = view.remote_context()
+            && matches!(remote.kind, RemoteKind::ForegroundSsh)
+        {
+            let line = crate::core::shell_quote::quote_for_shell(&remote.argv.join(" "), None);
+            return DuplicateOrigin::ForegroundSsh {
+                line,
+                cwd: view.cwd(),
+            };
+        }
+        DuplicateOrigin::Local {
+            cwd: view.spawnable_cwd(),
         }
     }
 
@@ -10207,6 +10260,48 @@ pub(crate) mod test_window {
             );
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
+    }
+}
+
+#[cfg(test)]
+mod duplicate_tab_gpui_tests {
+    use super::{DuplicateOrigin, test_window::harness_with_tabs};
+    use crate::daemon::protocol::NativeSshSpec;
+    use crate::ui::pane::{Pane, PaneSlot};
+    use gpui::TestAppContext;
+
+    /// Duplicate reads the tab the menu names, not the tab in front: a
+    /// background tab's host has to win over the active tab's plain local
+    /// shell, which is what the ⌘T path this generalizes used to read.
+    #[gpui::test]
+    fn duplicating_a_background_ssh_tab_dials_its_own_host(cx: &mut TestAppContext) {
+        let (app, mut vcx, mut streams) = harness_with_tabs(cx, 3);
+        let spec: NativeSshSpec = serde_json::from_str(
+            r#"{"host":"build-box","port":22,"user":"me","auth_mode":"auto"}"#,
+        )
+        .expect("a minimal NativeSshSpec decodes");
+        let (ssh_view, ssh_stream) = app.update_in(&mut vcx, |_, window, cx| {
+            crate::terminal::view::quiet_test_ssh_pane_with(9, spec, window, cx)
+        });
+        app.update(&mut vcx, |app, _| {
+            streams[1] = ssh_stream;
+            app.tabs[1] = super::Tab::new(Pane::leaf(PaneSlot::Ready(ssh_view)));
+            app.active = 0;
+        });
+
+        app.update_in(&mut vcx, |app, window, cx| {
+            let super::DuplicateOrigin::Ssh(spec, _) = app.tab_duplicate_origin(1, window, cx)
+            else {
+                panic!("tab 1 carries a host to dial again");
+            };
+            assert_eq!(spec.host, "build-box");
+            // The tab in front is a plain local shell; duplicating it must
+            // not pick up tab 1's connection either.
+            assert!(matches!(
+                app.tab_duplicate_origin(0, window, cx),
+                DuplicateOrigin::Local { cwd: None }
+            ));
+        });
     }
 }
 
