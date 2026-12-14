@@ -6,7 +6,7 @@ use tty7_core::core::machine::TabId;
 use tty7_core::core::session::WorkspaceId;
 use uuid::Uuid;
 
-use crate::core::config::{Config, RightPanelTab, TabBarPosition};
+use crate::core::config::RightPanelTab;
 use crate::ui::i18n::{L10nKey, alias_translations, t};
 
 /// Everything a row can do once it is picked. `Tty7App::run_command` is the
@@ -25,8 +25,6 @@ pub enum CommandKind {
     SplitDown,
     ClosePane,
     RenameTab,
-    NewGroup,
-    OpenFolderAsGroup,
     CloseOtherTabs,
     CloseTabsToTheRight,
     CopyWorkingDirectory,
@@ -51,8 +49,6 @@ pub enum CommandKind {
     MoveTabRight,
     ToggleMaximizePane,
     ToggleFullscreen,
-    ToggleTabSidebar,
-    ToggleLeftPanel,
     ToggleRightPanel,
     ShowRightPanel(RightPanelTab),
     ClearTerminal,
@@ -161,8 +157,6 @@ impl CommandKind {
             SplitDown => "split-down",
             ClosePane => "close-pane",
             RenameTab => "rename-tab",
-            NewGroup => "new-sidebar-group",
-            OpenFolderAsGroup => "open-folder-as-group",
             CloseOtherTabs => "close-other-tabs",
             CloseTabsToTheRight => "close-tabs-right",
             CopyWorkingDirectory => "copy-cwd",
@@ -187,8 +181,6 @@ impl CommandKind {
             MoveTabRight => "move-tab-right",
             ToggleMaximizePane => "zoom-pane",
             ToggleFullscreen => "full-screen",
-            ToggleTabSidebar => "tab-bar-position",
-            ToggleLeftPanel => "left-sidebar",
             ToggleRightPanel => "right-panel",
             ShowRightPanel(RightPanelTab::Info) => "right-panel-info",
             ShowRightPanel(RightPanelTab::Files) => "right-panel-files",
@@ -301,8 +293,6 @@ impl CommandKind {
             MoveTabRight => "MoveTabRight",
             ToggleMaximizePane => "ToggleMaximizePane",
             ToggleFullscreen => "ToggleFullscreen",
-            ToggleTabSidebar => "ToggleTabSidebar",
-            ToggleLeftPanel => "ToggleLeftPanel",
             ToggleRightPanel => "ToggleRightPanel",
             ShowRightPanel(tab) => match tab {
                 RightPanelTab::Info => "ShowRightPanelInfo",
@@ -349,8 +339,6 @@ impl CommandKind {
             | CutText
             | PasteText
             | SelectAllText
-            | NewGroup
-            | OpenFolderAsGroup
             | OpenWorkspacePicker
             | OpenThemePicker
             | SearchHosts
@@ -405,7 +393,6 @@ impl CommandGroup {
 
 #[derive(Clone)]
 pub struct ChromeState {
-    pub rail_collapsed: bool,
     pub right_panel_visible: bool,
     /// Whether the *active tab's* document is filling the window. Passed in
     /// rather than read off the config here: `document_layout` in the config is
@@ -503,11 +490,8 @@ impl Item {
 
     /// The actions every window offers, in group order. The window adds the
     /// ones only it can judge (`Tty7App::search_catalog`).
-    pub fn actions(cx: &App, chrome: ChromeState) -> Vec<Item> {
+    pub fn actions(chrome: ChromeState) -> Vec<Item> {
         use CommandKind::*;
-        let cfg = cx.global::<Config>();
-        let tab_bar_left = cfg.tab_bar_position == TabBarPosition::Left;
-        let sidebar_hidden = chrome.rail_collapsed || !tab_bar_left;
         let right_panel_open = chrome.right_panel_visible;
         let document_filled = chrome.document_filled;
 
@@ -556,14 +540,6 @@ impl Item {
 
         let view = [
             Item::localized(
-                if sidebar_hidden {
-                    L10nKey::CmdShowLeftSidebar
-                } else {
-                    L10nKey::CmdHideLeftSidebar
-                },
-                ToggleLeftPanel,
-            ),
-            Item::localized(
                 if right_panel_open {
                     L10nKey::CmdHideRightPanel
                 } else {
@@ -586,14 +562,6 @@ impl Item {
             Item::localized(L10nKey::CmdDocumentWidthTwoThirds, DocumentWidthTwoThirds),
             Item::localized(L10nKey::CmdToggleDocumentPreview, ToggleDocumentPreview),
             Item::localized(L10nKey::CmdToggleDocumentWrap, ToggleDocumentWrap),
-            Item::localized(
-                if tab_bar_left {
-                    L10nKey::CmdTabBarMoveToTop
-                } else {
-                    L10nKey::CmdTabBarMoveToLeftSidebar
-                },
-                ToggleTabSidebar,
-            ),
             Item::localized(
                 L10nKey::CmdRightPanelInfo,
                 ShowRightPanel(RightPanelTab::Info),
@@ -729,11 +697,13 @@ mod tests {
         cx.update(|cx| {
             let themes = crate::ui::presets::all(cx);
             let last = themes.last().expect("built-in themes").id.clone();
-            cx.set_global(Config(crate::core::config::CoreConfig {
-                theme_follow_system: false,
-                theme_preset: last,
-                ..Default::default()
-            }));
+            cx.set_global(crate::core::config::Config(
+                crate::core::config::CoreConfig {
+                    theme_follow_system: false,
+                    theme_preset: last,
+                    ..Default::default()
+                },
+            ));
 
             let ix = Item::active_theme_index(cx).expect("the live preset is listed");
             assert_eq!(ix, themes.len() - 1);
@@ -770,15 +740,14 @@ mod gpui_tests {
     fn every_action_has_a_stable_id(cx: &mut TestAppContext) {
         crate::core::config::pin_test_config_dir();
         cx.update(|cx| {
-            cx.set_global(Config::default());
+            cx.set_global(crate::core::config::Config::default());
             crate::ui::i18n::set_locale("en");
             let chrome = ChromeState {
-                rail_collapsed: false,
                 right_panel_visible: false,
                 document_filled: false,
             };
             let mut seen = std::collections::HashSet::new();
-            for cmd in Item::actions(cx, chrome) {
+            for cmd in Item::actions(chrome) {
                 // Frecency is keyed by this string. A command without one is
                 // never learned, so it never rises in the list no matter how
                 // often it is run.

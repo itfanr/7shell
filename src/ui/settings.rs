@@ -15,8 +15,7 @@ use uuid::Uuid;
 
 use crate::core::config::{
     BellMode, Config, ConfirmClose, CursorStyle, LinkFileOpen, MouseZoomModifier, NewTabPosition,
-    NotifyMode, PromptCursorStyle, TabBarPosition, UI_FONT_SIZE_DEFAULT, UpdateChannel,
-    WindowBackdrop,
+    NotifyMode, PromptCursorStyle, UI_FONT_SIZE_DEFAULT, UpdateChannel, WindowBackdrop,
 };
 use crate::core::keychain::{
     CredentialRef, CredentialStore as _, OsCredentialStore, key_account_from_contents,
@@ -594,18 +593,8 @@ fn settings_search_entries() -> &'static [SearchEntry] {
         },
         SearchEntry {
             section: General,
-            title: SettingsTabBarPosition,
-            keywords: SettingsSearchTabBarPositionKeywords,
-        },
-        SearchEntry {
-            section: General,
             title: SettingsConfirmClose,
             keywords: SettingsSearchConfirmCloseKeywords,
-        },
-        SearchEntry {
-            section: General,
-            title: SettingsSidebarGrouping,
-            keywords: SettingsSearchSidebarGroupingKeywords,
         },
         SearchEntry {
             section: General,
@@ -708,8 +697,6 @@ impl SearchEntry {
             L10nKey::SettingsScrollback => "scrollback_limit",
             L10nKey::SettingsNewTabPosition => "new_tab_position",
             L10nKey::SettingsConfirmClose => "confirm_close",
-            L10nKey::SettingsTabBarPosition => "tab_bar_position",
-            L10nKey::SettingsSidebarGrouping => "sidebar_auto_grouping",
 
             L10nKey::SettingsEditorLsp => "editor_lsp",
             L10nKey::SettingsEditorSoftWrap => "editor_soft_wrap",
@@ -827,8 +814,6 @@ impl SearchEntry {
             L10nKey::SettingsShowTrayIcon => t(L10nKey::SettingsShowTrayIconDesc),
             L10nKey::SettingsNewTabPosition => t(L10nKey::SettingsNewTabPositionDesc),
             L10nKey::SettingsConfirmClose => t(L10nKey::SettingsConfirmCloseDesc),
-            L10nKey::SettingsTabBarPosition => t(L10nKey::SettingsTabBarPositionDesc),
-            L10nKey::SettingsSidebarGrouping => t(L10nKey::SettingsSidebarGroupingDesc),
 
             L10nKey::SettingsEditorLsp => t(L10nKey::SettingsEditorLspDesc),
             L10nKey::SettingsEditorSoftWrap => t(L10nKey::SettingsEditorSoftWrapDesc),
@@ -879,10 +864,6 @@ impl SearchEntry {
             L10nKey::SettingsScrollback => cfg.scrollback_limit != defaults.scrollback_limit,
             L10nKey::SettingsNewTabPosition => cfg.new_tab_position != defaults.new_tab_position,
             L10nKey::SettingsConfirmClose => cfg.confirm_close != defaults.confirm_close,
-            L10nKey::SettingsTabBarPosition => cfg.tab_bar_position != defaults.tab_bar_position,
-            L10nKey::SettingsSidebarGrouping => {
-                cfg.sidebar_auto_grouping != defaults.sidebar_auto_grouping
-            }
 
             L10nKey::SettingsEditorLsp => cfg.editor_lsp != defaults.editor_lsp,
             L10nKey::SettingsEditorSoftWrap => cfg.editor_soft_wrap != defaults.editor_soft_wrap,
@@ -3230,7 +3211,6 @@ mod tests {
             ("blur", Appearance),
             ("completion", Terminal),
             ("ctrl-r", Terminal),
-            ("grouping", General),
             ("threshold", General),
             ("report mouse", KeyboardMouse),
             ("nushell", Terminal),
@@ -3278,7 +3258,6 @@ mod tests {
             "Terminal bell",
             "Report mouse to apps",
             "Open files with",
-            "Auto grouping",
             "Tab completion",
             "Command history search",
             "Dim inactive panes",

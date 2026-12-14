@@ -380,22 +380,6 @@ fn apply(machine: &mut Machine, workspace: WorkspaceId, delta: &LayoutDelta) -> 
             t.name = name.clone();
             true
         }
-        LayoutDelta::TabRegrouped {
-            tab,
-            group,
-            last_auto,
-        } => {
-            let Some(t) = ws.tabs.iter_mut().find(|t| t.id == *tab) else {
-                return false;
-            };
-            t.group = *group;
-            t.last_auto = last_auto.clone();
-            true
-        }
-        LayoutDelta::GroupsChanged { groups } => {
-            ws.groups = groups.clone();
-            true
-        }
         LayoutDelta::TabMoved { tab, to } => {
             let Some(from) = ws.tabs.iter().position(|t| t.id == *tab) else {
                 return false;
@@ -464,18 +448,9 @@ pub fn display_name_of(ws: &Workspace, panes: &[PaneRecord]) -> String {
 
 pub fn subject_path_of(ws: &Workspace, panes: &[PaneRecord]) -> Option<String> {
     // Paths only. This answers with a *path*, and its callers treat it as one
-    // — `display_name_of` names the window after its last component. A label
-    // group is a name the user typed, so putting one here would chop
-    // `work/urgent` down to `urgent`.
-    //
-    // A pinned folder is the strongest statement of what a workspace is
-    // about, so the most common one wins. Failing that, a pane's cwd.
-    let folders = ws.tabs.iter().filter_map(|t| {
-        let group = ws.groups.get(t.group?)?;
-        group.folder.clone()
-    });
-    let first_cwd = ws
-        .tabs
+    // — `display_name_of` names the window after its last component.
+    // A pane's cwd is the best statement of what the workspace is about.
+    ws.tabs
         .iter()
         .flat_map(|t| t.root.pane_ids())
         .find_map(|id| {
@@ -483,21 +458,8 @@ pub fn subject_path_of(ws: &Workspace, panes: &[PaneRecord]) -> Option<String> {
                 .iter()
                 .find(|p| p.id == id)
                 .and_then(|p| p.cwd.as_deref())
-        });
-    most_common(folders).or_else(|| first_cwd.map(str::to_string))
-}
-
-/// The value seen most often, ties going to the one that reached the count
-/// last — the rule `max_by_key` has always settled titles by here.
-fn most_common(values: impl Iterator<Item = String>) -> Option<String> {
-    let mut counts: Vec<(String, usize)> = Vec::new();
-    for value in values {
-        match counts.iter_mut().find(|(v, _)| *v == value) {
-            Some((_, n)) => *n += 1,
-            None => counts.push((value, 1)),
-        }
-    }
-    counts.into_iter().max_by_key(|(_, n)| *n).map(|(v, _)| v)
+        })
+        .map(str::to_string)
 }
 
 pub fn display_name_for(cx: &App, client_ws: WorkspaceId) -> Option<String> {
@@ -601,7 +563,6 @@ pub fn pane_count(cx: &App, entry: &crate::core::session::WindowView) -> Option<
 
 #[cfg(test)]
 mod tests {
-    use tty7_core::core::group_key::PinnedGroup;
     use tty7_core::core::machine::{Axis, PaneNode, PaneSeed, Tab, TabId};
 
     use super::*;
@@ -1064,8 +1025,6 @@ mod tests {
         let restructured = Tab {
             id: tab_id,
             name: None,
-            group: None,
-            last_auto: None,
             root: PaneNode::Split {
                 axis: Axis::Vertical,
                 ratio: 0.5,
@@ -1242,62 +1201,9 @@ mod tests {
             "a pane's process title must not rename its workspace"
         );
 
-        let tty7 = PinnedGroup::folder(std::path::Path::new("/repo/tty7"));
-        ws.tabs[0].group = Some(tty7.id);
-        ws.groups.pinned.push(tty7);
-        assert_eq!(
-            display_name_of(&ws, &panes),
-            "tty7",
-            "a pinned folder group wins over the raw cwd"
-        );
-
         ws.name = Some("  Release prep  ".into());
         assert_eq!(display_name_of(&ws, &panes), "Release prep");
 
         assert_eq!(display_name_of(&Workspace::default(), &[]), "Untitled");
-    }
-
-    /// A label group is a name, not a path, and this answers with a path —
-    /// its caller names the window after the last component. Left in, a
-    /// workspace grouped as `work/urgent` would be titled `urgent`.
-    #[test]
-    fn a_label_group_is_not_a_subject_path() {
-        let mut ws = Workspace::default();
-        let panes = vec![PaneRecord {
-            cwd: Some("/home/me/scratch".into()),
-            ..PaneRecord::new(1)
-        }];
-        ws.tabs = vec![leaf_tab(1)];
-
-        let work = PinnedGroup::label("work/urgent");
-        ws.tabs[0].group = Some(work.id);
-        ws.groups.pinned.push(work);
-        assert_eq!(
-            display_name_of(&ws, &panes),
-            "scratch",
-            "the cwd answers instead, the way it did before groups existed"
-        );
-
-        let tty7 = PinnedGroup::folder(std::path::Path::new("/repo/tty7"));
-        ws.tabs[0].group = Some(tty7.id);
-        ws.groups.pinned.push(tty7);
-        assert_eq!(
-            display_name_of(&ws, &panes),
-            "tty7",
-            "and a folder group still outranks the cwd"
-        );
-    }
-
-    /// A pinned folder names the workspace even when no pane reports a cwd.
-    #[test]
-    fn a_pinned_folder_names_the_workspace_without_panes() {
-        let mut ws = Workspace {
-            tabs: vec![leaf_tab(1), leaf_tab(2), leaf_tab(3)],
-            ..Default::default()
-        };
-        let site = PinnedGroup::folder(std::path::Path::new("/w/site"));
-        ws.tabs[0].group = Some(site.id);
-        ws.groups.pinned.push(site);
-        assert_eq!(display_name_of(&ws, &[]), "site");
     }
 }

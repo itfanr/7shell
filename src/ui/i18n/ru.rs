@@ -270,7 +270,7 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsDimInactivePanesDesc => "Приглушать неактивные панели, выделяя текущую.",
         L10nKey::SettingsAutoHideTitlebarButtons => "Кнопки заголовка при наведении",
         L10nKey::SettingsAutoHideTitlebarButtonsDesc => {
-            "Показывать кнопки новой вкладки и боковой панели лишь при наведении на заголовок."
+            "Показывать кнопки новой вкладки и панели лишь при наведении на заголовок."
         }
         L10nKey::SettingsOpenThemesFolder => "Открыть папку тем",
         L10nKey::SettingsChangeThemeImage => "Изменить…",
@@ -540,12 +540,6 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::ConfirmCloseNever => "Никогда",
         L10nKey::ConfirmCloseWhenBusy => "Если что-то запущено",
         L10nKey::ConfirmCloseAlways => "Всегда",
-        L10nKey::SettingsTabBarPosition => "Положение вкладок",
-        L10nKey::SettingsTabBarPositionDesc => "Полоса сверху или боковая панель слева.",
-        L10nKey::SettingsSidebarGrouping => "Автогруппировка",
-        L10nKey::SettingsSidebarGroupingDesc => {
-            "Группировать незакреплённые вкладки по репозиторию Git, SSH-вкладки по хосту."
-        }
         L10nKey::DocumentDock => "Рядом с терминалом",
         L10nKey::DocumentFill => "На всё окно",
         L10nKey::SettingsNotifications => "Уведомления",
@@ -566,8 +560,6 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsStartupFullscreen => "На весь экран",
         L10nKey::SettingsAfterCurrent => "После текущей",
         L10nKey::SettingsAtEnd => "В конце",
-        L10nKey::SettingsTop => "Сверху",
-        L10nKey::SettingsLeft => "Слева",
         L10nKey::SettingsPrefix => "Префикс",
         L10nKey::SettingsKeybindingsIntroDesc => {
             "Нажмите на сочетание и введите новые клавиши. Для последовательности вроде Ctrl-B X нажимайте клавиши подряд. Esc отменяет, Backspace очищает."
@@ -725,7 +717,7 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
             "приглушение неактивные панели фокус прозрачность выделение fade unfocused inactive split pane focus opacity highlight active dimming"
         }
         L10nKey::SettingsSearchAutoHideTitlebarButtonsKeywords => {
-            "скрывать автоматически заголовок кнопки наведение указатель новая вкладка боковая панель auto hide autohide title bar titlebar buttons chrome hover pointer minimal clean new tab sidebar toggle"
+            "скрывать автоматически заголовок кнопки наведение указатель новая вкладка auto hide autohide title bar titlebar buttons chrome hover pointer minimal clean new tab toggle"
         }
         L10nKey::SettingsSearchFocusFollowsMouseKeywords => {
             "панель наведение активация pane hover activate"
@@ -810,9 +802,6 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsSearchShowTrayIconKeywords => {
             "трей меню состояние системный значок tray menu bar status item system icon"
         }
-        L10nKey::SettingsSearchSidebarGroupingKeywords => {
-            "вкладки группы автоматически репозиторий хост закрепить разгруппировать заголовок боковая панель папка tabs group grouping auto repo repository git ssh host pinned pin ungrouped header sidebar flat folder"
-        }
         L10nKey::SettingsSearchSmartSelectionKeywords => {
             "двойной щелчок слово путь выделение скобки почта double click word url path select semantic bracket email"
         }
@@ -824,9 +813,6 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         }
         L10nKey::SettingsSearchPromptEditorKeywords => {
             "приглашение редактор оболочка ввод строка сочетания вставка prompt editor native shell input line editor zle readline fish keybindings ime paste"
-        }
-        L10nKey::SettingsSearchTabBarPositionKeywords => {
-            "вкладки вертикально боковая панель слева сверху расположение tabs vertical sidebar left top layout rail"
         }
         L10nKey::SettingsSearchTabCompletionKeywords => {
             "дополнение меню предложения приглашение complete completion menu suggestions tab prompt"
@@ -928,7 +914,6 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::FileTreeDownloadTooLarge => "Больше {limit} МБ. Скачайте через scp или rsync.",
         L10nKey::FileTreeContextOpen => "Открыть",
         L10nKey::FileTreeContextCdHere => "Перейти сюда (cd)",
-        L10nKey::FileTreeContextPinAsGroup => "Закрепить как группу",
         L10nKey::FileTreeContextInsertPath => "Вставить путь в терминал",
         L10nKey::FileTreeContextNewFile => "Новый файл",
         L10nKey::FileTreeContextNewFolder => "Новая папка",
@@ -1198,10 +1183,8 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::AppMenuIncreaseFontSize => "Увеличить шрифт",
         L10nKey::AppMenuDecreaseFontSize => "Уменьшить шрифт",
         L10nKey::AppMenuResetFontSize => "Сбросить размер шрифта",
-        L10nKey::AppMenuLeftSidebar => "Левая панель",
         L10nKey::AppMenuRightPanel => "Правая панель",
         L10nKey::AppMenuCodePanel => "Панель кода",
-        L10nKey::AppMenuTabBarPosition => "Положение вкладок",
         L10nKey::AppMenuFocusNextPane => "Перейти к следующей панели",
         L10nKey::AppMenuFocusPreviousPane => "Перейти к предыдущей панели",
         L10nKey::AppMenuZoomPane => "Развернуть панель",
@@ -1222,8 +1205,6 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::NotifyCommandFinished => "Команда завершилась за {secs} с",
         L10nKey::NotifyCommandFinishedWithCommand => "{command}: завершено за {secs} с",
         L10nKey::TabTooltipMore => "Ещё",
-        L10nKey::TabTooltipShowSidebar => "Показать боковую панель",
-        L10nKey::TabTooltipHideSidebar => "Скрыть боковую панель",
         L10nKey::TabTooltipHideDetailPanel => "Скрыть панель сведений",
         L10nKey::TabTooltipShowDetailPanel => "Показать панель сведений",
         L10nKey::TabTooltipZoomed => "Панель развёрнута, остальные скрыты",
@@ -1235,22 +1216,6 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::TabMenuSplitHint => "Удерживайте {key}, чтобы разделить",
         L10nKey::TabUnnamedShell => "Оболочка {n}",
         L10nKey::ShellDefault => "по умолчанию",
-        L10nKey::SidebarUngroupedGroup => "Без группы",
-        L10nKey::SidebarMoveToGroup => "Переместить в группу",
-        L10nKey::SidebarNewGroup => "Новая группа…",
-        L10nKey::SidebarRemoveFromGroup => "Убрать из группы",
-        L10nKey::SidebarNewGroupName => "Новая группа",
-        L10nKey::SidebarRenameGroup => "Переименовать группу",
-        L10nKey::SidebarPinGroup => "Закрепить группу",
-        L10nKey::SidebarUnpinGroup => "Открепить",
-        L10nKey::SidebarPinnedFolderMark => "Закреплённая папка",
-        L10nKey::SidebarPinnedGroupMark => "Закреплённая группа",
-        L10nKey::SidebarGroupNewTab => "Новая вкладка",
-        L10nKey::SidebarSetGroupFolder => "Выбрать папку…",
-        L10nKey::SidebarUseCurrentTabFolder => "Использовать папку текущей вкладки",
-        L10nKey::SidebarClearGroupFolder => "Убрать папку",
-        L10nKey::SidebarDeleteGroup => "Удалить группу",
-        L10nKey::SidebarDropToPin => "Перетащите сюда, чтобы закрепить",
         L10nKey::TabContextCloseTab => "Закрыть вкладку",
         L10nKey::TerminalContextClear => "Очистить",
         L10nKey::TabContextCloseTabsBelow => "Закрыть вкладки ниже",
@@ -1319,10 +1284,6 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdGroupApplication => "Приложение",
         L10nKey::CmdNewTab => "Новая вкладка",
         L10nKey::CmdNewWindow => "Новое окно",
-        L10nKey::CmdNewGroup => "Новая группа",
-        L10nKey::CmdNewGroupSubtitle => "пустая закреплённая группа на боковой панели",
-        L10nKey::CmdOpenFolderAsGroup => "Открыть папку как группу…",
-        L10nKey::CmdOpenFolderAsGroupSubtitle => "закрепить папку и объединять её вкладки",
         L10nKey::CmdRenameTab => "Переименовать вкладку…",
         L10nKey::CmdSplitRight => "Разделить вправо",
         L10nKey::CmdSplitDown => "Разделить вниз",
@@ -1365,13 +1326,9 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdStopWorkspaceSubtitle => "завершить оболочки, сохранить расположение",
         L10nKey::CmdDeleteWorkspace => "Удалить рабочую область…",
         L10nKey::CmdDeleteWorkspaceSubtitle => "завершить оболочки и удалить расположение",
-        L10nKey::CmdShowLeftSidebar => "Показать левую панель",
-        L10nKey::CmdHideLeftSidebar => "Скрыть левую панель",
         L10nKey::CmdHideRightPanel => "Скрыть правую панель",
         L10nKey::CmdShowRightPanel => "Показать правую панель",
         L10nKey::CmdShowCodePanel => "Показать панель кода",
-        L10nKey::CmdTabBarMoveToTop => "Вкладки: переместить наверх",
-        L10nKey::CmdTabBarMoveToLeftSidebar => "Вкладки: переместить влево",
         L10nKey::CmdRightPanelInfo => "Правая панель: сведения",
         L10nKey::CmdRightPanelFiles => "Правая панель: файлы",
         L10nKey::CmdRightPanelSearch => "Правая панель: поиск",
@@ -1439,7 +1396,7 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::AppFullscreenEntered => "Полный экран. Чтобы выйти, нажмите {key}",
         L10nKey::AppFullscreenEnteredNoKey => "Полный экран. Кнопки окна скрыты до выхода",
         L10nKey::LaunchWorkspacesLeftRunning => {
-            "Восстановлено только это окно. Рабочие области ({count}) ещё работают в фоне. Откройте их на боковой панели."
+            "Восстановлено только это окно. Рабочие области ({count}) ещё работают в фоне. Откройте их через переключатель рабочих областей."
         }
         L10nKey::AppSshConnectionFailed => "Ошибка SSH-подключения: {error}",
         L10nKey::AppSshReconnectFailed => "Ошибка переподключения SSH: {error}",
@@ -1686,16 +1643,16 @@ pub fn translate_variant_ru(key: L10nKey, branch: &'static str) -> Option<&'stat
             "Это окно восстановлено. Других рабочих областей в фоне нет."
         }
         (L10nKey::LaunchWorkspacesLeftRunning, "one") => {
-            "Восстановлено только это окно. Ещё {count} рабочая область работает в фоне. Откройте её на боковой панели."
+            "Восстановлено только это окно. Ещё {count} рабочая область работает в фоне. Откройте её через переключатель рабочих областей."
         }
         (L10nKey::LaunchWorkspacesLeftRunning, "few") => {
-            "Восстановлено только это окно. Ещё {count} рабочие области работают в фоне. Откройте их на боковой панели."
+            "Восстановлено только это окно. Ещё {count} рабочие области работают в фоне. Откройте их через переключатель рабочих областей."
         }
         (L10nKey::LaunchWorkspacesLeftRunning, "many") => {
-            "Восстановлено только это окно. Ещё {count} рабочих областей работают в фоне. Откройте их на боковой панели."
+            "Восстановлено только это окно. Ещё {count} рабочих областей работают в фоне. Откройте их через переключатель рабочих областей."
         }
         (L10nKey::LaunchWorkspacesLeftRunning, "other") => {
-            "Восстановлено только это окно. Ещё {count} рабочих областей работают в фоне. Откройте их на боковой панели."
+            "Восстановлено только это окно. Ещё {count} рабочих областей работают в фоне. Откройте их через переключатель рабочих областей."
         }
         (L10nKey::ScmFilesChanged, "zero") => "Нет изменённых файлов",
         (L10nKey::ScmFilesChanged, "one") => "Изменён {count} файл",

@@ -269,7 +269,7 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsDimInactivePanesDesc => "フォーカス外のペインを暗くします",
         L10nKey::SettingsAutoHideTitlebarButtons => "タイトルバーのボタンをホバー時に表示",
         L10nKey::SettingsAutoHideTitlebarButtonsDesc => {
-            "新規タブやサイドバーのボタンを、ポインタがタイトルバーに乗ったときだけ表示します"
+            "新規タブやパネルのボタンを、ポインタがタイトルバーに乗ったときだけ表示します"
         }
         L10nKey::SettingsOpenThemesFolder => "テーマフォルダを開く",
         L10nKey::SettingsChangeThemeImage => "変更…",
@@ -512,14 +512,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::ConfirmCloseWhenBusy => "実行中のときのみ",
         L10nKey::ConfirmCloseAlways => "常に確認",
         L10nKey::SettingsNewTabPositionDesc => "新しく開いたタブが挿入される場所",
-        L10nKey::SettingsTabBarPosition => "タブバーの位置",
-        L10nKey::SettingsTabBarPositionDesc => {
-            "タブを上部の横一列または左側の縦サイドバーとして表示"
-        }
-        L10nKey::SettingsSidebarGrouping => "自動グループ化",
-        L10nKey::SettingsSidebarGroupingDesc => {
-            "固定していないタブを git リポジトリごと、SSH タブをホストごとにまとめます"
-        }
         L10nKey::DocumentDock => "ターミナルの隣にドック",
         L10nKey::DocumentFill => "ウィンドウ全体",
         L10nKey::SettingsNotifications => "通知",
@@ -538,8 +530,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsStartupFullscreen => "全画面",
         L10nKey::SettingsAfterCurrent => "現在のタブの隣",
         L10nKey::SettingsAtEnd => "末尾",
-        L10nKey::SettingsTop => "上部",
-        L10nKey::SettingsLeft => "左側",
         L10nKey::SettingsPrefix => "プレフィックスキー",
         L10nKey::SettingsKeybindingsIntroDesc => {
             "ショートカットをクリックして新しいキーを押します。続けて押すと Ctrl-B X のようなシーケンスに。Esc で取消、Backspace で削除"
@@ -692,7 +682,7 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
             "非アクティブ ペイン 暗く フォーカス 分割 fade unfocused inactive split pane focus opacity highlight active dimming"
         }
         L10nKey::SettingsSearchAutoHideTitlebarButtonsKeywords => {
-            "自動 隠す タイトルバー ボタン ホバー ポインタ すっきり 新規タブ サイドバー auto hide title bar buttons hover"
+            "自動 隠す タイトルバー ボタン ホバー ポインタ すっきり 新規タブ auto hide title bar buttons hover"
         }
         L10nKey::SettingsSearchFocusFollowsMouseKeywords => {
             "ペイン ホバー アクティブ focus follows mouse pane hover activate"
@@ -786,9 +776,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsSearchShowTrayIconKeywords => {
             "トレイ メニューバー ステータス アイコン 通知 システム tray icon menu bar status system"
         }
-        L10nKey::SettingsSearchSidebarGroupingKeywords => {
-            "タブ グループ 自動 リポジトリ git ssh ホスト 固定 未分類 サイドバー sidebar auto grouping tabs repo repository pinned pin host ungrouped"
-        }
         L10nKey::SettingsSearchSmartSelectionKeywords => {
             "ダブルクリック 単語 url パス 選択 セマンティック 括弧 メール smart selection double click word url path bracket email"
         }
@@ -803,9 +790,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         }
         L10nKey::SettingsSearchPromptEditorKeywords => {
             "プロンプト エディター ネイティブ シェル 入力 行編集 キーバインド 貼り付け prompt editor native shell input zle readline"
-        }
-        L10nKey::SettingsSearchTabBarPositionKeywords => {
-            "タブ 垂直 サイドバー 左 上 レイアウト レール tab bar position tabs vertical sidebar left top rail"
         }
         L10nKey::SettingsSearchTabCompletionKeywords => {
             "補完 メニュー サジェスト タブ プロンプト tab completion menu suggestions prompt"
@@ -911,7 +895,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         }
         L10nKey::FileTreeContextOpen => "開く",
         L10nKey::FileTreeContextCdHere => "ここで cd",
-        L10nKey::FileTreeContextPinAsGroup => "グループとして固定",
         L10nKey::FileTreeContextInsertPath => "ターミナルにパスを挿入",
         L10nKey::FileTreeContextNewFile => "新しいファイル",
         L10nKey::FileTreeContextNewFolder => "新しいフォルダ",
@@ -1192,10 +1175,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdGroupApplication => "アプリケーション",
         L10nKey::CmdNewTab => "新しいタブ",
         L10nKey::CmdNewWindow => "新しいウィンドウ",
-        L10nKey::CmdNewGroup => "新規グループ",
-        L10nKey::CmdNewGroupSubtitle => "サイドバーに空の固定グループを作成",
-        L10nKey::CmdOpenFolderAsGroup => "フォルダをグループとして開く…",
-        L10nKey::CmdOpenFolderAsGroupSubtitle => "フォルダを固定し、そこで開いたタブをまとめる",
         L10nKey::CmdRenameTab => "タブの名前を変更…",
         L10nKey::CmdSplitRight => "右に分割",
         L10nKey::CmdSplitDown => "下に分割",
@@ -1238,13 +1217,9 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdStopWorkspaceSubtitle => "シェルを終了し、レイアウトを保持",
         L10nKey::CmdDeleteWorkspace => "ワークスペースを削除…",
         L10nKey::CmdDeleteWorkspaceSubtitle => "シェルを終了し、レイアウトを消去",
-        L10nKey::CmdShowLeftSidebar => "左サイドバーを表示",
-        L10nKey::CmdHideLeftSidebar => "左サイドバーを非表示",
         L10nKey::CmdHideRightPanel => "右パネルを非表示",
         L10nKey::CmdShowRightPanel => "右パネルを表示",
         L10nKey::CmdShowCodePanel => "コードパネルを表示",
-        L10nKey::CmdTabBarMoveToTop => "タブバー: 上部へ移動",
-        L10nKey::CmdTabBarMoveToLeftSidebar => "タブバー: 左サイドバーへ移動",
         L10nKey::CmdRightPanelInfo => "右パネル: 情報",
         L10nKey::CmdRightPanelFiles => "右パネル: ファイル",
         L10nKey::CmdRightPanelSearch => "右パネル: 検索",
@@ -1314,7 +1289,7 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
             "全画面表示 — 解除するまでウィンドウボタンは非表示です"
         }
         L10nKey::LaunchWorkspacesLeftRunning => {
-            "このウィンドウだけを復元しました — あと {count} 個のワークスペースがバックグラウンドで実行中です。サイドバーから開き直せます。"
+            "このウィンドウだけを復元しました — あと {count} 個のワークスペースがバックグラウンドで実行中です。ワークスペース切り替えから開き直せます。"
         }
         L10nKey::AppSshConnectionFailed => "SSH 接続に失敗しました: {error}",
         L10nKey::AppSshReconnectFailed => "SSH 再接続に失敗しました: {error}",
@@ -1438,10 +1413,8 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::AppMenuIncreaseFontSize => "フォントサイズを拡大",
         L10nKey::AppMenuDecreaseFontSize => "フォントサイズを縮小",
         L10nKey::AppMenuResetFontSize => "フォントサイズをリセット",
-        L10nKey::AppMenuLeftSidebar => "左サイドバー",
         L10nKey::AppMenuRightPanel => "右パネル",
         L10nKey::AppMenuCodePanel => "コードパネル",
-        L10nKey::AppMenuTabBarPosition => "タブバーの位置",
         L10nKey::AppMenuFocusNextPane => "次のペインにフォーカス",
         L10nKey::AppMenuFocusPreviousPane => "前のペインにフォーカス",
         L10nKey::AppMenuZoomPane => "ペインを拡大",
@@ -1462,8 +1435,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::NotifyCommandFinished => "コマンドが {secs} 秒で完了しました",
         L10nKey::NotifyCommandFinishedWithCommand => "{command} — {secs} 秒で完了しました",
         L10nKey::TabTooltipMore => "その他",
-        L10nKey::TabTooltipShowSidebar => "サイドバーを表示",
-        L10nKey::TabTooltipHideSidebar => "サイドバーを非表示",
         L10nKey::TabTooltipHideDetailPanel => "詳細パネルを非表示",
         L10nKey::TabTooltipShowDetailPanel => "詳細パネルを表示",
         L10nKey::TabTooltipZoomed => "ペインを拡大中 — 他のペインは非表示",
@@ -1475,22 +1446,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::TabMenuSplitHint => "{key} を押しながら選ぶと分割",
         L10nKey::TabUnnamedShell => "シェル {n}",
         L10nKey::ShellDefault => "デフォルト",
-        L10nKey::SidebarUngroupedGroup => "未分類",
-        L10nKey::SidebarMoveToGroup => "グループへ移動",
-        L10nKey::SidebarNewGroup => "新規グループ…",
-        L10nKey::SidebarRemoveFromGroup => "グループから外す",
-        L10nKey::SidebarNewGroupName => "新規グループ",
-        L10nKey::SidebarRenameGroup => "グループ名を変更",
-        L10nKey::SidebarPinGroup => "グループを固定",
-        L10nKey::SidebarUnpinGroup => "固定を解除",
-        L10nKey::SidebarPinnedFolderMark => "固定されたフォルダ",
-        L10nKey::SidebarPinnedGroupMark => "固定されたグループ",
-        L10nKey::SidebarGroupNewTab => "新規タブ",
-        L10nKey::SidebarSetGroupFolder => "フォルダを設定…",
-        L10nKey::SidebarUseCurrentTabFolder => "現在のタブのフォルダを使用",
-        L10nKey::SidebarClearGroupFolder => "フォルダを解除",
-        L10nKey::SidebarDeleteGroup => "グループを削除",
-        L10nKey::SidebarDropToPin => "ここにドロップして固定",
         L10nKey::TabContextCloseTab => "タブを閉じる",
         L10nKey::TerminalContextClear => "クリア",
         L10nKey::TabContextCloseTabsBelow => "下のタブを閉じる",
@@ -1588,10 +1543,10 @@ pub fn translate_variant_ja(key: L10nKey, branch: &'static str) -> Option<&'stat
         (L10nKey::AppTabsNotRestored, "one") => "前回のタブ 1 個を開き直せませんでした",
         (L10nKey::AppTabsNotRestored, "other") => "前回のタブ {count} 個を開き直せませんでした",
         (L10nKey::LaunchWorkspacesLeftRunning, "one") => {
-            "このウィンドウだけを復元しました — あと 1 個のワークスペースがバックグラウンドで実行中です。サイドバーから開き直せます。"
+            "このウィンドウだけを復元しました — あと 1 個のワークスペースがバックグラウンドで実行中です。ワークスペース切り替えから開き直せます。"
         }
         (L10nKey::LaunchWorkspacesLeftRunning, "other") => {
-            "このウィンドウだけを復元しました — あと {count} 個のワークスペースがバックグラウンドで実行中です。サイドバーから開き直せます。"
+            "このウィンドウだけを復元しました — あと {count} 個のワークスペースがバックグラウンドで実行中です。ワークスペース切り替えから開き直せます。"
         }
         (L10nKey::ScmFilesChanged, "zero") => "変更されたファイルはありません",
         (L10nKey::ScmFilesChanged, "one") => "1 個のファイルが変更されました",

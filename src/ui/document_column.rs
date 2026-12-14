@@ -91,7 +91,7 @@ pub(crate) const HEADER_CELL_H: f32 = 28.;
 pub(crate) const HEADER_CELL_RADIUS: f32 = 7.;
 /// The widest a name may make its cell before it is elided.
 pub(crate) const HEADER_CELL_MAX_W: f32 = 168.;
-/// Header text: a half step under the body size, like the rail's rows.
+/// Header text: a half step under the body size.
 pub(crate) const HEADER_CELL_TEXT: f32 = 12.5 / 16.;
 
 /// The two-cell icon switch a document header carries.
@@ -367,22 +367,16 @@ impl Tty7App {
     }
 
     /// The width the terminal and a docked document share: the window less
-    /// whichever side panels are open, at the widths they are actually drawn
-    /// at rather than at their floors. A sidebar someone dragged wider is width
-    /// the terminal no longer has.
+    /// the right panel, at the width it is actually drawn at rather than at
+    /// its floor.
     pub(crate) fn document_body_px(&self, window: &Window, cx: &gpui::App) -> f32 {
         let viewport = window.viewport_size().width.as_f32();
-        let sidebar = if self.sidebar_open(cx) {
-            self.sidebar_px(window, cx)
-        } else {
-            0.
-        };
         let panel = if self.right_panel_open(cx) {
             self.right_panel_px(window, cx)
         } else {
             0.
         };
-        viewport - sidebar - panel
+        viewport - panel
     }
 
     /// How wide the document column is drawn this frame, or `None` when the
@@ -965,11 +959,6 @@ mod gpui_tests {
     #[gpui::test]
     fn the_tab_chips_stop_where_the_document_column_starts(cx: &mut TestAppContext) {
         let (app, mut vcx) = window_with(cx, 1200., 10);
-        // Chips only exist with the bar along the top; with the rail up the
-        // strip is the sidebar's and has nothing in this row to collide with.
-        vcx.update(|_, cx| {
-            cx.global_mut::<Config>().tab_bar_position = crate::core::config::TabBarPosition::Top;
-        });
         app.update_in(&mut vcx, |app, window, cx| {
             for (i, tab) in app.tabs.iter_mut().enumerate() {
                 tab.name = Some(format!("a tab with a long enough name {i}"));

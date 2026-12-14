@@ -1138,7 +1138,8 @@ impl Tty7App {
             .collect();
         let total: usize = counts.iter().map(|(_, n)| n).sum();
         let search_focused = self.settings_input_focused(&search, cx);
-        // Same rail, same rungs as the main window's tab list.
+        // The settings nav keeps the rail ladder: a fill a step off the
+        // window, with its own lighter rungs for the rows it lists.
         let rail = cx.global::<presets::Surfaces>().rail;
         // The rail's own resting ink, floored on the rail fill. A faded `fg`
         // fell under 4.5:1 on the warm light themes.
@@ -1194,9 +1195,10 @@ impl Tty7App {
             .w(px(width))
             .flex_shrink_0()
             .h_full()
-            // The main window's tab rail fill, so the two sidebars read as the
-            // same surface. Opaque: the rail's translucency rule would let the
-            // page behind show through.
+            // The nav's rail fill: a step off the window, so the section
+            // list reads as navigation beside the page. Painted straight —
+            // the translucent variant is only for the workspace's floating
+            // surfaces (see `workspace_surface_color`).
             .bg(gpui::rgb(rail.base))
             .border_r_1()
             .border_color(tk.k08)

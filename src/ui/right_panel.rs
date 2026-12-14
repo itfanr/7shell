@@ -490,12 +490,8 @@ impl Tty7App {
     }
 
     /// What the sidebar has reserved, from this panel's point of view.
-    pub(crate) fn sidebar_floor(&self, cx: &gpui::App) -> f32 {
-        if self.sidebar_open(cx) {
-            crate::ui::tab_sidebar::MIN_SIDEBAR_WIDTH
-        } else {
-            0.
-        }
+    pub(crate) fn sidebar_floor(&self, _cx: &gpui::App) -> f32 {
+        0.
     }
 
     /// The narrowest the panel may be drawn: `MIN_WIDTH`, or wider when the

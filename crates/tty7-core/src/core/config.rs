@@ -221,12 +221,6 @@ pub struct Config {
     pub scrollback_limit: usize,
     #[serde(default, deserialize_with = "de_lenient")]
     pub new_tab_position: NewTabPosition,
-    #[serde(default, deserialize_with = "de_lenient")]
-    pub tab_bar_position: TabBarPosition,
-    #[serde(default = "default_sidebar_width")]
-    pub sidebar_width: f32,
-    #[serde(default)]
-    pub sidebar_collapsed: bool,
     #[serde(default)]
     pub right_panel_visible: bool,
     #[serde(default = "default_right_panel_width")]
@@ -270,12 +264,6 @@ pub struct Config {
     /// a language whose server is not installed simply goes without.
     #[serde(default = "default_true")]
     pub editor_lsp: bool,
-    /// Whether the sidebar files tabs nobody pinned into groups of its own —
-    /// by repository, and by host for an SSH pane. Off, those tabs sit in one
-    /// flat list below the pinned groups, which are the user's and show
-    /// either way.
-    #[serde(default = "default_true")]
-    pub sidebar_auto_grouping: bool,
     #[serde(default, deserialize_with = "de_lenient")]
     pub notify_on_command_finish: NotifyMode,
     pub check_for_updates: bool,
@@ -558,14 +546,6 @@ pub enum NewTabPosition {
     End,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum TabBarPosition {
-    Top,
-    #[default]
-    Left,
-}
-
 /// Native window backdrop material for the Windows GUI. Other platforms retain
 /// the value for config synchronization but do not use it for rendering.
 /// `Auto` keeps the legacy behavior where theme blur decides between blurred
@@ -766,9 +746,6 @@ impl Default for Config {
             cursor_blink: true,
             scrollback_limit: 10_000,
             new_tab_position: NewTabPosition::AfterCurrent,
-            tab_bar_position: TabBarPosition::Left,
-            sidebar_width: default_sidebar_width(),
-            sidebar_collapsed: false,
             right_panel_visible: false,
             right_panel_width: default_right_panel_width(),
             right_panel_tab: RightPanelTab::Info,
@@ -778,7 +755,6 @@ impl Default for Config {
             editor_soft_wrap: false,
             editor_markdown_preview: false,
             editor_lsp: true,
-            sidebar_auto_grouping: true,
             notify_on_command_finish: NotifyMode::Unfocused,
             check_for_updates: true,
             update_channel: UpdateChannel::default(),
@@ -1050,10 +1026,6 @@ impl Config {
             .window_opacity
             .filter(|o| o.is_finite())
             .map(|o| o.clamp(0.2, 1.0));
-        if !self.sidebar_width.is_finite() || self.sidebar_width <= 0.0 {
-            self.sidebar_width = default_sidebar_width();
-        }
-        self.sidebar_width = self.sidebar_width.clamp(100.0, 2000.0);
         if !self.right_panel_width.is_finite() || self.right_panel_width <= 0.0 {
             self.right_panel_width = default_right_panel_width();
         }
@@ -1560,10 +1532,6 @@ fn default_ui_font_size() -> f32 {
     UI_FONT_SIZE_DEFAULT
 }
 
-fn default_sidebar_width() -> f32 {
-    260.0
-}
-
 pub const MAX_SCROLLBACK: usize = 100_000;
 
 /// `keybindings`, read one line at a time.
@@ -1797,16 +1765,6 @@ mod tests {
         // Unknown values fall back rather than refusing the whole file.
         let garbage: Config = serde_json::from_str(r#"{"link_file_open":"emacs"}"#).unwrap();
         assert_eq!(garbage.file_open_mode(), LinkFileOpen::Internal);
-    }
-
-    #[test]
-    fn sidebar_auto_grouping_defaults_on_and_round_trips() {
-        assert!(Config::default().sidebar_auto_grouping);
-        let off: Config = serde_json::from_str(r#"{"sidebar_auto_grouping":false}"#).unwrap();
-        assert!(!off.sidebar_auto_grouping);
-        let json = serde_json::to_string(&off).unwrap();
-        let back: Config = serde_json::from_str(&json).unwrap();
-        assert!(!back.sidebar_auto_grouping, "persisted");
     }
 
     #[test]
@@ -2172,21 +2130,19 @@ mod tests {
     #[test]
     fn behavior_enums_fall_back_leniently_on_bad_values() {
         let cfg: Config = serde_json::from_str(
-            r#"{"font_size": 20.0, "new_tab_position": "middle", "notify_on_command_finish": "sometimes", "tab_bar_position": "diagonal"}"#,
+            r#"{"font_size": 20.0, "new_tab_position": "middle", "notify_on_command_finish": "sometimes"}"#,
         )
         .expect("a bad enum value must not fail the whole parse");
         assert_eq!(cfg.font_size, 20.0);
         assert_eq!(cfg.new_tab_position, NewTabPosition::AfterCurrent);
         assert_eq!(cfg.notify_on_command_finish, NotifyMode::Unfocused);
-        assert_eq!(cfg.tab_bar_position, TabBarPosition::Left);
 
         let cfg: Config = serde_json::from_str(
-            r#"{"new_tab_position": "end", "notify_on_command_finish": "always", "tab_bar_position": "top"}"#,
+            r#"{"new_tab_position": "end", "notify_on_command_finish": "always"}"#,
         )
         .unwrap();
         assert_eq!(cfg.new_tab_position, NewTabPosition::End);
         assert_eq!(cfg.notify_on_command_finish, NotifyMode::Always);
-        assert_eq!(cfg.tab_bar_position, TabBarPosition::Top);
     }
 
     #[test]

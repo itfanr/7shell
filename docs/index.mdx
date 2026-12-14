@@ -4,39 +4,21 @@ description: "A terminal workbench: persistent sessions and remote work."
 mode: "custom"
 ---
 
-{/* The sidebar mock: tabs grouped by repository, the way tab_sidebar.rs draws
-   them. */}
-export const GROUPS = [
-  { name: "atlas-api", meta: "", items: [
-    { t: "cargo test", on: true },
-    { t: "zsh" },
-  ] },
-  { name: "northwind", meta: "", items: [
-    { t: "vite dev" },
-  ] },
-  { name: "orbit", meta: "", items: [
-    { shell: true, t: "~/code/orbit" },
-  ] },
-  { name: "lumen-web", meta: "", items: [
-    { t: "next build" },
-  ] },
+{/* The tab strip mock: one horizontal row of chips along the top, the way
+   tab_strip.rs draws them. */}
+export const TABS = [
+  { t: "cargo test", on: true },
+  { t: "vite dev" },
+  { t: "zsh" },
+  { t: "next build" },
 ];
 
 export const Glyph = () => <span className="t7w-glyph is-shell">{">_"}</span>;
 
-export const Row = ({ it }) => (
-  <div className={"t7w-row" + (it.on ? " is-on" : "")}>
+export const Chip = ({ it }) => (
+  <div className={"t7w-chip" + (it.on ? " is-on" : "")}>
     <Glyph />
-    <div className="t7w-rtext">
-      <span>{it.t}</span>
-    </div>
-  </div>
-);
-
-export const Group = ({ g }) => (
-  <div className="t7w-group">
-    <div className="t7w-ghead"><b>{g.name}</b><span>{g.meta}</span></div>
-    {g.items.map((it) => <Row key={it.t} it={it} />)}
+    <span>{it.t}</span>
   </div>
 );
 
@@ -175,27 +157,19 @@ export const PERSIST_PANES = ["cargo build --release", "vite dev", "zsh", "ssh d
 
 export const Frame = ({ ch, t }) => {
   const k = CHAPTERS[ch].key;
-  const title = k === "search" && t >= 4.1 ? "cargo test" : "~/code/orbit";
   const gone = k === "persist" && t >= 0.9 && t < 3.7;
   const palOpen = k === "search" && t >= 0.7 && t < 4.0;
   return (
     <div className="t7w-stagebox">
       <div className={"t7w" + (gone ? " is-gone" : "")} aria-hidden="true">
-        <div className="t7w-lights"><span /><span /><span /></div>
-        <aside className="t7w-sb">
-          <div className="t7w-bar">
-            <span className="t7w-iconbtn"><svg width="11" height="11" viewBox="0 0 11 11"><path d="M5.5 1v9M1 5.5h9" stroke="var(--w-a45)" strokeWidth="1.2" strokeLinecap="round" /></svg></span>
+        <div className="t7w-top">
+          <div className="t7w-lights"><span /><span /><span /></div>
+          <div className="t7w-strip">
+            {TABS.map((it) => <Chip key={it.t} it={it} />)}
+            <span className="t7w-newtab">+</span>
           </div>
-          <div className="t7w-sbtop">
-            <div className="t7w-ws"><span className="t7w-ws-init">W</span><span>work</span></div>
-            <div className="t7w-search"><Search /><span>Search</span></div>
-          </div>
-          <div className="t7w-groups">{GROUPS.map((g) => <Group key={g.name} g={g} />)}</div>
-        </aside>
+        </div>
         <main className="t7w-main">
-          <div className="t7w-bar">
-            <div className={"t7w-pal" + (k === "search" && t >= 0.35 && t < 0.7 ? " is-press" : "")}><Search /><span>{title}</span><span className="t7w-kbd">⌘P</span></div>
-          </div>
           {k === "prompt" ? <TermPrompt t={t} /> : k === "search" ? <TermSearch t={t} /> : <TermPersist t={t} />}
         </main>
         {palOpen ? <div className="t7w-scrim" /> : null}

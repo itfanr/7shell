@@ -262,7 +262,7 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         }
         L10nKey::SettingsAutoHideTitlebarButtons => "Show title bar buttons on hover",
         L10nKey::SettingsAutoHideTitlebarButtonsDesc => {
-            "Keep the new tab and sidebar buttons out of sight until the pointer is over the title bar."
+            "Keep the new tab and panel buttons out of sight until the pointer is over the title bar."
         }
         L10nKey::SettingsOpenThemesFolder => "Open themes folder",
         L10nKey::SettingsChangeThemeImage => "Change…",
@@ -515,12 +515,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::ConfirmCloseNever => "Never",
         L10nKey::ConfirmCloseWhenBusy => "When busy",
         L10nKey::ConfirmCloseAlways => "Always",
-        L10nKey::SettingsTabBarPosition => "Tab bar position",
-        L10nKey::SettingsTabBarPositionDesc => "A strip on top or a sidebar on the left.",
-        L10nKey::SettingsSidebarGrouping => "Auto grouping",
-        L10nKey::SettingsSidebarGroupingDesc => {
-            "Group unpinned tabs by git repository, SSH tabs by host."
-        }
         L10nKey::DocumentDock => "Dock beside terminal",
         L10nKey::DocumentFill => "Fill window",
         L10nKey::SettingsNotifications => "Notifications",
@@ -541,8 +535,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SettingsStartupFullscreen => "Fullscreen",
         L10nKey::SettingsAfterCurrent => "After current",
         L10nKey::SettingsAtEnd => "At end",
-        L10nKey::SettingsTop => "Top",
-        L10nKey::SettingsLeft => "Left",
         L10nKey::SettingsPrefix => "Prefix",
         L10nKey::SettingsKeybindingsIntroDesc => {
             "Click a shortcut and press new keys; chain keys for sequences like Ctrl-B X. Esc cancels, Backspace clears."
@@ -683,7 +675,7 @@ pub fn translate_en(key: L10nKey) -> &'static str {
             "fade unfocused inactive split pane focus opacity highlight active dimming"
         }
         L10nKey::SettingsSearchAutoHideTitlebarButtonsKeywords => {
-            "auto hide autohide title bar titlebar buttons chrome hover pointer minimal clean new tab sidebar toggle"
+            "auto hide autohide title bar titlebar buttons chrome hover pointer minimal clean new tab toggle"
         }
         L10nKey::SettingsSearchFocusFollowsMouseKeywords => "pane hover activate",
         L10nKey::SettingsSearchFontFamilyKeywords => "typeface monospace typography",
@@ -757,9 +749,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         }
         L10nKey::SettingsSearchScrollbackKeywords => "history buffer lines scroll",
         L10nKey::SettingsSearchShowTrayIconKeywords => "tray menu bar status item system icon",
-        L10nKey::SettingsSearchSidebarGroupingKeywords => {
-            "tabs group grouping auto repo repository git ssh host pinned pin ungrouped header sidebar flat folder"
-        }
         L10nKey::SettingsSearchSmartSelectionKeywords => {
             "double click word url path select semantic bracket email"
         }
@@ -774,9 +763,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         }
         L10nKey::SettingsSearchPromptEditorKeywords => {
             "prompt editor native shell input line editor zle readline fish keybindings ime paste"
-        }
-        L10nKey::SettingsSearchTabBarPositionKeywords => {
-            "tabs vertical sidebar left top layout rail"
         }
         L10nKey::SettingsSearchTabCompletionKeywords => {
             "complete completion menu suggestions tab prompt"
@@ -876,7 +862,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         }
         L10nKey::FileTreeContextOpen => "Open",
         L10nKey::FileTreeContextCdHere => "cd Here",
-        L10nKey::FileTreeContextPinAsGroup => "Pin as Group",
         L10nKey::FileTreeContextInsertPath => "Insert Path in Terminal",
         L10nKey::FileTreeContextNewFile => "New File",
         L10nKey::FileTreeContextNewFolder => "New Folder",
@@ -1161,10 +1146,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::CmdGroupApplication => "Application",
         L10nKey::CmdNewTab => "New Tab",
         L10nKey::CmdNewWindow => "New Window",
-        L10nKey::CmdNewGroup => "New Group",
-        L10nKey::CmdNewGroupSubtitle => "an empty pinned group in the sidebar",
-        L10nKey::CmdOpenFolderAsGroup => "Open Folder as Group…",
-        L10nKey::CmdOpenFolderAsGroupSubtitle => "pin a folder; tabs opened in it join",
         L10nKey::CmdRenameTab => "Rename Tab…",
         L10nKey::CmdSplitRight => "Split Right",
         L10nKey::CmdSplitDown => "Split Down",
@@ -1207,13 +1188,9 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::CmdStopWorkspaceSubtitle => "ends its shells, keeps the layout",
         L10nKey::CmdDeleteWorkspace => "Delete Workspace…",
         L10nKey::CmdDeleteWorkspaceSubtitle => "ends its shells and forgets the layout",
-        L10nKey::CmdShowLeftSidebar => "Show Left Sidebar",
-        L10nKey::CmdHideLeftSidebar => "Hide Left Sidebar",
         L10nKey::CmdHideRightPanel => "Hide Right Panel",
         L10nKey::CmdShowRightPanel => "Show Right Panel",
         L10nKey::CmdShowCodePanel => "Show Code Panel",
-        L10nKey::CmdTabBarMoveToTop => "Tab Bar: Move to Top",
-        L10nKey::CmdTabBarMoveToLeftSidebar => "Tab Bar: Move to Left Sidebar",
         L10nKey::CmdRightPanelInfo => "Right Panel: Info",
         L10nKey::CmdRightPanelFiles => "Right Panel: Files",
         L10nKey::CmdRightPanelSearch => "Right Panel: Search",
@@ -1283,7 +1260,7 @@ pub fn translate_en(key: L10nKey) -> &'static str {
             "Fullscreen — the window buttons are hidden until you leave"
         }
         L10nKey::LaunchWorkspacesLeftRunning => {
-            "Only this window was restored — {count} workspaces are still running in the background. Reopen them from the sidebar."
+            "Only this window was restored — {count} workspaces are still running in the background. Reopen them from the switcher."
         }
         L10nKey::AppSshConnectionFailed => "SSH connection failed: {error}",
         L10nKey::AppSshReconnectFailed => "SSH reconnect failed: {error}",
@@ -1409,10 +1386,8 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::AppMenuIncreaseFontSize => "Increase Font Size",
         L10nKey::AppMenuDecreaseFontSize => "Decrease Font Size",
         L10nKey::AppMenuResetFontSize => "Reset Font Size",
-        L10nKey::AppMenuLeftSidebar => "Left Sidebar",
         L10nKey::AppMenuRightPanel => "Right Panel",
         L10nKey::AppMenuCodePanel => "Code Panel",
-        L10nKey::AppMenuTabBarPosition => "Tab Bar Position",
         L10nKey::AppMenuFocusNextPane => "Focus Next Pane",
         L10nKey::AppMenuFocusPreviousPane => "Focus Previous Pane",
         L10nKey::AppMenuZoomPane => "Zoom Pane",
@@ -1433,8 +1408,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::NotifyCommandFinished => "Command finished after {secs}s",
         L10nKey::NotifyCommandFinishedWithCommand => "{command} — finished after {secs}s",
         L10nKey::TabTooltipMore => "More",
-        L10nKey::TabTooltipShowSidebar => "Show Sidebar",
-        L10nKey::TabTooltipHideSidebar => "Hide Sidebar",
         L10nKey::TabTooltipHideDetailPanel => "Hide Detail Panel",
         L10nKey::TabTooltipShowDetailPanel => "Show Detail Panel",
         L10nKey::TabTooltipZoomed => "Pane zoomed — other panes hidden",
@@ -1446,22 +1419,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::TabMenuSplitHint => "Hold {key} to split",
         L10nKey::TabUnnamedShell => "Shell {n}",
         L10nKey::ShellDefault => "default",
-        L10nKey::SidebarUngroupedGroup => "Ungrouped",
-        L10nKey::SidebarMoveToGroup => "Move to Group",
-        L10nKey::SidebarNewGroup => "New Group…",
-        L10nKey::SidebarRemoveFromGroup => "Remove from Group",
-        L10nKey::SidebarNewGroupName => "New Group",
-        L10nKey::SidebarRenameGroup => "Rename Group",
-        L10nKey::SidebarPinGroup => "Pin Group",
-        L10nKey::SidebarUnpinGroup => "Unpin",
-        L10nKey::SidebarPinnedFolderMark => "Pinned folder",
-        L10nKey::SidebarPinnedGroupMark => "Pinned group",
-        L10nKey::SidebarGroupNewTab => "New Tab",
-        L10nKey::SidebarSetGroupFolder => "Set Folder…",
-        L10nKey::SidebarUseCurrentTabFolder => "Use Current Tab's Folder",
-        L10nKey::SidebarClearGroupFolder => "Clear Folder",
-        L10nKey::SidebarDeleteGroup => "Delete Group",
-        L10nKey::SidebarDropToPin => "Drop here to pin",
         L10nKey::TabContextCloseTab => "Close Tab",
         L10nKey::TerminalContextClear => "Clear",
         L10nKey::TabContextCloseTabsBelow => "Close Tabs Below",
@@ -1562,10 +1519,10 @@ pub fn translate_variant_en(key: L10nKey, branch: &'static str) -> Option<&'stat
             "{count} tabs from last time could not be reopened"
         }
         (L10nKey::LaunchWorkspacesLeftRunning, "one") => {
-            "Only this window was restored — 1 workspace is still running in the background. Reopen it from the sidebar."
+            "Only this window was restored — 1 workspace is still running in the background. Reopen it from the switcher."
         }
         (L10nKey::LaunchWorkspacesLeftRunning, "other") => {
-            "Only this window was restored — {count} workspaces are still running in the background. Reopen them from the sidebar."
+            "Only this window was restored — {count} workspaces are still running in the background. Reopen them from the switcher."
         }
         (L10nKey::ScmFilesChanged, "zero") => "No files changed",
         (L10nKey::ScmFilesChanged, "one") => "1 file changed",
