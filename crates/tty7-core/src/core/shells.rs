@@ -15,7 +15,7 @@ pub struct DetectedShell {
     /// Older peers omit this field, and their inventory arguments were all treated
     /// as tty7 defaults, so `true` preserves the previous protocol behavior.
     #[serde(default = "default_true")]
-    pub args_are_tty7_defaults: bool,
+    pub args_are_7shell_defaults: bool,
     /// Marks a row the user wrote into `custom_shells` rather than one tty7
     /// found. Detection is what Settings offers to stand in for the platform
     /// default; an entry the user added is a menu extra, and a picker that
@@ -32,7 +32,7 @@ impl DetectedShell {
             label: label.into(),
             program: program.into(),
             args: Vec::new(),
-            args_are_tty7_defaults: true,
+            args_are_7shell_defaults: true,
             user_authored: false,
         }
     }
@@ -105,7 +105,7 @@ fn append_custom(inventory: &mut ShellInventory, custom: &[crate::core::config::
             args: entry.args.clone(),
             // tty7 chose none of this, so none of it is a tty7 default: the
             // arguments have to survive into the pane exactly as written.
-            args_are_tty7_defaults: false,
+            args_are_7shell_defaults: false,
             user_authored: true,
         });
     }
@@ -162,7 +162,7 @@ fn inventory_from(
             // the executable the configured bare command would resolve to.
             shells[default_index].program.clone_from(program);
             shells[default_index].args.clone_from(args);
-            shells[default_index].args_are_tty7_defaults = false;
+            shells[default_index].args_are_7shell_defaults = false;
         }
         let default_name = shells[default_index].label.clone();
         return ShellInventory {
@@ -184,7 +184,7 @@ fn inventory_from(
                 label: default_name.clone(),
                 program,
                 args,
-                args_are_tty7_defaults: false,
+                args_are_7shell_defaults: false,
                 user_authored: false,
             },
         );
@@ -494,7 +494,7 @@ fn detect_windows() -> Vec<DetectedShell> {
             label: "Git Bash".into(),
             program: bash.to_string_lossy().into_owned(),
             args: vec!["-i".into(), "-l".into()],
-            args_are_tty7_defaults: true,
+            args_are_7shell_defaults: true,
             user_authored: false,
         });
     }
@@ -504,7 +504,7 @@ fn detect_windows() -> Vec<DetectedShell> {
             label: format!("WSL · {distro}"),
             program: "wsl.exe".into(),
             args: vec!["--distribution".into(), distro, "--cd".into(), "~".into()],
-            args_are_tty7_defaults: true,
+            args_are_7shell_defaults: true,
             user_authored: false,
         });
     }
@@ -1143,7 +1143,7 @@ mod tests {
         assert_eq!(inventory.shells[0].label, "custom-shell");
         assert_eq!(inventory.shells[0].program, "custom-shell");
         assert_eq!(inventory.shells[0].args, ["--login", "--verbose"]);
-        assert!(!inventory.shells[0].args_are_tty7_defaults);
+        assert!(!inventory.shells[0].args_are_7shell_defaults);
     }
 
     #[test]
@@ -1163,7 +1163,7 @@ mod tests {
         assert_eq!(inventory.default_name, "Nushell");
         assert_eq!(inventory.shells[0].program, "nu");
         assert_eq!(inventory.shells[0].args, ["--login"]);
-        assert!(!inventory.shells[0].args_are_tty7_defaults);
+        assert!(!inventory.shells[0].args_are_7shell_defaults);
     }
 
     #[test]
@@ -1238,17 +1238,17 @@ mod tests {
 
         assert_eq!(inventory.default_name, label);
         assert_eq!(inventory.shells.len(), 1);
-        assert!(inventory.shells[0].args_are_tty7_defaults);
+        assert!(inventory.shells[0].args_are_7shell_defaults);
     }
 
     #[test]
-    fn inventories_from_older_peers_treat_arguments_as_tty7_defaults() {
+    fn inventories_from_older_peers_treat_arguments_as_7shell_defaults() {
         let inventory: ShellInventory = serde_json::from_str(
             r#"{"shells":[{"label":"Git Bash","program":"bash","args":["-l"]}],"default_name":"Git Bash"}"#,
         )
         .expect("an inventory without argument-origin metadata should remain compatible");
 
-        assert!(inventory.shells[0].args_are_tty7_defaults);
+        assert!(inventory.shells[0].args_are_7shell_defaults);
     }
 
     #[test]
@@ -1287,7 +1287,7 @@ mod tests {
         assert_eq!(added.program, "wsl.exe");
         assert_eq!(added.args, vec!["-d".to_string(), "Ubuntu".to_string()]);
         assert!(
-            !added.args_are_tty7_defaults,
+            !added.args_are_7shell_defaults,
             "tty7 contributed none of this command, so none of it may be replaced as a default"
         );
         assert_eq!(

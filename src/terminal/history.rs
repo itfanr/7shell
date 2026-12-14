@@ -1132,7 +1132,7 @@ mod tests {
 
         append(&Scope::Local, "bad\ncmd", None, 1_700_000_000, None);
 
-        let unique = format!("tty7_cov_marker_{}", std::process::id());
+        let unique = format!("7shell_cov_marker_{}", std::process::id());
         append(
             &Scope::Local,
             &unique,
@@ -1166,7 +1166,7 @@ mod tests {
     fn concurrent_appends_never_interleave_records() {
         crate::core::config::pin_test_config_dir();
 
-        let tag = format!("tty7_race_{}", std::process::id());
+        let tag = format!("7shell_race_{}", std::process::id());
         let handles: Vec<_> = (0..8)
             .map(|t| {
                 let tag = tag.clone();
@@ -1203,7 +1203,7 @@ mod tests {
     fn a_remote_scope_never_serves_the_local_machine_s_history() {
         crate::core::config::pin_test_config_dir();
 
-        let tag = format!("tty7_scope_{}", std::process::id());
+        let tag = format!("7shell_scope_{}", std::process::id());
         let here = Scope::Local;
         let there = Scope::remote("me@box");
         append(&here, &format!("{tag}_local"), None, 1_700_000_000, Some(0));
@@ -1233,7 +1233,7 @@ mod tests {
     fn two_remotes_keep_their_own_stores() {
         crate::core::config::pin_test_config_dir();
 
-        let tag = format!("tty7_twohosts_{}", std::process::id());
+        let tag = format!("7shell_twohosts_{}", std::process::id());
         let a = Scope::remote("me@alpha");
         let b = Scope::remote("me@beta");
         append(&a, &format!("{tag}_a"), None, 1_700_000_000, Some(0));
@@ -1333,7 +1333,7 @@ mod tests {
     fn append_rejects_a_cwd_that_would_break_the_line_format() {
         crate::core::config::pin_test_config_dir();
 
-        let unique = format!("tty7_nlcwd_marker_{}", std::process::id());
+        let unique = format!("7shell_nlcwd_marker_{}", std::process::id());
         append(
             &Scope::Local,
             &unique,
@@ -1442,7 +1442,7 @@ mod tests {
     }
 
     #[test]
-    fn one_bad_byte_does_not_hide_the_rest_of_tty7_s_own_history() {
+    fn one_bad_byte_does_not_hide_the_rest_of_7shell_s_own_history() {
         crate::core::config::pin_test_config_dir();
 
         let scope = Scope::remote("me@badbyte");

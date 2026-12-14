@@ -272,7 +272,7 @@ mod tests {
         cx.update(|cx| {
             cx.new(|cx| {
                 TextPrompt::new(
-                    "Quit and stop tty7 server?",
+                    "Quit and stop 7shell server?",
                     Some("a detail long enough to need more than one line"),
                     answers,
                     cx,

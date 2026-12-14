@@ -91,7 +91,7 @@ pub(crate) struct TraySnapshot {
 
 impl TraySnapshot {
     pub(crate) fn tooltip(&self) -> String {
-        "tty7".to_string()
+        "7shell".to_string()
     }
 }
 

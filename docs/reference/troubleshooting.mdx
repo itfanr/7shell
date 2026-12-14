@@ -7,11 +7,11 @@ description: "The things that go wrong, and what they actually mean."
 
 The GUI opens no panes because the background server is not running — it was
 quit with *Quit and Stop Server…*, it crashed, or the machine was shut down.
-Start tty7 again: it brings the server back, layouts are kept, and panes reopen
+Start 7shell again: it brings the server back, layouts are kept, and panes reopen
 with fresh shells.
 
 Everything it logged is on disk, under the active config directory (normally
-`~/.config/tty7`). Logging defaults to `info`; no environment variable is needed. `tty7.log`
+`~/.config/7shell`). Logging defaults to `info`; no environment variable is needed. `7shell.log`
 records UTC dates, process roles/PIDs, versions, daemon lifecycle and recovery
 attempts, pane lifecycle, and persistence failures. Consecutive identical messages
 are limited to five per 30 seconds; the next different message or time window
@@ -21,10 +21,10 @@ reports the suppressed count. `crash.log` retains Rust panic backtraces, and
 Each log keeps three numbered archives (`.1` is newest). Runtime and stderr
 logs rotate at 4 MiB, panic logs at 256 KiB. New log files are private to the
 user on Unix. Files live under the active config directory (normally
-`~/.config/tty7`). Include the archives when investigating a restart.
+`~/.config/7shell`). Include the archives when investigating a restart.
 
-Set `TTY7_LOG=debug` or `trace` **before launching the app/server** for more
-verbose diagnostics; `TTY7_LOG=off` disables runtime/stderr logging (panic
+Set `7SHELL_LOG=debug` or `trace` **before launching the app/server** for more
+verbose diagnostics; `7SHELL_LOG=off` disables runtime/stderr logging (panic
 reports remain enabled). `RUST_LOG` is the fallback and accepts the same simple
 levels, not module-filter expressions. Invalid or empty values use `info`.
 Terminal input/output and environment dumps are not added to the diagnostic
@@ -38,7 +38,7 @@ An explicit background-server restart still ends its sessions.
 ## Panes came back empty
 
 A crash, a `kill -9`, or a reboot takes the shells with it — that part is
-unavoidable. The *screens* should come back: tty7 keeps a capped tail of each
+unavoidable. The *screens* should come back: 7shell keeps a capped tail of each
 pane's output (256 KiB) and hands it to the pane that reopens on that id.
 
 It is consumed once. If a pane was restored, then closed, then reopened, the
@@ -46,7 +46,7 @@ second time there is nothing left to restore — that is by design, not a bug.
 
 ## "The background server is still running &lt;build&gt;"
 
-tty7 updated in place, so the app is new and your panes are still served by the
+7shell updated in place, so the app is new and your panes are still served by the
 previous build. Restarting the server picks up the new one and **ends every
 process in every pane**. There is no hurry — do it when your panes are idle.
 [Updates →](/reference/updates)
@@ -55,10 +55,10 @@ process in every pane**. There is no hurry — do it when your panes are idle.
 
 | Message | What it means |
 |---|---|
-| *"running an old tty7 server that this copy cannot talk to"* | The server there predates your client's protocol. Let tty7 update it — this ends every session on that machine. |
-| *"running a newer tty7 server than this copy"* | Update tty7 here instead, or replace the server there. |
-| *"answered, but not as a tty7 server"* | Something else is listening, or the binary is not what tty7 expects. |
-| *"tty7 no longer has a way to reach &lt;machine&gt;"* | The SSH link dropped. Reconnect from the switcher. |
+| *"running an old 7shell server that this copy cannot talk to"* | The server there predates your client's protocol. Let 7shell update it — this ends every session on that machine. |
+| *"running a newer 7shell server than this copy"* | Update 7shell here instead, or replace the server there. |
+| *"answered, but not as a 7shell server"* | Something else is listening, or the binary is not what 7shell expects. |
+| *"7shell no longer has a way to reach &lt;machine&gt;"* | The SSH link dropped. Reconnect from the switcher. |
 
 ## <kbd>⇥</kbd> or <kbd>⌃ R</kbd> is not doing what I expect
 
@@ -78,7 +78,7 @@ The Files panel and new splits all follow the
 directory the pane's shell reports (`OSC 7`). If the pane is frozen on one
 directory while you `cd` around, something in the pane is not reporting it.
 
-The usual cause is a shell you started by hand. tty7 injects its
+The usual cause is a shell you started by hand. 7shell injects its
 [shell integration](/reference/shell-integration) into the shell it launches
 for the pane, and nothing else: run `zsh` at a bash prompt and that nested
 shell has none. Locally you rarely notice, because oh-my-zsh reports the
@@ -96,16 +96,16 @@ never defined — only the title hooks above that line still run. A nested zsh
 on a remote host therefore reports nothing, from either side, and the pane
 keeps showing wherever the outer shell was.
 
-**Make it the shell tty7 starts.** On the remote host:
+**Make it the shell 7shell starts.** On the remote host:
 
 ```sh
 chsh -s /bin/zsh      # then reconnect
 ```
 
-tty7 asks the host for `$SHELL` at connect time and bootstraps *that* shell,
+7shell asks the host for `$SHELL` at connect time and bootstraps *that* shell,
 so this is what moves the integration into your zsh — oh-my-zsh keeps working
 beside it. Starting `zsh` from a login script, or `exec zsh` from your
-`.bashrc`, does not help: both run after (or instead of) the shell tty7 set
+`.bashrc`, does not help: both run after (or instead of) the shell 7shell set
 up.
 
 **Or report the directory yourself.** If you cannot change the login shell,
@@ -113,30 +113,30 @@ add this to the remote `~/.zshrc` — it restores directory tracking only, not
 prompt marks or command status:
 
 ```zsh
-# Report the working directory to tty7 (OSC 7).
+# Report the working directory to 7shell (OSC 7).
 autoload -Uz add-zsh-hook
-__tty7_cwd() { printf '\e]7;file://%s%s\a' "${HOST:-localhost}" "${PWD//\%/%25}" }
-add-zsh-hook precmd __tty7_cwd
+__7shell_cwd() { printf '\e]7;file://%s%s\a' "${HOST:-localhost}" "${PWD//\%/%25}" }
+add-zsh-hook precmd __7shell_cwd
 ```
 
-It is safe to leave in place afterwards: when tty7 *is* integrating that
+It is safe to leave in place afterwards: when 7shell *is* integrating that
 shell, the two hooks simply report the same directory twice. The bash
 equivalent is `PROMPT_COMMAND`:
 
 ```bash
-__tty7_cwd() { printf '\e]7;file://%s%s\a' "${HOSTNAME:-localhost}" "${PWD//%/%25}"; }
-PROMPT_COMMAND="__tty7_cwd${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
+__7shell_cwd() { printf '\e]7;file://%s%s\a' "${HOSTNAME:-localhost}" "${PWD//%/%25}"; }
+PROMPT_COMMAND="__7shell_cwd${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
 ```
 
 Two other reasons a pane never reports its directory:
 
-- **The shell is not one tty7 integrates.** It injects into zsh, bash, fish,
+- **The shell is not one 7shell integrates.** It injects into zsh, bash, fish,
   PowerShell and nushell locally, and into zsh, bash and fish over SSH — a
   remote host whose `$SHELL` is anything else gets no bootstrap, silently.
 - **You gave the shell your own arguments** in `shell` or a `custom_shells`
   entry, which turns the injection off by design.
 
-Where tty7 can see the pane's processes it falls back to reading the
+Where 7shell can see the pane's processes it falls back to reading the
 foreground process's working directory, which is why an unintegrated shell in
 a **remote workspace** mostly keeps up — that fallback is a poll, though,
 sampled while the pane produces output, so it can lag a `cd` until the pane
@@ -164,7 +164,7 @@ Usually a missing required key: `background`, `foreground`, `accent`, and `ansi`
 
 ## My `config.json` edits did nothing
 
-If the file cannot be parsed, tty7 starts on defaults and keeps your original at
+If the file cannot be parsed, 7shell starts on defaults and keeps your original at
 `config.json.corrupt` — check for that file. Otherwise:
 
 - An out-of-range number is **clamped**, not applied literally.

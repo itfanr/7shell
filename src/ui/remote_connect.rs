@@ -24,7 +24,7 @@ pub(crate) fn client_hostname() -> String {
             .filter(|o| o.status.success())
             .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
             .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| "a tty7 client".to_string())
+            .unwrap_or_else(|| "a 7shell client".to_string())
     })
     .clone()
 }

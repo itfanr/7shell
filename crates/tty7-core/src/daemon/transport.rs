@@ -72,7 +72,7 @@ mod imp_unix {
             return inline;
         }
         let hash = fnv1a64(config_dir.as_os_str().as_bytes());
-        let name = format!("tty7-{hash:016x}.sock");
+        let name = format!("7shell-{hash:016x}.sock");
         let xdg = std::env::var_os("XDG_RUNTIME_DIR")
             .filter(|d| !d.is_empty())
             .map(PathBuf::from);
@@ -279,7 +279,7 @@ mod tests {
 
     #[test]
     fn socket_path_stays_in_config_dir_when_it_fits() {
-        let dir = std::path::PathBuf::from("/tmp/tty7-short");
+        let dir = std::path::PathBuf::from("/tmp/7shell-short");
         assert_eq!(imp_unix::socket_path_for(&dir), dir.join("daemon.sock"));
     }
 
@@ -328,7 +328,7 @@ mod tests {
 
     #[test]
     fn a_long_runtime_dir_falls_through_to_the_temp_dir() {
-        let name = "tty7-0123456789abcdef.sock";
+        let name = "7shell-0123456789abcdef.sock";
         let long_xdg = PathBuf::from(format!("/run/user/1000/{}", "d".repeat(90)));
         let temp = PathBuf::from("/tmp");
 
@@ -350,7 +350,7 @@ mod tests {
 
     #[test]
     fn an_unusable_pair_of_bases_still_reports_the_preferred_path() {
-        let name = "tty7-0123456789abcdef.sock";
+        let name = "7shell-0123456789abcdef.sock";
         let long_xdg = PathBuf::from(format!("/run/{}", "d".repeat(90)));
         let long_temp = PathBuf::from(format!("/tmp/{}", "t".repeat(90)));
         assert_eq!(

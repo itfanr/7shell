@@ -3323,7 +3323,7 @@ impl Tty7App {
             .get(self.workspace)
             .filter(|w| crate::ui::machine_mirror::pane_count(cx, w).unwrap_or(0) > 0)
             .and_then(|w| crate::ui::machine_mirror::display_name(cx, w))
-            .unwrap_or_else(|| "tty7".to_string());
+            .unwrap_or_else(|| "7shell".to_string());
         if *self.window_title.borrow() == title {
             return;
         }
@@ -5160,6 +5160,7 @@ impl Tty7App {
     pub(crate) fn search_actions(&self, window: &Window, cx: &App) -> Vec<Item> {
         let mut actions = Item::actions(ChromeState {
             right_panel_visible: self.right_panel_visible,
+            show_host_rail: cx.global::<Config>().show_host_rail,
             document_filled: self.document_layout(cx) == crate::core::config::DocumentLayout::Fill,
         });
 
@@ -5437,6 +5438,7 @@ impl Tty7App {
             ToggleMaximizePane => self.toggle_maximize(window, cx),
             ToggleFullscreen => self.toggle_fullscreen(window, cx),
             ToggleRightPanel => self.toggle_right_panel(cx),
+            ToggleHostRail => self.toggle_host_rail(cx),
             ShowRightPanel(tab) => self.set_right_panel_tab(tab, cx),
             ResetFontSize => self.reset_font_size(cx),
             FindInTerminal => {
@@ -5816,7 +5818,7 @@ impl Tty7App {
     /// than over it. Asked for again while that window is up, it comes to the
     /// front — a second ⌘, is someone looking for the window, not asking to
     /// close it.
-    fn toggle_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn toggle_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some((handle, _)) = self.settings_window {
             if handle
                 .update(cx, |_, window, _| window.activate_window())
@@ -7695,12 +7697,17 @@ impl Render for Tty7App {
             .when_some(column_title_bar, |this, bar| this.child(bar))
             .child(body_area)
             .children(column_overlays);
+        let host_rail = cx
+            .global::<Config>()
+            .show_host_rail
+            .then(|| self.render_host_rail(window, cx));
         let panel_row = div()
             .flex_1()
             .min_h_0()
             .min_w_0()
             .flex()
             .flex_row()
+            .when_some(host_rail, |this, rail| this.child(rail))
             .child(terminal_column)
             .when_some(document_column, |this, column| this.child(column))
             .when_some(right_panel, |this, panel| this.child(panel));
@@ -7812,7 +7819,7 @@ impl Render for Tty7App {
             });
 
         let root = div()
-            .id("tty7-root")
+            .id("7shell-root")
             .size_full()
             .flex()
             .flex_col()
@@ -7992,6 +7999,9 @@ impl Render for Tty7App {
             }))
             .on_action(
                 cx.listener(|this, _: &ToggleRightPanel, _window, cx| this.toggle_right_panel(cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &ToggleHostRail, _window, cx| this.toggle_host_rail(cx)),
             )
             .on_action(cx.listener(|this, _: &ShowRightPanelInfo, _window, cx| {
                 this.set_right_panel_tab(crate::core::config::RightPanelTab::Info, cx)

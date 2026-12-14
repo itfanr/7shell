@@ -136,7 +136,7 @@ pub(crate) struct SftpPanelState {
     jobs_error: Option<String>,
     /// Uploads this panel started whose landing it has not listed yet.
     ///
-    /// An upload is written to `<name>.tty7-upload-<hex>` and renamed into
+    /// An upload is written to `<name>.7shell-upload-<hex>` and renamed into
     /// place at the very end, so any listing taken while one is in flight
     /// shows the temporary name. These are the jobs a listing is owed to.
     uploads_awaiting_listing: HashSet<u64>,
@@ -1104,7 +1104,7 @@ impl Tty7App {
     /// that were running have stopped running.
     ///
     /// Nothing used to ask for that listing. An upload lands under
-    /// `<name>.tty7-upload-<hex>` and is renamed into place at the end, so the
+    /// `<name>.7shell-upload-<hex>` and is renamed into place at the end, so the
     /// listing on screen was the one taken while the temporary name existed —
     /// and it stayed, so a finished upload read as a file with a hash glued to
     /// its name.

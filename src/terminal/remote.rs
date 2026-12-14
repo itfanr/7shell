@@ -270,7 +270,7 @@ impl LinkWriter {
         let sending = Arc::clone(&queue);
         let sender_loss = loss.clone();
         let thread = std::thread::Builder::new()
-            .name("tty7-pane-writer".into())
+            .name("7shell-pane-writer".into())
             .spawn(move || send_loop(stream, sending, sender_loss))?;
         Ok(LinkWriter {
             closer,
@@ -509,7 +509,7 @@ pub struct RemoteTerminal {
     color_scheme_updates: Arc<AtomicBool>,
 }
 
-/// The workspace id a spawn carries, so the pane's shell gets `$TTY7_WS` and a
+/// The workspace id a spawn carries, so the pane's shell gets `$7SHELL_WS` and a
 /// CLI running in it can use workspace-scoped verbs with no argument.
 ///
 /// This is the same id as `owner`, but decided separately: `owner` is also
@@ -934,7 +934,7 @@ impl RemoteTerminal {
         signals: ReaderSignals,
     ) -> JoinHandle<()> {
         std::thread::Builder::new()
-            .name("tty7-remote-reader".to_string())
+            .name("7shell-remote-reader".to_string())
             .spawn(move || {
                 let ReaderSignals {
                     cwd,
@@ -1003,7 +1003,7 @@ impl RemoteTerminal {
                 };
                 let mut scratch = vec![0u8; 256 * 1024];
 
-                let trace = std::env::var("TTY7_TRACE").is_ok_and(|v| !v.is_empty() && v != "0");
+                let trace = std::env::var("7SHELL_TRACE").is_ok_and(|v| !v.is_empty() && v != "0");
                 let mut tr_last = std::time::Instant::now();
                 let mut tr_bytes: u64 = 0;
                 let mut tr_reads: u32 = 0;
@@ -2476,7 +2476,7 @@ pub(crate) fn notify_desktop(title: Option<&str>, body: &str) {
 /// back to the plain `notify-rust` path below, which is why
 /// `try_clickable_notification` reports whether it took the job.
 pub(crate) fn notify_desktop_for_pane(title: Option<&str>, body: &str, pane: Option<EntityId>) {
-    let summary = sanitize_notification_text(title.unwrap_or("tty7"), NOTIFY_TITLE_MAX);
+    let summary = sanitize_notification_text(title.unwrap_or("7shell"), NOTIFY_TITLE_MAX);
     let body = sanitize_notification_text(body, NOTIFY_BODY_MAX);
 
     #[cfg(target_os = "macos")]
@@ -2554,7 +2554,7 @@ fn sanitize_notification_text(s: &str, max_chars: usize) -> String {
 /// keeps two notifications for the same pane apart — the center treats a
 /// repeated identifier as "replace the earlier one".
 #[cfg(any(target_os = "macos", target_os = "windows", test))]
-const NOTIFICATION_ID_PREFIX: &str = "tty7-pane-";
+const NOTIFICATION_ID_PREFIX: &str = "7shell-pane-";
 
 #[cfg(any(target_os = "macos", target_os = "windows", test))]
 fn notification_identifier(leaf_id: u64) -> String {
@@ -2650,12 +2650,12 @@ mod macos_notify {
             // touched: the center drops requests from a process with no bundle
             // identity, which is what a bare `cargo run` binary is. This
             // swizzles `-[NSBundle bundleIdentifier]` for the main bundle to
-            // `com.github.tty7` when LaunchServices knows that id (a bundled
+            // `com.github.7shell` when LaunchServices knows that id (a bundled
             // tty7.app, or a machine that has one installed); when it does not,
             // the swizzle's own default, `com.apple.Terminal`, is what the
             // center sees. It can only be called once per process, so there is
             // no second chance to pass a different name.
-            let _ = notify_rust::set_application("com.github.tty7");
+            let _ = notify_rust::set_application("com.github.7shell");
             // SAFETY: `NSObject`'s `init` takes nothing and returns the object.
             let delegate: Retained<Delegate> = unsafe { msg_send![Delegate::alloc(), init] };
             let center = NSUserNotificationCenter::defaultUserNotificationCenter();
@@ -2733,7 +2733,7 @@ fn toast_thread() -> Option<&'static std::sync::mpsc::SyncSender<ToastRequest>> 
     TX.get_or_init(|| {
         let (tx, rx) = sync_channel::<ToastRequest>(32);
         std::thread::Builder::new()
-            .name("tty7-toasts".into())
+            .name("7shell-toasts".into())
             .spawn(move || toast_loop(rx))
             .map_err(|e| log::warn!("failed to start the toast thread: {e}"))
             .ok()
@@ -2954,13 +2954,13 @@ mod notification_tests {
         let pid = std::process::id();
         for id in [
             String::new(),
-            "tty7-pane-".into(),
-            "tty7-pane-x-1".into(),
-            "tty7-pane-42".into(),
+            "7shell-pane-".into(),
+            "7shell-pane-x-1".into(),
+            "7shell-pane-42".into(),
             "other-42-1".into(),
-            format!("tty7-pane-{pid}"),
-            format!("tty7-pane-{pid}-42"),
-            format!("tty7-pane-{pid}-x-1"),
+            format!("7shell-pane-{pid}"),
+            format!("7shell-pane-{pid}-42"),
+            format!("7shell-pane-{pid}-x-1"),
         ] {
             assert_eq!(leaf_id_in_identifier(&id), None, "{id:?}");
         }
@@ -4786,13 +4786,13 @@ mod tests {
     use std::os::unix::net::UnixStream;
 
     #[test]
-    fn a_local_spawn_carries_its_workspace_so_the_shell_gets_tty7_ws() {
+    fn a_local_spawn_carries_its_workspace_so_the_shell_gets_7shell_ws() {
         let ws = "0d4e1a54-0000-4000-8000-000000000001";
 
         assert_eq!(
             spawn_workspace(Some(ws)).as_deref(),
             Some(ws),
-            "without this the pane's shell has no $TTY7_WS and every \
+            "without this the pane's shell has no $7SHELL_WS and every \
              workspace-scoped CLI verb in it needs an explicit address"
         );
 

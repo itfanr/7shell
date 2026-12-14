@@ -2959,7 +2959,7 @@ mod tests {
     /// will fill them. A path that is not there can hold no passphrase.
     #[test]
     fn the_passphrase_follows_the_first_key_that_is_really_there() {
-        let dir = std::env::temp_dir().join(format!("tty7-keyform-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("7shell-keyform-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let real = dir.join("id_example.com");
         std::fs::write(&real, b"key").unwrap();
@@ -3325,7 +3325,7 @@ mod tests {
             ssh_group_label(crate::core::ssh_config::IMPORTED_GROUP),
             "~/.ssh/config"
         );
-        assert_eq!(ssh_group_label(""), "tty7 settings");
+        assert_eq!(ssh_group_label(""), "7shell settings");
         assert_eq!(ssh_group_label("Work"), "Work");
     }
 
@@ -3580,7 +3580,7 @@ mod gpui_tests {
                 root.view()
                     .clone()
                     .downcast::<Tty7App>()
-                    .unwrap_or_else(|_| panic!("window root wraps a Tty7App"))
+                    .unwrap_or_else(|_| panic!("window root wraps a 7shellApp"))
             })
             .unwrap();
         let vcx = VisualTestContext::from_window(window.into(), cx);

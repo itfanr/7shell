@@ -48,7 +48,7 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsConnectInNewTab => "Подключиться в новой вкладке",
         L10nKey::SettingsCopied => "Скопировано",
         L10nKey::SettingsCopySshCommand => "Копировать команду ssh",
-        L10nKey::SettingsStoredInTty7 => "Сохранён в настройках tty7",
+        L10nKey::SettingsStoredInTty7 => "Сохранён в настройках 7shell",
         L10nKey::SettingsClickAgainToRemove => "Нажмите ещё раз, чтобы удалить",
         L10nKey::SettingsRemoveHost => "Удалить хост",
         L10nKey::SettingsEditHost => "Изменить",
@@ -85,7 +85,7 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::PanelSearchNoMatches => "Нет результатов по запросу «{query}».",
         L10nKey::PanelSearchBadPattern => "Неверное регулярное выражение: {e}",
         L10nKey::PanelSearchServerTooOld => {
-            "Версия tty7-server на этом компьютере слишком старая для поиска в содержимом файлов."
+            "Версия 7shell-server на этом компьютере слишком старая для поиска в содержимом файлов."
         }
         L10nKey::PanelSearchServerTooOldHint => {
             "Обновите сервер на этом хосте, чтобы пользоваться поиском."
@@ -175,9 +175,9 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::RememberKeychain => "Запомнить (связка ключей)",
         L10nKey::Cancel => "Отмена",
         L10nKey::Close => "Закрыть",
-        L10nKey::QuitStopServerTitle => "Выйти и остановить сервер tty7?",
+        L10nKey::QuitStopServerTitle => "Выйти и остановить сервер 7shell?",
         L10nKey::QuitStopServerBody => {
-            "tty7 закроется, сервер tty7 остановится, все процессы в оболочках завершатся. При следующем запуске вкладки и расположение восстановятся с новыми оболочками. Закрытие окна лишь сворачивает tty7 в трей, оболочки продолжают работать."
+            "7shell закроется, сервер 7shell остановится, все процессы в оболочках завершатся. При следующем запуске вкладки и расположение восстановятся с новыми оболочками. Закрытие окна лишь сворачивает 7shell в трей, оболочки продолжают работать."
         }
         L10nKey::QuitAndStop => "Выйти и остановить",
         L10nKey::CloseSshConnectionTitle => "Закрыть это SSH-соединение?",
@@ -232,7 +232,7 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsCursorBlink => "Мигание курсора",
         L10nKey::SettingsCursorBlinkDesc => "Мигать курсором, когда терминал в фокусе.",
         L10nKey::SettingsLanguage => "Язык",
-        L10nKey::SettingsLanguageDesc => "Язык интерфейса tty7.",
+        L10nKey::SettingsLanguageDesc => "Язык интерфейса 7shell.",
         L10nKey::SettingsLanguageEnglish => "English",
         L10nKey::SettingsLanguageChinese => "简体中文",
         L10nKey::SettingsLanguageJapanese => "日本語",
@@ -290,12 +290,12 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::ThemeDuplicateFailed => "Не удалось создать копию темы",
         L10nKey::ThemeSaveFailed => "Не удалось сохранить тему",
         L10nKey::OpenInFileManagerFailed => "Не удалось открыть {path}",
-        L10nKey::ExplorerMenuOpenIn => "Открыть в tty7",
-        L10nKey::ExplorerMenuOpenHere => "Открыть tty7 здесь",
+        L10nKey::ExplorerMenuOpenIn => "Открыть в 7shell",
+        L10nKey::ExplorerMenuOpenHere => "Открыть 7shell здесь",
         L10nKey::SettingsDuplicateToEdit => "Создать копию",
         L10nKey::SettingsHosts => "Хосты",
         L10nKey::SettingsNothingMatches => "Нет совпадений для {query}.",
-        L10nKey::SettingsInTty7 => "Настройки tty7",
+        L10nKey::SettingsInTty7 => "Настройки 7shell",
         L10nKey::SettingsImportFromSshConfig => "Импорт из ~/.ssh/config",
         L10nKey::SettingsNoHostsYet => "Хостов ещё нет",
         L10nKey::SettingsAliasesLinked => "Связано псевдонимов: {count}.",
@@ -309,7 +309,7 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
             "Добавлено хостов: {count}. Обновлено: {updated}, уже актуальны: {unchanged}"
         }
         L10nKey::SettingsImportIgnored => {
-            "В tty7 нет настроек для {count} параметров. Они оставлены в файле: {options}"
+            "В 7shell нет настроек для {count} параметров. Они оставлены в файле: {options}"
         }
         L10nKey::SettingsImportMoreOptions => "ещё +{count}",
         L10nKey::SettingsForgetPasswordSharedBody => {
@@ -427,7 +427,7 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsMouseZoomOff => "Выкл.",
         L10nKey::SettingsReportMouseToApps => "Передавать мышь приложениям",
         L10nKey::SettingsReportMouseToAppsDesc => {
-            "Передавать щелчки vim, tmux и другим приложениям. Shift оставляет их в tty7."
+            "Передавать щелчки vim, tmux и другим приложениям. Shift оставляет их в 7shell."
         }
         L10nKey::SettingsBell => "Сигнал",
         L10nKey::SettingsTerminalBell => "Сигнал терминала",
@@ -465,9 +465,9 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsBellModeBoth => "Оба",
         L10nKey::SettingsPrompt => "Приглашение и история команд",
         L10nKey::SettingsPromptIntro => {
-            "Редактор и меню tty7 в строке приглашения. Отключите пункт, чтобы вместо него работала оболочка."
+            "Редактор и меню 7shell в строке приглашения. Отключите пункт, чтобы вместо него работала оболочка."
         }
-        L10nKey::SettingsPromptEditor => "Редактор ввода tty7",
+        L10nKey::SettingsPromptEditor => "Редактор ввода 7shell",
         L10nKey::SettingsPromptEditorDesc => {
             "Выделение, отмена и меню в строке ввода. При отключении управление возвращается ZLE, readline или fish."
         }
@@ -476,11 +476,11 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         }
         L10nKey::SettingsTabCompletion => "Дополнение по Tab",
         L10nKey::SettingsTabCompletionDesc => {
-            "Tab открывает меню дополнения tty7. При отключении Tab передаётся оболочке."
+            "Tab открывает меню дополнения 7shell. При отключении Tab передаётся оболочке."
         }
         L10nKey::SettingsHistorySearch => "Поиск в истории команд",
         L10nKey::SettingsHistorySearchDesc => {
-            "⌃R открывает нечёткий поиск по истории tty7. При отключении ⌃R передаётся оболочке."
+            "⌃R открывает нечёткий поиск по истории 7shell. При отключении ⌃R передаётся оболочке."
         }
         L10nKey::SettingsSelectionClipboard => "Выделение и буфер обмена",
         L10nKey::SettingsSmartSelection => "Умное выделение",
@@ -519,17 +519,17 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsDark => "Тёмная",
         L10nKey::SettingsLight => "Светлая",
         L10nKey::SettingsStartupWindow => "Окно при запуске",
-        L10nKey::SettingsStartupWindowDesc => "Состояние окна при запуске tty7.",
+        L10nKey::SettingsStartupWindowDesc => "Состояние окна при запуске 7shell.",
         L10nKey::SettingsRememberWindowSize => "Запоминать размер и положение окна",
         L10nKey::SettingsRememberWindowSizeDesc => {
-            "Открывать окно там, где оно было при последнем выходе из tty7."
+            "Открывать окно там, где оно было при последнем выходе из 7shell."
         }
         L10nKey::SettingsRestoreLastLayout => "Восстанавливать расположение",
         L10nKey::SettingsRestoreLastLayoutDesc => {
             "Открывать вкладки, панели и папки прошлого сеанса."
         }
         L10nKey::SettingsShowTrayIcon => "Значок в трее",
-        L10nKey::SettingsShowTrayIconDesc => "Показывает значок tty7 в системном трее.",
+        L10nKey::SettingsShowTrayIconDesc => "Показывает значок 7shell в системном трее.",
         L10nKey::SettingsTabs => "Вкладки",
         L10nKey::SettingsNewTabPosition => "Место новой вкладки",
         L10nKey::SettingsNewTabPositionDesc => "Куда вставлять новую вкладку.",
@@ -572,14 +572,14 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         }
         L10nKey::SettingsDefaultTerminal => "Терминал по умолчанию",
         L10nKey::SettingsDefaultTerminalDesc => {
-            "Открывать исполняемые файлы Unix, SSH-ссылки и man-страницы в tty7."
+            "Открывать исполняемые файлы Unix, SSH-ссылки и man-страницы в 7shell."
         }
         L10nKey::SettingsDefaultTerminalSet => "Сделать терминалом по умолчанию",
         L10nKey::SettingsDefaultTerminalSetSuccess => {
-            "tty7 теперь открывает поддерживаемые файлы и ссылки терминала."
+            "7shell теперь открывает поддерживаемые файлы и ссылки терминала."
         }
         L10nKey::SettingsDefaultTerminalSetFailed => {
-            "Не удалось назначить tty7 терминалом по умолчанию: {error}"
+            "Не удалось назначить 7shell терминалом по умолчанию: {error}"
         }
         L10nKey::SettingsVersion => "Версия",
         L10nKey::SettingsUpdates => "Обновления",
@@ -598,7 +598,7 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsUpdateDownloadManually => "Скачать вручную",
         L10nKey::SettingsUpdateFailedTitle => "Не удалось обновить до {version}.",
         L10nKey::SettingsUpdateReady => "Версия {version} скачана и готова к установке.",
-        L10nKey::SettingsUpdateReadyNextLaunch => "Она установится при следующем запуске tty7.",
+        L10nKey::SettingsUpdateReadyNextLaunch => "Она установится при следующем запуске 7shell.",
         L10nKey::SettingsUpdateInstallNow => "Установить и перезапустить",
         L10nKey::SettingsUpdateDiscard => "Удалить загрузку",
         L10nKey::SettingsAutoDownload => "Скачивать обновления в фоне",
@@ -613,25 +613,25 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsUpdateChannelNightly => "Ночной",
         L10nKey::UpdateDialogTitle => "Доступно обновление",
         L10nKey::UpdateDialogDetail => {
-            "Доступна версия tty7 {version}, установлена {current}. Установка перезапустит приложение. Сервер tty7 продолжит работать, панели сохранятся."
+            "Доступна версия 7shell {version}, установлена {current}. Установка перезапустит приложение. Сервер 7shell продолжит работать, панели сохранятся."
         }
         L10nKey::UpdateDialogDetailWindows => {
-            "Доступна версия tty7 {version}, установлена {current}. Установка перезапустит приложение и сервер tty7. Процессы в панелях завершатся, вкладки и расположение восстановятся с новыми оболочками."
+            "Доступна версия 7shell {version}, установлена {current}. Установка перезапустит приложение и сервер 7shell. Процессы в панелях завершатся, вкладки и расположение восстановятся с новыми оболочками."
         }
         L10nKey::UpdateDialogDetailManual => {
-            "Доступна версия tty7 {version}, установлена {current}. {hint}"
+            "Доступна версия 7shell {version}, установлена {current}. {hint}"
         }
-        L10nKey::UpdateDialogCannotSelfUpdate => "Эта копия tty7 не умеет обновляться сама.",
+        L10nKey::UpdateDialogCannotSelfUpdate => "Эта копия 7shell не умеет обновляться сама.",
         L10nKey::UpdateDialogLater => "Позже",
         L10nKey::UpdateDialogNextLaunch => "Установить при следующем запуске",
         L10nKey::UpdateDialogNeedsElevation => {
-            "tty7 установлен для всех пользователей. Перед установкой Windows один раз запросит права администратора. Сам tty7 работает без повышенных прав."
+            "7shell установлен для всех пользователей. Перед установкой Windows один раз запросит права администратора. Сам 7shell работает без повышенных прав."
         }
         L10nKey::SettingsUpdateCheckFailed => "Не удалось проверить обновления: {error}",
         L10nKey::SettingsUpdatePrepareFailed => "Ошибка обновления: {error}",
         L10nKey::SettingsUpdateLaunchFailed => "Не удалось запустить установщик: {error}",
         L10nKey::SettingsUpdateUnsupportedMacos => {
-            "Эта копия лежит вне доступного для записи пакета tty7.app и не может заменить себя. Переместите tty7 в «Программы» или обновите со страницы выпуска."
+            "Эта копия лежит вне доступного для записи пакета 7shell.app и не может заменить себя. Переместите 7shell в «Программы» или обновите со страницы выпуска."
         }
         L10nKey::SettingsUpdateUnsupportedLinux => {
             "В выпуске нет пакета Linux для этой архитектуры. Соберите из исходников или используйте менеджер пакетов."
@@ -643,7 +643,7 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
             "Эта копия не распознана как установка Inno Setup или переносимый ZIP и не может обновиться сама. Обновите её вручную со страницы выпуска."
         }
         L10nKey::SettingsUpdateWindowsAllUsers => {
-            "tty7 установлен для всех пользователей. Для замены нужны права администратора, а tty7 сам их не запрашивает. Скачайте и запустите установщик со страницы выпуска."
+            "7shell установлен для всех пользователей. Для замены нужны права администратора, а 7shell сам их не запрашивает. Скачайте и запустите установщик со страницы выпуска."
         }
         L10nKey::SettingsUpdateUnsupportedPlatform => {
             "На этой платформе автоматическая установка недоступна. Откройте страницу выпуска."
@@ -652,18 +652,18 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
             "В выпуске нет пакета {name} для этой установки. Выберите другой пакет на странице выпуска."
         }
         L10nKey::SettingsUpdateMissingChecksums => {
-            "В выпуске нет checksums.txt, поэтому tty7 не будет устанавливать его автоматически."
+            "В выпуске нет checksums.txt, поэтому 7shell не будет устанавливать его автоматически."
         }
         L10nKey::SettingsVersionAvailable => "Доступна версия {version}.",
         L10nKey::SettingsCheckUpdatesDesc => {
             "Открывает страницу выпуска, если обновление на месте недоступно."
         }
         L10nKey::SettingsCheckUpdatesOnLaunch => "Проверять обновления при запуске",
-        L10nKey::SettingsServer => "Сервер tty7",
+        L10nKey::SettingsServer => "Сервер 7shell",
         L10nKey::SettingsServerDesc => "Поддерживает сеансы терминала в фоне.",
         L10nKey::SettingsAppHttpProxy => "Прокси обновлений",
         L10nKey::SettingsAppHttpProxyDesc => {
-            "Для проверки обновлений tty7. Если поле пустое, используется системный прокси."
+            "Для проверки обновлений 7shell. Если поле пустое, используется системный прокси."
         }
         L10nKey::SettingsAppHttpProxyInvalid => "Неверный адрес прокси. Значение не сохранено.",
         L10nKey::SettingsSearchAppHttpProxyKeywords => {
@@ -1085,7 +1085,7 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::PanelProcessesTotal => "Всего",
         L10nKey::PanelPortsSubtitle => "Порты",
         L10nKey::PanelPortsUnsupported => {
-            "Версия tty7-server на этом компьютере слишком старая для списка портов."
+            "Версия 7shell-server на этом компьютере слишком старая для списка портов."
         }
         L10nKey::PanelPortsProbeFailed => "Не удалось проверить порты этой панели.",
         L10nKey::PanelPortsRestricted => {
@@ -1143,14 +1143,14 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::HomeTimeMonthsAgo => "{count} месяцев назад",
         L10nKey::HomeTimeOverYearAgo => "больше года назад",
         L10nKey::HomeReopenNamed => "Снова открыть «{name}»",
-        L10nKey::AppMenuAbout => "О tty7",
+        L10nKey::AppMenuAbout => "О 7shell",
         L10nKey::AppMenuCheckForUpdates => "Проверить обновления…",
         L10nKey::AppMenuSettings => "Настройки…",
         L10nKey::AppMenuServices => "Службы",
-        L10nKey::AppMenuHideApp => "Скрыть tty7",
+        L10nKey::AppMenuHideApp => "Скрыть 7shell",
         L10nKey::AppMenuHideOthers => "Скрыть остальные",
         L10nKey::AppMenuShowAll => "Показать все",
-        L10nKey::AppMenuQuit => "Выйти из tty7",
+        L10nKey::AppMenuQuit => "Выйти из 7shell",
         L10nKey::AppMenuFile => "Файл",
         L10nKey::AppMenuEdit => "Правка",
         L10nKey::AppMenuView => "Вид",
@@ -1195,18 +1195,27 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::AppMenuRevealInFinder => "Показать в Finder",
         L10nKey::AppMenuRevealInFolder => "Показать папку файла",
         L10nKey::AppMenuCopyLinkPath => "Копировать путь",
-        L10nKey::AppMenuDocumentation => "Документация tty7",
+        L10nKey::AppMenuDocumentation => "Документация 7shell",
         L10nKey::AppMenuKeyboardShortcuts => "Сочетания клавиш",
         L10nKey::AppMenuJoinDiscord => "Сообщество в Discord",
         L10nKey::AppMenuReportIssue => "Сообщить о проблеме…",
         L10nKey::WindowUntitled => "Без имени",
-        L10nKey::TrayShowTty7 => "Показать tty7",
+        L10nKey::TrayShowTty7 => "Показать 7shell",
         L10nKey::TrayNotifications => "Уведомления",
         L10nKey::NotifyCommandFinished => "Команда завершилась за {secs} с",
         L10nKey::NotifyCommandFinishedWithCommand => "{command}: завершено за {secs} с",
         L10nKey::TabTooltipMore => "Ещё",
         L10nKey::TabTooltipHideDetailPanel => "Скрыть панель сведений",
         L10nKey::TabTooltipShowDetailPanel => "Показать панель сведений",
+        L10nKey::AppMenuHostRail => "Панель узлов",
+        L10nKey::TabTooltipShowHostRail => "Показать панель узлов",
+        L10nKey::TabTooltipHideHostRail => "Скрыть панель узлов",
+        L10nKey::RailHostsTitle => "Узлы",
+        L10nKey::RailHostsEmpty => {
+            "Узлов пока нет — добавьте один в Настройки → SSH и откройте двойным щелчком здесь."
+        }
+        L10nKey::CmdShowHostRail => "Показать панель узлов",
+        L10nKey::CmdHideHostRail => "Скрыть панель узлов",
         L10nKey::TabTooltipZoomed => "Панель развёрнута, остальные скрыты",
         L10nKey::PaneZoomedBadge => "Развёрнута · 1 из {count} панелей",
         L10nKey::TabMenuLocalShells => "Локальные",
@@ -1273,7 +1282,7 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::IoBusy => "Объект открыт другой программой.",
         L10nKey::IoTimedOut => "Компьютер не ответил вовремя.",
         L10nKey::TreeWindowOpenedEmpty => {
-            "Сервер не передал вкладки окна, поэтому оно открылось пустым. Ничего не потеряно: вкладки вернутся, когда сервер ответит. Если ответа нет, выполните «Перезапустить сервер tty7» из палитры команд."
+            "Сервер не передал вкладки окна, поэтому оно открылось пустым. Ничего не потеряно: вкладки вернутся, когда сервер ответит. Если ответа нет, выполните «Перезапустить сервер 7shell» из палитры команд."
         }
         L10nKey::CmdGroupTabsPanes => "Вкладки и панели",
         L10nKey::CmdGroupWorkspaces => "Рабочие области",
@@ -1308,7 +1317,7 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdRecentTabSwitcherReverse => "Недавние вкладки (назад)",
         L10nKey::CmdCopyWorkingDirectory => "Копировать рабочую папку",
         L10nKey::CmdCopyPaneAddress => "Копировать адрес панели",
-        L10nKey::CmdCopyPaneAddressSubtitle => "%id панели в фокусе — для tty7 send/capture",
+        L10nKey::CmdCopyPaneAddressSubtitle => "%id панели в фокусе — для 7shell send/capture",
         L10nKey::CmdHibernateTab => "Перевести вкладку в спящий режим",
         L10nKey::CmdHibernateTabSubtitle => {
             "остановить процессы и освободить память, выбор вкладки возобновляет её"
@@ -1368,27 +1377,27 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdSshConnectWithInput => "SSH: подключиться к {input}",
         L10nKey::CmdSettings => "Настройки…",
         L10nKey::CmdKeyboardShortcuts => "Сочетания клавиш",
-        L10nKey::CmdAboutTty7 => "О tty7",
+        L10nKey::CmdAboutTty7 => "О 7shell",
         L10nKey::CmdCheckForUpdates => "Проверить обновления…",
         L10nKey::CmdDocumentation => "Документация",
         L10nKey::CmdJoinDiscord => "Сообщество в Discord",
         L10nKey::CmdReportIssue => "Сообщить о проблеме…",
-        L10nKey::CmdQuitTty7 => "Выйти из tty7",
+        L10nKey::CmdQuitTty7 => "Выйти из 7shell",
         L10nKey::CmdQuitTty7Subtitle => "остановить сервер и завершить все оболочки",
         L10nKey::CmdQuickConnect => "Подключиться к «{target}»",
         L10nKey::CmdQuickConnectSaveProfile => "Сохранить «{target}» как профиль…",
         L10nKey::CmdRecent => "Недавние",
         L10nKey::ConfigQuarantinedStartup => {
-            "Не удалось разобрать config.json. tty7 использует настройки по умолчанию и сохранил содержимое рядом в config.json.corrupt. После исправления tty7 перечитает файл. До этого изменения настроек не сохраняются."
+            "Не удалось разобрать config.json. 7shell использует настройки по умолчанию и сохранил содержимое рядом в config.json.corrupt. После исправления 7shell перечитает файл. До этого изменения настроек не сохраняются."
         }
         L10nKey::ConfigQuarantinedReload => {
-            "Не удалось разобрать изменённый config.json. tty7 сохранил действующие настройки и отложил содержимое в config.json.corrupt. После исправления tty7 перечитает файл. Сохранение настройки до исправления перезапишет его."
+            "Не удалось разобрать изменённый config.json. 7shell сохранил действующие настройки и отложил содержимое в config.json.corrupt. После исправления 7shell перечитает файл. Сохранение настройки до исправления перезапишет его."
         }
         L10nKey::ConfigUnreadableStartup => {
-            "Не удалось прочитать config.json. tty7 использует настройки по умолчанию и оставил файл без изменений. После исправления прав или содержимого tty7 перечитает файл. До этого изменения настроек не сохраняются."
+            "Не удалось прочитать config.json. 7shell использует настройки по умолчанию и оставил файл без изменений. После исправления прав или содержимого 7shell перечитает файл. До этого изменения настроек не сохраняются."
         }
         L10nKey::ConfigUnreadableReload => {
-            "Не удалось прочитать config.json. tty7 сохранил действующие настройки и оставил файл без изменений. После исправления прав или содержимого tty7 перечитает файл. Сохранение настройки до исправления перезапишет его."
+            "Не удалось прочитать config.json. 7shell сохранил действующие настройки и оставил файл без изменений. После исправления прав или содержимого 7shell перечитает файл. Сохранение настройки до исправления перезапишет его."
         }
         L10nKey::AppReopenTabFailed => "Не удалось вернуть вкладку: терминал не запустился",
         L10nKey::AppOpenTerminalFailed => "Не удалось открыть терминал: {error}",
@@ -1464,7 +1473,7 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
             "«{wrapper}» перехватывает сообщения оболочки в этой панели. Встроенное дополнение и меню Ctrl+R недоступны. Поиск по истории самой оболочки работает."
         }
         L10nKey::IntegrationNoticeNotEngaged => {
-            "Интеграция оболочки tty7 не включилась в этой панели. Встроенное дополнение и меню Ctrl+R недоступны. Возможные причины: свои аргументы запуска оболочки, обёртка PTY или неподдерживаемая оболочка."
+            "Интеграция оболочки 7shell не включилась в этой панели. Встроенное дополнение и меню Ctrl+R недоступны. Возможные причины: свои аргументы запуска оболочки, обёртка PTY или неподдерживаемая оболочка."
         }
         L10nKey::PaneTitleProcessExited => "{title}: процесс завершён",
         L10nKey::LoopbackForwardFailed => "Не удалось пробросить :{port}: {error}",
@@ -1534,19 +1543,19 @@ pub fn translate_variant_ru(key: L10nKey, branch: &'static str) -> Option<&'stat
             "Добавлено {count} хостов. Обновлено: {updated}, уже актуальны: {unchanged}"
         }
         (L10nKey::SettingsImportIgnored, "zero") => {
-            "Для всех параметров файла есть настройки tty7."
+            "Для всех параметров файла есть настройки 7shell."
         }
         (L10nKey::SettingsImportIgnored, "one") => {
-            "В tty7 нет настройки для {count} параметра. Он оставлен в файле: {options}"
+            "В 7shell нет настройки для {count} параметра. Он оставлен в файле: {options}"
         }
         (L10nKey::SettingsImportIgnored, "few") => {
-            "В tty7 нет настроек для {count} параметров. Они оставлены в файле: {options}"
+            "В 7shell нет настроек для {count} параметров. Они оставлены в файле: {options}"
         }
         (L10nKey::SettingsImportIgnored, "many") => {
-            "В tty7 нет настроек для {count} параметров. Они оставлены в файле: {options}"
+            "В 7shell нет настроек для {count} параметров. Они оставлены в файле: {options}"
         }
         (L10nKey::SettingsImportIgnored, "other") => {
-            "В tty7 нет настроек для {count} параметров. Они оставлены в файле: {options}"
+            "В 7shell нет настроек для {count} параметров. Они оставлены в файле: {options}"
         }
         (L10nKey::SettingsRulesOpenedWithConnection, "zero") => {
             "Нет правил для запуска при подключении"
@@ -1748,12 +1757,14 @@ pub fn translate_variant_ru(key: L10nKey, branch: &'static str) -> Option<&'stat
         (L10nKey::HomeTimeMonthsAgo, "few") => "{count} месяца назад",
         (L10nKey::HomeTimeMonthsAgo, "many") => "{count} месяцев назад",
         (L10nKey::HomeTimeMonthsAgo, "other") => "{count} месяцев назад",
-        (L10nKey::WindowStopShells, "zero") => "tty7 забудет расположение и рабочие папки окна.",
+        (L10nKey::WindowStopShells, "zero") => "7shell забудет расположение и рабочие папки окна.",
         (L10nKey::WindowStopShells, "one") => "{count} работающая оболочка будет завершена.",
         (L10nKey::WindowStopShells, "few") => "{count} работающие оболочки будут завершены.",
         (L10nKey::WindowStopShells, "many") => "{count} работающих оболочек будет завершено.",
         (L10nKey::WindowStopShells, "other") => "{count} работающих оболочек будет завершено.",
-        (L10nKey::WindowDeleteShells, "zero") => "tty7 забудет расположение и рабочие папки окна.",
+        (L10nKey::WindowDeleteShells, "zero") => {
+            "7shell забудет расположение и рабочие папки окна."
+        }
         (L10nKey::WindowDeleteShells, "one") => {
             "{count} работающая оболочка будет завершена, расположение удалится."
         }

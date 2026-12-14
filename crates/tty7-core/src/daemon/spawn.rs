@@ -53,7 +53,9 @@ enum VersionProbe {
     Unresponsive,
 }
 
-const DAEMON_EXE_STEMS: [&str; 3] = ["tty7-app", "tty7-server", "tty7"];
+// New names lead; the pre-rename spellings stay reapable so an upgrade can
+// clear out what the old build left running.
+const DAEMON_EXE_STEMS: [&str; 5] = ["7shell", "7shell-server", "tty7-server", "tty7", "tty7-app"];
 
 fn strip_exe_suffix(name: &str) -> &str {
     match name.len().checked_sub(4) {
@@ -518,7 +520,7 @@ const UPDATE_CLEAR_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Waits until every .exe and .dll directly in `dir` can be opened for
 /// writing — the same access an installer needs to replace it. Only the top
-/// level: that is where the locked images (tty7-app.exe, OpenConsole.exe,
+/// level: that is where the locked images (7shell.exe, OpenConsole.exe,
 /// conpty.dll) live, and a recursive sweep would stall on unrelated content.
 #[cfg(windows)]
 fn wait_until_images_unlocked(dir: &Path, deadline: Instant) -> Result<(), String> {
@@ -618,9 +620,13 @@ mod exe_name_tests {
     #[test]
     fn every_legitimate_daemon_name_is_reapable_with_and_without_exe() {
         for name in [
+            "7shell",
+            "7shell-server",
             "tty7-app",
             "tty7-server",
             "tty7",
+            "7shell.exe",
+            "7shell-server.exe",
             "tty7-app.exe",
             "tty7-server.exe",
             "tty7.exe",
@@ -650,7 +656,7 @@ mod exe_name_tests {
             "sleep",
             "tty7d",
             "nottty7",
-            "tty7-app2",
+            "7shell2",
             "tty7.",
             "",
         ] {
@@ -733,9 +739,9 @@ mod exe_name_tests {
 
     #[test]
     fn strip_exe_suffix_only_strips_a_trailing_exe() {
-        assert_eq!(strip_exe_suffix("tty7-app.exe"), "tty7-app");
-        assert_eq!(strip_exe_suffix("tty7-app.EXE"), "tty7-app");
-        assert_eq!(strip_exe_suffix("tty7-app"), "tty7-app");
+        assert_eq!(strip_exe_suffix("7shell.exe"), "7shell");
+        assert_eq!(strip_exe_suffix("7shell.EXE"), "7shell");
+        assert_eq!(strip_exe_suffix("7shell"), "7shell");
         assert_eq!(strip_exe_suffix(".exe"), "");
         assert_eq!(strip_exe_suffix("exe"), "exe");
     }

@@ -221,8 +221,8 @@ fn free_name_beside(
 ) -> io::Result<(PathBuf, String)> {
     for n in 0..WORKING_NAME_TRIES {
         let candidate = match n {
-            0 => format!(".tty7-{tag}-{name}"),
-            n => format!(".tty7-{tag}-{n}-{name}"),
+            0 => format!(".7shell-{tag}-{name}"),
+            n => format!(".7shell-{tag}-{n}-{name}"),
         };
         let path = host.join(dir, &candidate);
         if !host.exists(&path) {
@@ -389,7 +389,7 @@ mod tests {
         let mut names: Vec<String> = std::fs::read_dir(dir)
             .unwrap()
             .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
-            .filter(|name| name.starts_with(".tty7-"))
+            .filter(|name| name.starts_with(".7shell-"))
             .collect();
         names.sort();
         names

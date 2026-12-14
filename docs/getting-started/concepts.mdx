@@ -3,16 +3,16 @@ title: "Core concepts"
 description: "Workspaces, tabs, panes — and the background server that owns them all."
 ---
 
-Four words explain most of tty7. Three of them you can see; the fourth is the
+Four words explain most of 7shell. Three of them you can see; the fourth is the
 reason the other three survive a reboot.
 
 ## Pane
 
 A **pane** is one terminal: one shell (or one program) attached to one PTY. It
-is the only thing in tty7 that actually runs something.
+is the only thing in 7shell that actually runs something.
 
 Panes have stable ids — `%42` — for their whole life. That id is what
-`$TTY7_PANE` holds inside the pane itself.
+`$7SHELL_PANE` holds inside the pane itself.
 
 ## Tab
 
@@ -20,7 +20,7 @@ A **tab** is a layout of panes. One pane to start with; split it and the tab
 holds two, arranged in rows and columns you can drag around.
 
 Tabs appear in the strip along the top of the window. A tab's
-label is the best evidence tty7 has: a name you set, else the title the shell
+label is the best evidence 7shell has: a name you set, else the title the shell
 reports — the running command, usually — else the last segment of its working
 directory.
 
@@ -44,12 +44,12 @@ do not change as you switch between them, so a key bound to **Go to
 Workspace 3** (`SelectWorkspace3`, unbound by default) always reaches the same
 one. Deleting a workspace moves the ones after it up a number.
 
-Workspaces are how tty7 keeps ten repositories from becoming forty
+Workspaces are how 7shell keeps ten repositories from becoming forty
 indistinguishable tabs. They also travel: a workspace on a remote machine is
 still a workspace, opened from the same switcher.
 
 <Frame caption="The workspace switcher: workspaces on the left, that workspace's tabs on the right">
-  <img src="/images/workspace-switcher.webp" alt="The tty7 workspace switcher" />
+  <img src="/images/workspace-switcher.webp" alt="The 7shell workspace switcher" />
 </Frame>
 
 ## The server
@@ -57,8 +57,8 @@ still a workspace, opened from the same switcher.
 Here is the part that matters. **The window does not own your shells — a
 background server does.**
 
-Quitting tty7 closes the window and leaves that server running. Your build keeps
-building, your SSH session stays up. Open tty7 again
+Quitting 7shell closes the window and leaves that server running. Your build keeps
+building, your SSH session stays up. Open 7shell again
 and it reattaches to exactly what was there.
 
 This is also why:
@@ -77,7 +77,7 @@ This is also why:
 
 ### What survives what
 
-| | Close a tab | Quit tty7 | Stop the server | Reboot |
+| | Close a tab | Quit 7shell | Stop the server | Reboot |
 |---|:--:|:--:|:--:|:--:|
 | The shell keeps running | ✗ | ✓ | ✗ | ✗ |
 | The layout comes back | ✗ | ✓ | ✓ | ✓ |
@@ -104,8 +104,8 @@ Every pane exports these, and anything you launch from one inherits them:
 
 | Variable | What it holds |
 |---|---|
-| `TTY7_PANE` | This pane's id. |
-| `TTY7_WS` | This pane's workspace id. |
-| `TTY7_CONFIG_DIR` | The config directory the app and its server use. |
+| `7SHELL_PANE` | This pane's id. |
+| `7SHELL_WS` | This pane's workspace id. |
+| `7SHELL_CONFIG_DIR` | The config directory the app and its server use. |
 
-`echo $TTY7_PANE` is the fastest way to tell whether you are inside tty7 at all.
+`echo $7SHELL_PANE` is the fastest way to tell whether you are inside 7shell at all.

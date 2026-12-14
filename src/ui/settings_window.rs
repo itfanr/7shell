@@ -28,7 +28,7 @@ pub(crate) fn window_options(cx: &mut App) -> WindowOptions {
             size(px(DEFAULT_SIZE.0), px(DEFAULT_SIZE.1)),
             cx,
         ))),
-        app_id: Some("tty7".to_owned()),
+        app_id: Some("7shell".to_owned()),
         titlebar: Some(TitlebarOptions {
             // Not drawn (the title bar is the window's own), but it is the
             // name the Window menu, Mission Control and VoiceOver give it.

@@ -242,7 +242,7 @@ mod ctrl_c_tests {
 
     use portable_pty::{CommandBuilder, PtySize, native_pty_system};
 
-    const RESULT_ENV: &str = "TTY7_CTRL_C_INHERITED_IGNORE_RESULT";
+    const RESULT_ENV: &str = "7SHELL_CTRL_C_INHERITED_IGNORE_RESULT";
     const TEST_NAME: &str =
         "daemon::winproc::ctrl_c_tests::a_pane_survives_an_inherited_ignore_ctrl_c";
 

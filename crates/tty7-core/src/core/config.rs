@@ -178,7 +178,7 @@ pub struct Config {
     pub window_backdrop: WindowBackdrop,
     #[serde(default = "default_true")]
     pub dim_inactive_panes: bool,
-    /// Paint the title bar's buttons — new tab and the two panel toggles —
+    /// Paint the title bar's buttons — new tab and the panel toggles —
     /// only while the pointer is over the bar they sit in. Off by default: a
     /// button that is not on screen is a button nobody finds, and the switch
     /// is for those who already know where it is and would rather rest their
@@ -186,6 +186,13 @@ pub struct Config {
     /// written before the key existed as off, which is how every window drew
     /// then.
     pub auto_hide_titlebar_buttons: bool,
+    /// The left host rail: the machines this app knows, one double-click
+    /// from a terminal. On by default — the rail opens a host without the
+    /// detour through the switcher or the New Tab menu — and the title-bar
+    /// tile folds it away for the sessions that never leave local shells.
+    /// `default_true` covers a file written before this key existed.
+    #[serde(default = "default_true")]
+    pub show_host_rail: bool,
     /// Lenient one entry at a time, for the same reason the nested keys below
     /// are: this is hand-edited, and it used to be all-or-nothing. A single
     /// value serde could not read — `"ActivateTab1": null`, a number, an object
@@ -734,6 +741,7 @@ impl Default for Config {
             window_backdrop: WindowBackdrop::default(),
             dim_inactive_panes: true,
             auto_hide_titlebar_buttons: false,
+            show_host_rail: true,
             keybindings: HashMap::new(),
             keybinding_preset: default_preset(),
             prefix: default_prefix(),
@@ -1151,7 +1159,7 @@ fn config_dir() -> Option<PathBuf> {
 }
 
 /// Where the config directory comes from, first match wins: `--config-dir`,
-/// then `$TTY7_CONFIG_DIR`, then a portable install's own data folder, then
+/// then `$7SHELL_CONFIG_DIR`, then a portable install's own data folder, then
 /// the platform default. Explicit beats implicit, so a portable copy can still
 /// be pointed somewhere else for one launch or one session.
 ///
@@ -1167,16 +1175,29 @@ fn resolve_config_dir(
 }
 
 fn env_config_dir() -> Option<PathBuf> {
-    std::env::var_os("TTY7_CONFIG_DIR")
-        .filter(|d| !d.is_empty())
+    env_var_first(&["7SHELL_CONFIG_DIR", "TTY7_CONFIG_DIR"])
+}
+
+/// The first set, non-empty member of `names`. The old pre-rename names stay
+/// readable so an environment a user pointed at tty7's layout keeps working
+/// until they get around to renaming it.
+fn env_var_first(names: &[&str]) -> Option<PathBuf> {
+    names
+        .iter()
+        .find_map(|n| std::env::var_os(n).filter(|d| !d.is_empty()))
         .map(PathBuf::from)
 }
 
 /// The marker the Windows portable ZIP ships beside its executables. The
 /// updater reads it as "this is a portable install" (see `update.rs` and
-/// `tty7-updater`); here it is half of the opt-in to keeping data beside the
+/// `7shell-updater`); here it is half of the opt-in to keeping data beside the
 /// executables too.
-pub const PORTABLE_MARKER: &str = ".tty7-portable";
+pub const PORTABLE_MARKER: &str = ".7shell-portable";
+
+/// The marker under the pre-rename name, still honoured so a portable ZIP
+/// already unpacked in the field keeps its data-folder opt-in until the next
+/// update ships it the new one.
+pub const LEGACY_PORTABLE_MARKER: &str = ".tty7-portable";
 
 /// The folder, beside the executables, a portable install keeps its whole
 /// config directory in — `config.json`, sessions, scrollback, history, the
@@ -1221,11 +1242,13 @@ fn portable_config_dir() -> Option<PathBuf> {
 /// anything inside them is replaced on update.
 pub fn portable_data_dir(exe_dir: &Path) -> Option<PathBuf> {
     let data = exe_dir.join(PORTABLE_DATA_DIR);
-    (exe_dir.join(PORTABLE_MARKER).is_file() && data.is_dir()).then_some(data)
+    let marked =
+        exe_dir.join(PORTABLE_MARKER).is_file() || exe_dir.join(LEGACY_PORTABLE_MARKER).is_file();
+    (marked && data.is_dir()).then_some(data)
 }
 
 /// The config directory this machine resolves to when no single invocation
-/// redirects it — `$TTY7_CONFIG_DIR` where the box names one, the default under
+/// redirects it — `$7SHELL_CONFIG_DIR` where the box names one, the default under
 /// `$HOME` otherwise.
 ///
 /// [`config_dir`] with the `--config-dir` override left off, which is the
@@ -1244,16 +1267,40 @@ pub fn machine_config_dir() -> Option<PathBuf> {
 #[cfg(not(windows))]
 pub fn default_config_dir() -> Option<PathBuf> {
     let home = std::env::var_os("HOME").filter(|h| !h.is_empty())?;
-    Some(PathBuf::from(home).join(".config/tty7"))
+    Some(adopt_renamed_dir(
+        PathBuf::from(&home).join(".config/7shell"),
+        PathBuf::from(home).join(".config/tty7"),
+    ))
 }
 
 #[cfg(windows)]
 pub fn default_config_dir() -> Option<PathBuf> {
     if let Some(appdata) = std::env::var_os("APPDATA").filter(|d| !d.is_empty()) {
-        return Some(PathBuf::from(appdata).join("tty7"));
+        return Some(adopt_renamed_dir(
+            PathBuf::from(&appdata).join("7shell"),
+            PathBuf::from(appdata).join("tty7"),
+        ));
     }
     let profile = std::env::var_os("USERPROFILE").filter(|d| !d.is_empty())?;
-    Some(PathBuf::from(profile).join(".config").join("tty7"))
+    Some(adopt_renamed_dir(
+        PathBuf::from(&profile).join(".config").join("7shell"),
+        PathBuf::from(profile).join(".config").join("tty7"),
+    ))
+}
+
+/// `7shell`'s data home after one migration from the pre-rename `tty7` tree:
+/// the renamed directory when it is already there (or nothing old is), the
+/// old tree renamed over when the move lands, and the old location used
+/// directly when the move fails — a live session holding a handle on Windows
+/// must not have its data vanish from under it. The next launch moves it.
+fn adopt_renamed_dir(new: PathBuf, old: PathBuf) -> PathBuf {
+    if new.exists() || !old.exists() {
+        return new;
+    }
+    if std::fs::rename(&old, &new).is_ok() {
+        return new;
+    }
+    old
 }
 
 pub fn config_path(file: &str) -> Option<PathBuf> {
@@ -2785,7 +2832,7 @@ mod tests {
         assert_eq!(
             resolve_config_dir(None, dir("env"), dir("portable"), default),
             dir("env"),
-            "$TTY7_CONFIG_DIR still redirects a portable copy"
+            "$7SHELL_CONFIG_DIR still redirects a portable copy"
         );
         assert_eq!(
             resolve_config_dir(None, None, dir("portable"), default),

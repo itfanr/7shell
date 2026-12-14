@@ -490,8 +490,12 @@ impl Tty7App {
     }
 
     /// What the sidebar has reserved, from this panel's point of view.
-    pub(crate) fn sidebar_floor(&self, _cx: &gpui::App) -> f32 {
-        0.
+    pub(crate) fn sidebar_floor(&self, cx: &gpui::App) -> f32 {
+        if cx.global::<Config>().show_host_rail {
+            crate::ui::host_rail::HOST_RAIL_W
+        } else {
+            0.
+        }
     }
 
     /// The narrowest the panel may be drawn: `MIN_WIDTH`, or wider when the

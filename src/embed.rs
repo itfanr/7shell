@@ -25,7 +25,7 @@ pub fn start(claim: crate::daemon::singleton::Claim) -> anyhow::Result<()> {
         }
     };
     std::thread::Builder::new()
-        .name("tty7-embedded-server".into())
+        .name("7shell-embedded-server".into())
         .spawn(move || {
             if let Err(e) = crate::daemon::server::run_embedded(seat) {
                 log::error!("the embedded server stopped: {e:#}");

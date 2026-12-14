@@ -48,7 +48,7 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SettingsConnectInNewTab => "Connect in new tab",
         L10nKey::SettingsCopied => "Copied",
         L10nKey::SettingsCopySshCommand => "Copy ssh command",
-        L10nKey::SettingsStoredInTty7 => "Stored in tty7 settings",
+        L10nKey::SettingsStoredInTty7 => "Stored in 7shell settings",
         L10nKey::SettingsClickAgainToRemove => "Click again to remove",
         L10nKey::SettingsRemoveHost => "Remove host",
         L10nKey::SettingsEditHost => "Edit",
@@ -87,7 +87,7 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::PanelSearchNoMatches => "No results for “{query}”.",
         L10nKey::PanelSearchBadPattern => "Not a valid regular expression: {e}",
         L10nKey::PanelSearchServerTooOld => {
-            "The tty7-server on this machine is too old to search file contents."
+            "The 7shell-server on this machine is too old to search file contents."
         }
         L10nKey::PanelSearchServerTooOldHint => "Update the server on that host to use Search.",
         L10nKey::PanelSearchFailed => "Search failed: {e}",
@@ -173,9 +173,9 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::RememberKeychain => "Remember (keychain)",
         L10nKey::Cancel => "Cancel",
         L10nKey::Close => "Close",
-        L10nKey::QuitStopServerTitle => "Quit and stop tty7 server?",
+        L10nKey::QuitStopServerTitle => "Quit and stop 7shell server?",
         L10nKey::QuitStopServerBody => {
-            "This quits tty7 and stops tty7 server; anything running in your shells is terminated. Your tabs and layout reopen with fresh shells next launch. (Closing the window only retires tty7 to the tray — the shells keep running.)"
+            "This quits 7shell and stops 7shell server; anything running in your shells is terminated. Your tabs and layout reopen with fresh shells next launch. (Closing the window only retires 7shell to the tray — the shells keep running.)"
         }
         L10nKey::QuitAndStop => "Quit and Stop",
         L10nKey::CloseSshConnectionTitle => "Close this SSH connection?",
@@ -226,7 +226,7 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SettingsCursorBlink => "Cursor blink",
         L10nKey::SettingsCursorBlinkDesc => "Pulse the cursor while the terminal is focused.",
         L10nKey::SettingsLanguage => "Language",
-        L10nKey::SettingsLanguageDesc => "Choose the language used for the tty7 interface.",
+        L10nKey::SettingsLanguageDesc => "Choose the language used for the 7shell interface.",
         L10nKey::SettingsLanguageEnglish => "English",
         L10nKey::SettingsLanguageChinese => "简体中文",
         L10nKey::SettingsLanguageJapanese => "日本語",
@@ -286,12 +286,12 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::ThemeDuplicateFailed => "Could not duplicate the theme",
         L10nKey::ThemeSaveFailed => "Could not save the theme",
         L10nKey::OpenInFileManagerFailed => "Could not open {path}",
-        L10nKey::ExplorerMenuOpenIn => "Open in tty7",
-        L10nKey::ExplorerMenuOpenHere => "Open tty7 here",
+        L10nKey::ExplorerMenuOpenIn => "Open in 7shell",
+        L10nKey::ExplorerMenuOpenHere => "Open 7shell here",
         L10nKey::SettingsDuplicateToEdit => "Duplicate to edit",
         L10nKey::SettingsHosts => "Hosts",
         L10nKey::SettingsNothingMatches => "Nothing matches {query}.",
-        L10nKey::SettingsInTty7 => "tty7 settings",
+        L10nKey::SettingsInTty7 => "7shell settings",
         L10nKey::SettingsImportFromSshConfig => "Import from ~/.ssh/config",
         L10nKey::SettingsNoHostsYet => "No hosts yet",
         L10nKey::SettingsAliasesLinked => "{count} aliases linked.",
@@ -303,7 +303,7 @@ pub fn translate_en(key: L10nKey) -> &'static str {
             "{count} hosts added — {updated} updated, {unchanged} already current"
         }
         L10nKey::SettingsImportIgnored => {
-            "{count} options have no setting in tty7 and were left in the file: {options}"
+            "{count} options have no setting in 7shell and were left in the file: {options}"
         }
         L10nKey::SettingsImportMoreOptions => "+{count} more",
         L10nKey::SettingsForgetPasswordSharedBody => {
@@ -445,9 +445,9 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SettingsBellModeBoth => "Both",
         L10nKey::SettingsPrompt => "Prompt & command history",
         L10nKey::SettingsPromptIntro => {
-            "tty7's own editor and menus at the prompt. Turn one off to use the shell's."
+            "7shell's own editor and menus at the prompt. Turn one off to use the shell's."
         }
-        L10nKey::SettingsPromptEditor => "tty7 prompt editor",
+        L10nKey::SettingsPromptEditor => "7shell prompt editor",
         L10nKey::SettingsPromptEditorDesc => {
             "Selection, undo and menus on the line you type. Off hands it back to ZLE, readline or fish."
         }
@@ -456,11 +456,11 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         }
         L10nKey::SettingsTabCompletion => "Tab completion",
         L10nKey::SettingsTabCompletionDesc => {
-            "Tab opens tty7's completion menu. Off, Tab goes to the shell."
+            "Tab opens 7shell's completion menu. Off, Tab goes to the shell."
         }
         L10nKey::SettingsHistorySearch => "Command history search",
         L10nKey::SettingsHistorySearchDesc => {
-            "⌃R opens tty7's fuzzy history search. Off, ⌃R goes to the shell."
+            "⌃R opens 7shell's fuzzy history search. Off, ⌃R goes to the shell."
         }
         L10nKey::SettingsSelectionClipboard => "Selection & clipboard",
         L10nKey::SettingsSmartSelection => "Smart selection",
@@ -494,17 +494,17 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SettingsDark => "Dark",
         L10nKey::SettingsLight => "Light",
         L10nKey::SettingsStartupWindow => "Startup window",
-        L10nKey::SettingsStartupWindowDesc => "Window state when tty7 launches.",
+        L10nKey::SettingsStartupWindowDesc => "Window state when 7shell launches.",
         L10nKey::SettingsRememberWindowSize => "Remember window size & position",
         L10nKey::SettingsRememberWindowSizeDesc => {
-            "Reopen where the window was when tty7 last quit."
+            "Reopen where the window was when 7shell last quit."
         }
         L10nKey::SettingsRestoreLastLayout => "Restore last layout",
         L10nKey::SettingsRestoreLastLayoutDesc => {
             "Reopen last session's tabs, splits and directories."
         }
         L10nKey::SettingsShowTrayIcon => "Show tray icon",
-        L10nKey::SettingsShowTrayIconDesc => "Puts the tty7 icon in the system tray.",
+        L10nKey::SettingsShowTrayIconDesc => "Puts the 7shell icon in the system tray.",
         L10nKey::SettingsTabs => "Tabs",
         L10nKey::SettingsNewTabPosition => "New tab position",
         L10nKey::SettingsNewTabPositionDesc => "Where a freshly opened tab is inserted.",
@@ -547,14 +547,14 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         }
         L10nKey::SettingsDefaultTerminal => "Default terminal",
         L10nKey::SettingsDefaultTerminalDesc => {
-            "Open Unix executables, SSH links and man pages in tty7."
+            "Open Unix executables, SSH links and man pages in 7shell."
         }
         L10nKey::SettingsDefaultTerminalSet => "Set as Default Terminal",
         L10nKey::SettingsDefaultTerminalSetSuccess => {
-            "tty7 is now the default handler for supported terminal files and links."
+            "7shell is now the default handler for supported terminal files and links."
         }
         L10nKey::SettingsDefaultTerminalSetFailed => {
-            "Could not set tty7 as the default terminal: {error}"
+            "Could not set 7shell as the default terminal: {error}"
         }
         L10nKey::SettingsVersion => "Version",
         L10nKey::SettingsUpdates => "Updates",
@@ -574,7 +574,7 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SettingsUpdateFailedTitle => "Updating to {version} failed.",
         L10nKey::SettingsUpdateReady => "Version {version} is downloaded and ready to install.",
         L10nKey::SettingsUpdateReadyNextLaunch => {
-            "It will be installed the next time you start tty7."
+            "It will be installed the next time you start 7shell."
         }
         L10nKey::SettingsUpdateInstallNow => "Install and relaunch",
         L10nKey::SettingsUpdateDiscard => "Discard",
@@ -590,25 +590,25 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SettingsUpdateChannelNightly => "Nightly",
         L10nKey::UpdateDialogTitle => "Update available",
         L10nKey::UpdateDialogDetail => {
-            "tty7 {version} is available — you're on {current}. Installing restarts the app; tty7 server keeps running, so your panes survive."
+            "7shell {version} is available — you're on {current}. Installing restarts the app; 7shell server keeps running, so your panes survive."
         }
         L10nKey::UpdateDialogDetailWindows => {
-            "tty7 {version} is available — you're on {current}. Installing restarts the app and tty7 server: processes in your panes are ended, and your tabs and layout come back with fresh shells."
+            "7shell {version} is available — you're on {current}. Installing restarts the app and 7shell server: processes in your panes are ended, and your tabs and layout come back with fresh shells."
         }
         L10nKey::UpdateDialogDetailManual => {
-            "tty7 {version} is available — you're on {current}. {hint}"
+            "7shell {version} is available — you're on {current}. {hint}"
         }
         L10nKey::UpdateDialogCannotSelfUpdate => "This installation cannot update itself.",
         L10nKey::UpdateDialogLater => "Later",
         L10nKey::UpdateDialogNextLaunch => "Install on Next Launch",
         L10nKey::UpdateDialogNeedsElevation => {
-            "tty7 is installed for all users, so Windows asks for administrator approval once before installing. tty7 itself never runs elevated."
+            "7shell is installed for all users, so Windows asks for administrator approval once before installing. 7shell itself never runs elevated."
         }
         L10nKey::SettingsUpdateCheckFailed => "Could not check for updates: {error}",
         L10nKey::SettingsUpdatePrepareFailed => "Update failed: {error}",
         L10nKey::SettingsUpdateLaunchFailed => "Could not start the installer: {error}",
         L10nKey::SettingsUpdateUnsupportedMacos => {
-            "This copy is not in a writable tty7.app bundle, so it cannot replace itself. Move tty7 to Applications, or open the release page to update."
+            "This copy is not in a writable 7shell.app bundle, so it cannot replace itself. Move 7shell to Applications, or open the release page to update."
         }
         L10nKey::SettingsUpdateUnsupportedLinux => {
             "The release has no Linux package for this architecture. Build from source, or use your package manager."
@@ -620,7 +620,7 @@ pub fn translate_en(key: L10nKey) -> &'static str {
             "This copy is not a recognized Inno Setup or portable ZIP installation, so it cannot update itself. Open the release page to update it by hand."
         }
         L10nKey::SettingsUpdateWindowsAllUsers => {
-            "tty7 is installed for all users, so replacing it needs administrator rights that tty7 will not ask for itself. Open the release page and run the installer to update."
+            "7shell is installed for all users, so replacing it needs administrator rights that 7shell will not ask for itself. Open the release page and run the installer to update."
         }
         L10nKey::SettingsUpdateUnsupportedPlatform => {
             "Automatic installation is not available on this platform. Open the release page."
@@ -629,18 +629,18 @@ pub fn translate_en(key: L10nKey) -> &'static str {
             "The release has no {name} package for this installation. Open the release page to choose another package."
         }
         L10nKey::SettingsUpdateMissingChecksums => {
-            "The release has no checksums.txt, so tty7 refuses to install it automatically."
+            "The release has no checksums.txt, so 7shell refuses to install it automatically."
         }
         L10nKey::SettingsVersionAvailable => "Version {version} is available.",
         L10nKey::SettingsCheckUpdatesDesc => {
-            "Opens the release page if tty7 can't update in place."
+            "Opens the release page if 7shell can't update in place."
         }
         L10nKey::SettingsCheckUpdatesOnLaunch => "Check for updates on launch",
-        L10nKey::SettingsServer => "tty7 server",
+        L10nKey::SettingsServer => "7shell server",
         L10nKey::SettingsServerDesc => "Keeps terminal sessions running in the background.",
         L10nKey::SettingsAppHttpProxy => "Proxy for updates",
         L10nKey::SettingsAppHttpProxyDesc => {
-            "For tty7's update checks. Empty uses the system proxy."
+            "For 7shell's update checks. Empty uses the system proxy."
         }
         L10nKey::SettingsAppHttpProxyInvalid => {
             "Not a valid proxy address — this value was not saved."
@@ -1024,7 +1024,7 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::PanelProcessesSubtitle => "Processes",
         L10nKey::PanelProcessesTotal => "Total",
         L10nKey::PanelPortsSubtitle => "Ports",
-        L10nKey::PanelPortsUnsupported => "That machine's tty7-server is too old to list ports.",
+        L10nKey::PanelPortsUnsupported => "That machine's 7shell-server is too old to list ports.",
         L10nKey::PanelPortsProbeFailed => "Couldn't check what this pane is listening on.",
         L10nKey::PanelPortsRestricted => {
             "Something here runs as another user, whose ports aren't visible."
@@ -1135,7 +1135,7 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::IoBusy => "Something else has it open.",
         L10nKey::IoTimedOut => "The machine did not answer in time.",
         L10nKey::TreeWindowOpenedEmpty => {
-            "The server never handed over this window's tabs, so it opened empty. Nothing was lost — they come back when it answers. If it doesn't, run \"Restart tty7 server\" from the command palette."
+            "The server never handed over this window's tabs, so it opened empty. Nothing was lost — they come back when it answers. If it doesn't, run \"Restart 7shell server\" from the command palette."
         }
         L10nKey::CmdGroupTabsPanes => "Tabs & Panes",
         L10nKey::CmdGroupWorkspaces => "Workspaces",
@@ -1170,7 +1170,7 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::CmdRecentTabSwitcherReverse => "Recent Tab Switcher (Reverse)",
         L10nKey::CmdCopyWorkingDirectory => "Copy Working Directory",
         L10nKey::CmdCopyPaneAddress => "Copy Pane Address",
-        L10nKey::CmdCopyPaneAddressSubtitle => "the focused pane's %id, for tty7 send/capture",
+        L10nKey::CmdCopyPaneAddressSubtitle => "the focused pane's %id, for 7shell send/capture",
         L10nKey::CmdHibernateTab => "Hibernate Tab",
         L10nKey::CmdHibernateTabSubtitle => {
             "stop its processes to free memory; selecting it wakes it"
@@ -1230,27 +1230,27 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::CmdSshConnectWithInput => "SSH: Connect {input}",
         L10nKey::CmdSettings => "Settings…",
         L10nKey::CmdKeyboardShortcuts => "Keyboard Shortcuts",
-        L10nKey::CmdAboutTty7 => "About tty7",
+        L10nKey::CmdAboutTty7 => "About 7shell",
         L10nKey::CmdCheckForUpdates => "Check for Updates…",
         L10nKey::CmdDocumentation => "Documentation",
         L10nKey::CmdJoinDiscord => "Join the Discord",
         L10nKey::CmdReportIssue => "Report an Issue…",
-        L10nKey::CmdQuitTty7 => "Quit tty7",
+        L10nKey::CmdQuitTty7 => "Quit 7shell",
         L10nKey::CmdQuitTty7Subtitle => "stops the server; every running shell ends",
         L10nKey::CmdQuickConnect => "Connect to \"{target}\"",
         L10nKey::CmdQuickConnectSaveProfile => "Save \"{target}\" as profile…",
         L10nKey::CmdRecent => "Recent",
         L10nKey::ConfigQuarantinedStartup => {
-            "config.json could not be parsed. tty7 is on default settings and kept the file's contents beside it as config.json.corrupt. Fix it and tty7 reloads; until then, Settings changes are not saved."
+            "config.json could not be parsed. 7shell is on default settings and kept the file's contents beside it as config.json.corrupt. Fix it and 7shell reloads; until then, Settings changes are not saved."
         }
         L10nKey::ConfigQuarantinedReload => {
-            "The edited config.json could not be parsed. tty7 kept the settings it is running on and set the file's contents aside as config.json.corrupt. Fix it and tty7 reloads; saving a setting first overwrites it."
+            "The edited config.json could not be parsed. 7shell kept the settings it is running on and set the file's contents aside as config.json.corrupt. Fix it and 7shell reloads; saving a setting first overwrites it."
         }
         L10nKey::ConfigUnreadableStartup => {
-            "config.json could not be read. tty7 is on default settings and left the file exactly as it is. Fix its permissions or contents and tty7 reloads; until then, Settings changes are not saved."
+            "config.json could not be read. 7shell is on default settings and left the file exactly as it is. Fix its permissions or contents and 7shell reloads; until then, Settings changes are not saved."
         }
         L10nKey::ConfigUnreadableReload => {
-            "config.json could not be read. tty7 kept the settings it is running on and left the file exactly as it is. Fix its permissions or contents and tty7 reloads; saving a setting first overwrites it."
+            "config.json could not be read. 7shell kept the settings it is running on and left the file exactly as it is. Fix its permissions or contents and 7shell reloads; saving a setting first overwrites it."
         }
         L10nKey::AppReopenTabFailed => "Could not reopen the tab: no terminal started",
         L10nKey::AppOpenTerminalFailed => "Could not open a terminal: {error}",
@@ -1330,7 +1330,7 @@ pub fn translate_en(key: L10nKey) -> &'static str {
             "\u{201c}{wrapper}\u{201d} is intercepting shell reports in this pane, so inline completion and the Ctrl+R menu are unavailable. The shell's own history search still works."
         }
         L10nKey::IntegrationNoticeNotEngaged => {
-            "tty7 shell integration hasn't engaged in this pane, so inline completion and the Ctrl+R menu are unavailable. Usual causes: a shell you started with your own arguments, a PTY wrapper, or an unsupported shell."
+            "7shell shell integration hasn't engaged in this pane, so inline completion and the Ctrl+R menu are unavailable. Usual causes: a shell you started with your own arguments, a PTY wrapper, or an unsupported shell."
         }
         L10nKey::PaneTitleProcessExited => "{title} — process exited",
         L10nKey::LoopbackForwardFailed => "Couldn't forward :{port} — {error}",
@@ -1346,14 +1346,14 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         }
         L10nKey::ScmFilesChanged => "{count} files changed",
         L10nKey::ScmStagedFileCount => "{count} files staged",
-        L10nKey::AppMenuAbout => "About tty7",
+        L10nKey::AppMenuAbout => "About 7shell",
         L10nKey::AppMenuCheckForUpdates => "Check for Updates…",
         L10nKey::AppMenuSettings => "Settings…",
         L10nKey::AppMenuServices => "Services",
-        L10nKey::AppMenuHideApp => "Hide tty7",
+        L10nKey::AppMenuHideApp => "Hide 7shell",
         L10nKey::AppMenuHideOthers => "Hide Others",
         L10nKey::AppMenuShowAll => "Show All",
-        L10nKey::AppMenuQuit => "Quit tty7",
+        L10nKey::AppMenuQuit => "Quit 7shell",
         L10nKey::AppMenuFile => "File",
         L10nKey::AppMenuEdit => "Edit",
         L10nKey::AppMenuView => "View",
@@ -1398,18 +1398,27 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::AppMenuRevealInFinder => "Show in Finder",
         L10nKey::AppMenuRevealInFolder => "Show Containing Folder",
         L10nKey::AppMenuCopyLinkPath => "Copy Path",
-        L10nKey::AppMenuDocumentation => "tty7 Documentation",
+        L10nKey::AppMenuDocumentation => "7shell Documentation",
         L10nKey::AppMenuKeyboardShortcuts => "Keyboard Shortcuts",
         L10nKey::AppMenuJoinDiscord => "Join the Discord",
         L10nKey::AppMenuReportIssue => "Report an Issue…",
         L10nKey::WindowUntitled => "Untitled",
-        L10nKey::TrayShowTty7 => "Show tty7",
+        L10nKey::TrayShowTty7 => "Show 7shell",
         L10nKey::TrayNotifications => "Notifications",
         L10nKey::NotifyCommandFinished => "Command finished after {secs}s",
         L10nKey::NotifyCommandFinishedWithCommand => "{command} — finished after {secs}s",
         L10nKey::TabTooltipMore => "More",
         L10nKey::TabTooltipHideDetailPanel => "Hide Detail Panel",
         L10nKey::TabTooltipShowDetailPanel => "Show Detail Panel",
+        L10nKey::AppMenuHostRail => "Host Rail",
+        L10nKey::TabTooltipShowHostRail => "Show Host Rail",
+        L10nKey::TabTooltipHideHostRail => "Hide Host Rail",
+        L10nKey::RailHostsTitle => "Hosts",
+        L10nKey::RailHostsEmpty => {
+            "No hosts yet — add one in Settings → SSH, then double-click it here."
+        }
+        L10nKey::CmdShowHostRail => "Show Host Rail",
+        L10nKey::CmdHideHostRail => "Hide Host Rail",
         L10nKey::TabTooltipZoomed => "Pane zoomed — other panes hidden",
         L10nKey::PaneZoomedBadge => "Zoomed · 1 of {count} panes",
         L10nKey::TabMenuLocalShells => "Local",
@@ -1466,12 +1475,14 @@ pub fn translate_variant_en(key: L10nKey, branch: &'static str) -> Option<&'stat
         (L10nKey::SettingsImportSummary, "other") => {
             "{count} hosts added — {updated} updated, {unchanged} already current"
         }
-        (L10nKey::SettingsImportIgnored, "zero") => "Every option in the file has a tty7 setting.",
+        (L10nKey::SettingsImportIgnored, "zero") => {
+            "Every option in the file has a 7shell setting."
+        }
         (L10nKey::SettingsImportIgnored, "one") => {
-            "1 option has no setting in tty7 and was left in the file: {options}"
+            "1 option has no setting in 7shell and was left in the file: {options}"
         }
         (L10nKey::SettingsImportIgnored, "other") => {
-            "{count} options have no setting in tty7 and were left in the file: {options}"
+            "{count} options have no setting in 7shell and were left in the file: {options}"
         }
         (L10nKey::SettingsRulesOpenedWithConnection, "zero") => {
             "0 rules, opened with the connection"

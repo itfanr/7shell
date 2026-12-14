@@ -528,7 +528,7 @@ impl DecodeWorker {
         let worker_inbox = inbox.clone();
         let worker_store = store.clone();
         let handle = std::thread::Builder::new()
-            .name("tty7-image-decode".to_string())
+            .name("7shell-image-decode".to_string())
             .spawn(move || Self::run(worker_inbox, worker_store, wake, decoder))
             .ok();
         Self {

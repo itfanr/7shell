@@ -2,11 +2,11 @@
 
 _Last updated: 2026-09-29_
 
-This policy covers tty7 and the tty7 mobile app ("the app").
+This policy covers 7shell and the 7shell mobile app ("the app").
 
 ## Summary
 
-tty7 does not collect, sell or share personal data. There are no accounts, no
+7shell does not collect, sell or share personal data. There are no accounts, no
 analytics, no advertising and no tracking. Your terminal data travels only
 between your phone and a computer you paired it with yourself.
 

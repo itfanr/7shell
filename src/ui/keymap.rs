@@ -539,6 +539,10 @@ fn shipped_bindings() -> Vec<(&'static str, &'static str)> {
             per_platform("secondary-j", "secondary-shift-j"),
         ),
         (
+            "ToggleHostRail",
+            per_platform("secondary-b", "ctrl-shift-b"),
+        ),
+        (
             "FindInTerminal",
             if cfg!(target_os = "macos") {
                 "secondary-f"
@@ -869,6 +873,7 @@ fn authored_entry(action: &str) -> Option<(CommandGroup, String)> {
             CommandGroup::View,
             t(L10nKey::AppMenuRightPanel).to_string(),
         ),
+        "ToggleHostRail" => (CommandGroup::View, t(L10nKey::AppMenuHostRail).to_string()),
         "ToggleCodePanel" => (CommandGroup::View, t(L10nKey::AppMenuCodePanel).to_string()),
         "ToggleDocumentFill" => (
             CommandGroup::View,
@@ -1624,6 +1629,7 @@ fn make_binding(action: &str, keystroke: &str) -> Option<KeyBinding> {
         "ToggleMaximizePane" => KeyBinding::new(keystroke, ToggleMaximizePane, None),
         "ToggleFullscreen" => KeyBinding::new(keystroke, ToggleFullscreen, None),
         "ToggleRightPanel" => KeyBinding::new(keystroke, ToggleRightPanel, None),
+        "ToggleHostRail" => KeyBinding::new(keystroke, ToggleHostRail, None),
         "ShowRightPanelInfo" => KeyBinding::new(keystroke, ShowRightPanelInfo, None),
         "ShowRightPanelFiles" => KeyBinding::new(keystroke, ShowRightPanelFiles, None),
         "ShowRightPanelSearch" => KeyBinding::new(keystroke, ShowRightPanelSearch, None),
@@ -2981,7 +2987,7 @@ mod gpui_tests {
     }
 
     #[gpui::test]
-    fn a_rebuild_keeps_the_bindings_tty7_did_not_install(cx: &mut TestAppContext) {
+    fn a_rebuild_keeps_the_bindings_7shell_did_not_install(cx: &mut TestAppContext) {
         cx.update(|cx| {
             // gpui-component binds the whole `Input` editing table — backspace
             // among it — from its own `init`, which runs once, before ours. A

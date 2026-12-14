@@ -7,15 +7,15 @@ repository = "https://github.com/l0ng-ai/tty7"
 license = "Apache-2.0"
 readme = "README.md"
 publish = false
-default-run = "tty7-app"
+default-run = "7shell"
 
 [[bin]]
-name = "tty7-app"
+name = "7shell"
 path = "src/main.rs"
 
 [[bin]]
-name = "tty7-updater"
-path = "src/bin/tty7-updater.rs"
+name = "7shell-updater"
+path = "src/bin/7shell-updater.rs"
 required-features = ["updater"]
 
 [dependencies]
@@ -173,7 +173,7 @@ windows-sys = { version = "0.61", features = [
     "Win32_Storage_FileSystem",
     # ConvertStringSecurityDescriptorToSecurityDescriptorW + SECURITY_ATTRIBUTES:
     # the elevated updater's %ProgramData% staging directory gets an explicit
-    # admin-only DACL (see `create_dir_admin_only` in tty7-updater).
+    # admin-only DACL (see `create_dir_admin_only` in 7shell-updater).
     "Win32_Security",
     "Win32_Security_Authorization",
     "Win32_System_Registry",

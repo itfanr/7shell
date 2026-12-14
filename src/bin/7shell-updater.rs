@@ -68,9 +68,9 @@ mod macos {
     }
 
     fn usage() -> String {
-        "usage: tty7-updater verify <current.app> <archive.zip> <checksums.txt> \
+        "usage: 7shell-updater verify <current.app> <archive.zip> <checksums.txt> \
          <asset-name> <stage-dir> <version>\n\
-         or: tty7-updater install <parent-pid> <current.app> <archive.zip> <checksums.txt> \
+         or: 7shell-updater install <parent-pid> <current.app> <archive.zip> <checksums.txt> \
          <asset-name> <stage-dir> <version> <log-path> \
          [--config-dir <dir>] [--result-file <path>]"
             .to_string()
@@ -124,7 +124,7 @@ mod macos {
             // Re-exported so the relaunched app — a child of this process —
             // keeps answering for the same config directory. Safe here:
             // argument parsing runs before any thread exists.
-            unsafe { std::env::set_var("TTY7_CONFIG_DIR", dir) };
+            unsafe { std::env::set_var("7SHELL_CONFIG_DIR", dir) };
         }
     }
 
@@ -170,9 +170,9 @@ mod macos {
     }
 
     fn install_inner(plan: &InstallPlan) -> Result<(), String> {
-        let replacement = plan.stage.join("unpacked/tty7.app");
+        let replacement = plan.stage.join("unpacked/7shell.app");
         wait_for_exit(plan.parent_pid);
-        log_line(&plan.log, "re-verifying staged tty7 update");
+        log_line(&plan.log, "re-verifying staged 7shell update");
         let verification = verify_archive(&plan.archive, &plan.checksums, &plan.asset_name)
             .and_then(|()| verify_update(&plan.current, &replacement, &plan.expected_version));
         if let Err(error) = verification {
@@ -224,7 +224,7 @@ mod macos {
                 .arg(&unpacked),
             "extracting the update archive",
         )?;
-        Ok(unpacked.join("tty7.app"))
+        Ok(unpacked.join("7shell.app"))
     }
 
     fn verify_update(
@@ -232,11 +232,11 @@ mod macos {
         replacement: &Path,
         expected_version: &str,
     ) -> Result<(), String> {
-        let executable = replacement.join("Contents/MacOS/tty7-app");
-        let updater = replacement.join("Contents/MacOS/tty7-updater");
+        let executable = replacement.join("Contents/MacOS/7shell");
+        let updater = replacement.join("Contents/MacOS/7shell-updater");
         if !replacement.is_dir() || !executable.is_file() || !updater.is_file() {
             return Err(
-                "the staged bundle is missing tty7-app or tty7-updater under Contents/MacOS"
+                "the staged bundle is missing 7shell or 7shell-updater under Contents/MacOS"
                     .to_string(),
             );
         }
@@ -392,7 +392,7 @@ mod macos {
     }
 
     fn launch_app(app: &Path) -> Result<(), String> {
-        let executable = app.join("Contents/MacOS/tty7-app");
+        let executable = app.join("Contents/MacOS/7shell");
         let mut child = Command::new(&executable)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -539,9 +539,9 @@ mod macos {
         #[test]
         fn successful_launch_commits_the_replacement() {
             let root = tempfile::tempdir().unwrap();
-            let current = root.path().join("tty7.app");
+            let current = root.path().join("7shell.app");
             let stage = root.path().join("stage");
-            let replacement = stage.join("tty7.app");
+            let replacement = stage.join("7shell.app");
             bundle(&current, "old");
             bundle(&replacement, "new");
 
@@ -549,15 +549,20 @@ mod macos {
 
             assert_eq!(fs::read_to_string(current.join("marker")).unwrap(), "new");
             assert!(!stage.exists());
-            assert!(!root.path().join(".tty7.app.tty7-update-backup").exists());
+            assert!(
+                !root
+                    .path()
+                    .join(".7shell.app.7shell-update-backup")
+                    .exists()
+            );
         }
 
         #[test]
         fn failed_launch_restores_and_relaunches_the_previous_app() {
             let root = tempfile::tempdir().unwrap();
-            let current = root.path().join("tty7.app");
+            let current = root.path().join("7shell.app");
             let stage = root.path().join("stage");
-            let replacement = stage.join("tty7.app");
+            let replacement = stage.join("7shell.app");
             bundle(&current, "old");
             bundle(&replacement, "new");
             let launches = std::cell::Cell::new(0);
@@ -592,10 +597,10 @@ mod macos {
         #[test]
         fn replacement_does_not_remove_a_fixed_name_sibling() {
             let root = tempfile::tempdir().unwrap();
-            let current = root.path().join("tty7.app");
+            let current = root.path().join("7shell.app");
             let stage = root.path().join("stage");
-            let replacement = stage.join("tty7.app");
-            let sibling = root.path().join(".tty7.app.tty7-update-backup");
+            let replacement = stage.join("7shell.app");
+            let sibling = root.path().join(".7shell.app.7shell-update-backup");
             bundle(&current, "old");
             bundle(&replacement, "new");
             bundle(&sibling, "keep");
@@ -613,11 +618,11 @@ mod macos {
             let replacement = root.path().join("replacement.app");
             bundle(&current, "old");
             fs::create_dir_all(replacement.join("Contents/MacOS")).unwrap();
-            fs::write(replacement.join("Contents/MacOS/tty7-app"), b"app").unwrap();
+            fs::write(replacement.join("Contents/MacOS/7shell"), b"app").unwrap();
 
             let error = verify_update(&current, &replacement, "1.0.0").unwrap_err();
             assert!(
-                error.contains("missing tty7-app or tty7-updater"),
+                error.contains("missing 7shell or 7shell-updater"),
                 "{error}"
             );
         }
@@ -625,13 +630,13 @@ mod macos {
         #[test]
         fn archive_verification_rejects_bytes_that_do_not_match_the_manifest() {
             let root = tempfile::tempdir().unwrap();
-            let archive = root.path().join("tty7.zip");
+            let archive = root.path().join("7shell.zip");
             let manifest = root.path().join("checksums.txt");
             fs::write(&archive, b"downloaded bytes").unwrap();
             fs::write(
                 &manifest,
                 format!(
-                    "{}  tty7.zip\n",
+                    "{}  7shell.zip\n",
                     tty7_core::updater::checksums::hex(&tty7_core::updater::checksums::sha256(
                         b"published bytes"
                     ))
@@ -639,14 +644,14 @@ mod macos {
             )
             .unwrap();
 
-            let error = verify_archive(&archive, &manifest, "tty7.zip").unwrap_err();
+            let error = verify_archive(&archive, &manifest, "7shell.zip").unwrap_err();
             assert!(error.contains("failed sha256 verification"), "{error}");
         }
 
         #[test]
         fn bundle_version_preserves_the_complete_nightly_identity() {
             let root = tempfile::tempdir().unwrap();
-            let app = root.path().join("tty7.app");
+            let app = root.path().join("7shell.app");
             let contents = app.join("Contents");
             fs::create_dir_all(&contents).unwrap();
             fs::write(
@@ -694,13 +699,13 @@ mod linux {
     const LAUNCH_GRACE: Duration = Duration::from_secs(1);
 
     /// Where `bundle-appimage.sh` installs the desktop entry inside the
-    /// image. The root-level `tty7.desktop` is linuxdeploy's symlink to this
+    /// image. The root-level `7shell.desktop` is linuxdeploy's symlink to this
     /// file, and extracting a symlink alone yields a dangling link — so the
     /// real path is the one asked for.
-    const DESKTOP_ENTRY: &str = "usr/share/applications/tty7.desktop";
+    const DESKTOP_ENTRY: &str = "usr/share/applications/7shell.desktop";
     /// The helper inside the image, beside the app the way every platform
     /// ships it.
-    const BUNDLED_UPDATER: &str = "usr/bin/tty7-updater";
+    const BUNDLED_UPDATER: &str = "usr/bin/7shell-updater";
     /// The desktop-entry key `bundle-appimage.sh` stamps the release version
     /// into — the AppImage convention for stating a version where tools can
     /// read it without running the app.
@@ -753,9 +758,9 @@ mod linux {
     }
 
     fn usage() -> String {
-        "usage: tty7-updater verify <archive.AppImage> <checksums.txt> \
+        "usage: 7shell-updater verify <archive.AppImage> <checksums.txt> \
          <asset-name> <stage-dir> <version>\n\
-         or: tty7-updater install <parent-pid> <current.AppImage> <archive.AppImage> \
+         or: 7shell-updater install <parent-pid> <current.AppImage> <archive.AppImage> \
          <checksums.txt> <asset-name> <stage-dir> <version> <log-path> \
          [--config-dir <dir>] [--result-file <path>]"
             .to_string()
@@ -809,7 +814,7 @@ mod linux {
             // Re-exported so the relaunched app — a child of this process —
             // keeps answering for the same config directory. Safe here:
             // argument parsing runs before any thread exists.
-            unsafe { std::env::set_var("TTY7_CONFIG_DIR", dir) };
+            unsafe { std::env::set_var("7SHELL_CONFIG_DIR", dir) };
         }
     }
 
@@ -860,7 +865,7 @@ mod linux {
     // is what keeps their shells alive across the update.
     fn install_inner(plan: &InstallPlan) -> Result<(), String> {
         wait_for_exit(plan.parent_pid);
-        log_line(&plan.log, "re-verifying the staged tty7 update");
+        log_line(&plan.log, "re-verifying the staged 7shell update");
         let verification = verify_archive(&plan.archive, &plan.checksums, &plan.asset_name)
             .and_then(|()| verify_update(&plan.archive, &plan.stage, &plan.expected_version));
         if let Err(error) = verification {
@@ -981,7 +986,7 @@ mod linux {
     fn extract_entry(appimage: &Path, stage: &Path, entry: &str) -> Result<PathBuf, String> {
         // Anchored before the spawn: exec resolves a relative program path
         // against the child's working directory, which the line below moves —
-        // a hand-run `tty7-updater verify ./pkg.AppImage …` would otherwise
+        // a hand-run `7shell-updater verify ./pkg.AppImage …` would otherwise
         // fail with a bare "No such file or directory".
         let appimage = std::path::absolute(appimage)
             .map_err(|error| format!("resolving {}: {error}", appimage.display()))?;
@@ -1188,10 +1193,10 @@ mod linux {
         #[test]
         fn successful_launch_commits_the_replacement() {
             let root = tempfile::tempdir().unwrap();
-            let current = root.path().join("tty7.AppImage");
+            let current = root.path().join("7shell.AppImage");
             let stage = root.path().join("stage");
             fs::create_dir(&stage).unwrap();
-            let replacement = stage.join("tty7-new.AppImage");
+            let replacement = stage.join("7shell-new.AppImage");
             fs::write(&current, b"old image").unwrap();
             fs::write(&replacement, b"new image").unwrap();
 
@@ -1204,10 +1209,10 @@ mod linux {
         #[test]
         fn failed_launch_restores_and_relaunches_the_previous_image() {
             let root = tempfile::tempdir().unwrap();
-            let current = root.path().join("tty7.AppImage");
+            let current = root.path().join("7shell.AppImage");
             let stage = root.path().join("stage");
             fs::create_dir(&stage).unwrap();
-            let replacement = stage.join("tty7-new.AppImage");
+            let replacement = stage.join("7shell-new.AppImage");
             fs::write(&current, b"old image").unwrap();
             fs::write(&replacement, b"new image").unwrap();
             let launches = std::cell::Cell::new(0);
@@ -1245,10 +1250,10 @@ mod linux {
         #[test]
         fn the_replacement_wears_the_current_images_mode() {
             let root = tempfile::tempdir().unwrap();
-            let current = root.path().join("tty7.AppImage");
+            let current = root.path().join("7shell.AppImage");
             let stage = root.path().join("stage");
             fs::create_dir(&stage).unwrap();
-            let replacement = stage.join("tty7-new.AppImage");
+            let replacement = stage.join("7shell-new.AppImage");
             fs::write(&current, b"old image").unwrap();
             fs::write(&replacement, b"new image").unwrap();
             fs::set_permissions(&current, fs::Permissions::from_mode(0o700)).unwrap();
@@ -1266,10 +1271,10 @@ mod linux {
         #[test]
         fn an_existing_backup_stops_the_replacement() {
             let root = tempfile::tempdir().unwrap();
-            let current = root.path().join("tty7.AppImage");
+            let current = root.path().join("7shell.AppImage");
             let stage = root.path().join("stage");
             fs::create_dir(&stage).unwrap();
-            let replacement = stage.join("tty7-new.AppImage");
+            let replacement = stage.join("7shell-new.AppImage");
             fs::write(&current, b"old image").unwrap();
             fs::write(&replacement, b"new image").unwrap();
             fs::write(stage.join("previous.AppImage"), b"earlier backup").unwrap();
@@ -1290,13 +1295,13 @@ mod linux {
         #[test]
         fn archive_verification_rejects_bytes_that_do_not_match_the_manifest() {
             let root = tempfile::tempdir().unwrap();
-            let archive = root.path().join("tty7.AppImage");
+            let archive = root.path().join("7shell.AppImage");
             let manifest = root.path().join("checksums.txt");
             fs::write(&archive, b"downloaded bytes").unwrap();
             fs::write(
                 &manifest,
                 format!(
-                    "{}  tty7.AppImage\n",
+                    "{}  7shell.AppImage\n",
                     tty7_core::updater::checksums::hex(&tty7_core::updater::checksums::sha256(
                         b"published bytes"
                     ))
@@ -1304,7 +1309,7 @@ mod linux {
             )
             .unwrap();
 
-            let error = verify_archive(&archive, &manifest, "tty7.AppImage").unwrap_err();
+            let error = verify_archive(&archive, &manifest, "7shell.AppImage").unwrap_err();
             assert!(error.contains("failed sha256 verification"), "{error}");
         }
 
@@ -1324,7 +1329,7 @@ mod linux {
             assert!(!is_appimage(&[0x7f, b'E', b'L', b'F']));
 
             let root = tempfile::tempdir().unwrap();
-            let staged = root.path().join("tty7.AppImage");
+            let staged = root.path().join("7shell.AppImage");
             fs::write(&staged, b"<html>Not Found</html>").unwrap();
             let error = verify_update(&staged, root.path(), "27.1.0").unwrap_err();
             assert!(error.contains("not a type-2 AppImage"), "{error}");
@@ -1332,7 +1337,7 @@ mod linux {
 
         #[test]
         fn the_desktop_entry_states_the_version() {
-            let text = "[Desktop Entry]\nType=Application\nName=tty7\nExec=tty7-app\n\
+            let text = "[Desktop Entry]\nType=Application\nName=tty7\nExec=7shell\n\
                         Icon=tty7\nX-AppImage-Version=26.8.4\n";
             assert_eq!(version_from_desktop_entry(text).as_deref(), Some("26.8.4"));
             // The nightly stamp survives whole — the identity the GUI
@@ -1384,7 +1389,7 @@ mod windows {
 
     const LAUNCH_GRACE: Duration = Duration::from_secs(1);
     const PORTABLE_PAYLOAD_DIR: &str = "portable-payload";
-    const PORTABLE_MARKER: &str = ".tty7-portable";
+    const PORTABLE_MARKER: &str = ".7shell-portable";
     const PORTABLE_MARKER_CONTENT: &[u8] = b"portable-v1";
     /// Lives inside a portable-update backup from before the first installed
     /// file moves until the replacement is fully in place. A backup found
@@ -1393,14 +1398,18 @@ mod windows {
     /// one without it is a finished update whose backup deletion lost to an
     /// antivirus scan. The app reads it at launch: duplicated in
     /// src/core/update.rs, like the portable marker above.
-    const PORTABLE_BACKUP_INCOMPLETE: &str = ".tty7-replace-incomplete";
+    const PORTABLE_BACKUP_INCOMPLETE: &str = ".7shell-replace-incomplete";
     const MAX_PORTABLE_ENTRIES: usize = 4096;
     const MAX_PORTABLE_EXPANDED_BYTES: u64 = 1024 * 1024 * 1024;
     // Everything the release package owns: an entry outside this list is
     // rejected on extraction, and everything in it is moved aside and replaced
     // during an in-place portable update. A file the package ships but this
     // list omits would survive forever at its installed version.
-    const PORTABLE_MANAGED_ROOTS: [&str; 11] = [
+    const PORTABLE_MANAGED_ROOTS: [&str; 14] = [
+        "7shell.exe",
+        "7shell-cli.exe",
+        "7shell-updater.exe",
+        // Pre-rename spellings an update must clear out of the install dir.
         "tty7-app.exe",
         "tty7.exe",
         "tty7-updater.exe",
@@ -1599,26 +1608,26 @@ mod windows {
     }
 
     fn usage() -> String {
-        "usage: tty7-updater verify <setup.exe> <checksums.txt> <asset-name> <version>\n\
-         or: tty7-updater install <parent-pid> <setup.exe> <checksums.txt> <asset-name> \
+        "usage: 7shell-updater verify <setup.exe> <checksums.txt> <asset-name> <version>\n\
+         or: 7shell-updater install <parent-pid> <setup.exe> <checksums.txt> <asset-name> \
          <install-dir> <version> <log-path> <stage-dir> \
          [--config-dir <dir>] [--result-file <path>]\n\
-         or: tty7-updater verify-portable <archive.zip> <checksums.txt> <asset-name> \
+         or: 7shell-updater verify-portable <archive.zip> <checksums.txt> <asset-name> \
          <version> <stage-dir>\n\
-         or: tty7-updater install-portable <parent-pid> <archive.zip> <checksums.txt> \
+         or: 7shell-updater install-portable <parent-pid> <archive.zip> <checksums.txt> \
          <asset-name> <install-dir> <version> <log-path> <stage-dir> \
          [--config-dir <dir>] [--result-file <path>]\n\
-         or: tty7-updater cleanup <parent-pid> <stage-dir>\n\
-         or: tty7-updater capabilities\n\
-         or: tty7-updater elevated-stage <gui-pid> <setup.exe> <asset-name> \
+         or: 7shell-updater cleanup <parent-pid> <stage-dir>\n\
+         or: 7shell-updater capabilities\n\
+         or: 7shell-updater elevated-stage <gui-pid> <setup.exe> <asset-name> \
          <install-dir> <version> <log-path> <stage-dir> \
          --expected-sha256 <hex> --status-file <path> \
          [--config-dir <dir>] [--result-file <path>]\n\
-         or: tty7-updater install-elevated <parent-pid> <setup.exe> <checksums.txt> \
+         or: 7shell-updater install-elevated <parent-pid> <setup.exe> <checksums.txt> \
          <asset-name> <install-dir> <version> <log-path> <stage-dir> \
          --expected-sha256 <hex> [--config-dir <dir>] [--result-file <path>]\n\
-         or: tty7-updater relaunch-watcher --status-file <path> --result-file <path> \
-         --app-path <tty7-app.exe> --log <path> --expected-version <version> \
+         or: 7shell-updater relaunch-watcher --status-file <path> --result-file <path> \
+         --app-path <7shell.exe> --log <path> --expected-version <version> \
          [--gui-pid <pid>] [--config-dir <dir>]"
             .to_string()
     }
@@ -1645,7 +1654,7 @@ mod windows {
     ///
     /// Everything the caller needs this process to know travels this way —
     /// never through the environment. An elevated (UAC) child does not
-    /// inherit the spawning GUI's environment, so a `TTY7_CONFIG_DIR` set
+    /// inherit the spawning GUI's environment, so a `7SHELL_CONFIG_DIR` set
     /// there would silently fall back to the *administrator's* config
     /// directory under an over-the-shoulder elevation (#504).
     #[derive(Default)]
@@ -1660,7 +1669,7 @@ mod windows {
         /// Where `elevated-stage` tells the watcher which pid names the
         /// install chain.
         status_file: Option<PathBuf>,
-        /// The `tty7-app.exe` the watcher relaunches.
+        /// The `7shell.exe` the watcher relaunches.
         app_path: Option<PathBuf>,
         /// Log override for the verbs that take no positional log path (the
         /// watcher).
@@ -1709,7 +1718,7 @@ mod windows {
             // payload's `--stop-daemon`, the relaunched app — keep answering
             // for the same config directory. Safe here: argument parsing runs
             // before any thread exists.
-            unsafe { std::env::set_var("TTY7_CONFIG_DIR", dir) };
+            unsafe { std::env::set_var("7SHELL_CONFIG_DIR", dir) };
         }
     }
 
@@ -1769,7 +1778,7 @@ mod windows {
     }
 
     /// How an install ends. The distinction exists because an elevated
-    /// process must never spawn `tty7-app.exe`: the app it launched would
+    /// process must never spawn `7shell.exe`: the app it launched would
     /// inherit the elevation — and under an over-the-shoulder prompt it
     /// would even be the *administrator's* app, with the wrong account's
     /// config. The elevated chain reports instead, and the medium-integrity
@@ -1792,7 +1801,7 @@ mod windows {
     }
 
     fn install_inner(plan: &InstallPlan, completion: Completion) -> Result<(), String> {
-        log_line(&plan.log, "waiting for the tty7 GUI to exit");
+        log_line(&plan.log, "waiting for the 7shell GUI to exit");
         if let Err(error) = wait_for_exit(plan.parent_pid) {
             return recover_from_failed_update(plan, error, completion);
         }
@@ -1821,13 +1830,13 @@ mod windows {
         // previous app is relaunched instead of being left half-replaced.
         log_line(
             &plan.log,
-            "stopping the tty7 daemon and clearing installed-file locks",
+            "stopping the 7shell daemon and clearing installed-file locks",
         );
         if let Err(error) = tty7_core::daemon::spawn::stop_for_update(&plan.install_dir) {
             return recover_from_failed_update(plan, error, completion);
         }
 
-        log_line(&plan.log, "running the tty7 Windows installer");
+        log_line(&plan.log, "running the 7shell Windows installer");
         let status = match run_installer(&plan.installer, &plan.log) {
             Ok(status) => status,
             Err(error) => {
@@ -1845,7 +1854,7 @@ mod windows {
         if completion == Completion::ReportToWatcher {
             log_line(
                 &plan.log,
-                "the Windows update completed; the watcher relaunches tty7",
+                "the Windows update completed; the watcher relaunches 7shell",
             );
             // The watcher hands the outcome to the next GUI launch.
             report_outcome(
@@ -1857,7 +1866,10 @@ mod windows {
             queue_cleanup(&plan.install_dir, &plan.stage);
             return Ok(());
         }
-        log_line(&plan.log, "the Windows update completed; relaunching tty7");
+        log_line(
+            &plan.log,
+            "the Windows update completed; relaunching 7shell",
+        );
         let result = launch_app(&plan.install_dir);
         if let Err(error) = &result {
             log_line(&plan.log, error);
@@ -1992,7 +2004,7 @@ mod windows {
         // The staged helper copy runs a process tree higher than it was
         // written, so it is pinned to the installed image first — the one
         // file a medium-integrity process cannot have replaced.
-        pin_helper_to_installed(&plan.stage.join("tty7-updater.exe"), &install_dir)?;
+        pin_helper_to_installed(&plan.stage.join("7shell-updater.exe"), &install_dir)?;
 
         let staging = create_protected_staging()?;
         let result = run_install_stage(plan, &install_dir, &staging);
@@ -2003,7 +2015,7 @@ mod windows {
     }
 
     /// The installation this process was started from. UAC pointed the prompt
-    /// at `{app}\tty7-updater.exe`, so this process's own image names the
+    /// at `{app}\7shell-updater.exe`, so this process's own image names the
     /// directory a medium-integrity process cannot write — the only trust
     /// root the chain has before the payload is signed.
     fn installed_root() -> Result<PathBuf, String> {
@@ -2031,7 +2043,7 @@ mod windows {
     ) -> Result<(), String> {
         let staged_installer = staging.join(&plan.asset_name);
         let staged_checksums = staging.join("checksums.txt");
-        let staged_updater = staging.join("tty7-updater.exe");
+        let staged_updater = staging.join("7shell-updater.exe");
         fs::copy(&plan.installer, &staged_installer).map_err(|error| {
             format!(
                 "copying {} into the protected staging: {error}",
@@ -2041,7 +2053,7 @@ mod windows {
         fs::copy(plan.stage.join("checksums.txt"), &staged_checksums).map_err(|error| {
             format!("copying the checksums into the protected staging: {error}")
         })?;
-        fs::copy(plan.stage.join("tty7-updater.exe"), &staged_updater)
+        fs::copy(plan.stage.join("7shell-updater.exe"), &staged_updater)
             .map_err(|error| format!("copying the updater into the protected staging: {error}"))?;
         // Re-verified at their new home: the copy, not just the source, is
         // what stage 2 executes and installs.
@@ -2093,7 +2105,7 @@ mod windows {
         Ok(())
     }
 
-    /// `%ProgramData%\tty7\update-<pid>`, created with a DACL that lets no
+    /// `%ProgramData%\7shell\update-<pid>`, created with a DACL that lets no
     /// standard user in. Between the digest check and the install the payload
     /// sits in this directory, and one any medium-integrity process could
     /// write would hand it a swap-in window across exactly that gap.
@@ -2101,14 +2113,14 @@ mod windows {
         let program_data = std::env::var_os("ProgramData")
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from(r"C:\ProgramData"));
-        let root = program_data.join("tty7");
+        let root = program_data.join("7shell");
         claim_protected_root(&root)?;
         let staging = root.join(format!("update-{}", std::process::id()));
         create_dir_admin_only(&staging)?;
         Ok(staging)
     }
 
-    /// Claims `%ProgramData%\tty7` itself with the admin-only DACL, taking
+    /// Claims `%ProgramData%\7shell` itself with the admin-only DACL, taking
     /// down whatever holds the name first.
     ///
     /// `%ProgramData%` lets a standard user create directories, and the
@@ -2187,7 +2199,7 @@ mod windows {
     /// root a medium-integrity process cannot write, and the staged copy is
     /// pinned to it before any use.
     fn pin_helper_to_installed(staged: &Path, install_dir: &Path) -> Result<(), String> {
-        let installed = install_dir.join("tty7-updater.exe");
+        let installed = install_dir.join("7shell-updater.exe");
         if file_digest(staged)? != file_digest(&installed)? {
             return Err(format!(
                 "the staged updater at {} does not match the installed {} — \
@@ -2398,7 +2410,7 @@ mod windows {
         if gui.alive() && !gui.wait_for_exit(GUI_EXIT_GRACE) {
             log_line(
                 &plan.log,
-                "the tty7 that raised the prompt is still running; leaving the \
+                "the 7shell that raised the prompt is still running; leaving the \
                  relaunch to it",
             );
             return Ok(());
@@ -2535,7 +2547,7 @@ mod windows {
     }
 
     fn install_portable_inner(plan: &PortableInstallPlan) -> Result<(), String> {
-        log_line(&plan.log, "waiting for the tty7 GUI to exit");
+        log_line(&plan.log, "waiting for the 7shell GUI to exit");
         if let Err(error) = wait_for_exit(plan.parent_pid) {
             return recover_without_replacement(
                 &plan.log,
@@ -2581,7 +2593,7 @@ mod windows {
 
         log_line(
             &plan.log,
-            "stopping the tty7 daemon before replacing portable files",
+            "stopping the 7shell daemon before replacing portable files",
         );
         if let Err(error) = stop_daemon_from_payload(&payload, &plan.install_dir) {
             return recover_without_replacement(
@@ -2594,7 +2606,7 @@ mod windows {
             );
         }
 
-        log_line(&plan.log, "replacing the tty7 Windows portable files");
+        log_line(&plan.log, "replacing the 7shell Windows portable files");
         let report = |result: &Result<(), String>| {
             report_outcome(
                 plan.result_file.as_deref(),
@@ -2910,8 +2922,8 @@ mod windows {
 
     fn verify_portable_payload(payload: &Path, expected_version: &str) -> Result<(), String> {
         for required in [
-            "tty7-app.exe",
-            "tty7-updater.exe",
+            "7shell.exe",
+            "7shell-updater.exe",
             PORTABLE_MARKER,
             "LICENSE.txt",
             "README.md",
@@ -2934,17 +2946,17 @@ mod windows {
         let marker = fs::read(payload.join(PORTABLE_MARKER))
             .map_err(|error| format!("reading the portable marker: {error}"))?;
         if marker != PORTABLE_MARKER_CONTENT {
-            return Err("the portable ZIP has an invalid .tty7-portable marker".to_string());
+            return Err("the portable ZIP has an invalid .7shell-portable marker".to_string());
         }
         verify_binary_version(
-            &payload.join("tty7-app.exe"),
+            &payload.join("7shell.exe"),
             expected_version,
-            "staged portable tty7-app.exe",
+            "staged portable 7shell.exe",
         )?;
         verify_binary_version(
-            &payload.join("tty7-updater.exe"),
+            &payload.join("7shell-updater.exe"),
             expected_version,
-            "staged portable tty7-updater.exe",
+            "staged portable 7shell-updater.exe",
         )
     }
 
@@ -2952,8 +2964,8 @@ mod windows {
         // Validate the files at their final destination rather than trusting the
         // installer or copy operation to preserve the already-verified payload.
         for (name, label) in [
-            ("tty7-app.exe", "installed tty7-app.exe"),
-            ("tty7-updater.exe", "installed tty7-updater.exe"),
+            ("7shell.exe", "installed 7shell.exe"),
+            ("7shell-updater.exe", "installed 7shell-updater.exe"),
         ] {
             let binary = install_dir.join(name);
             if !binary.is_file() {
@@ -2987,7 +2999,7 @@ mod windows {
     }
 
     fn stop_daemon_from_payload(payload: &Path, install_dir: &Path) -> Result<(), String> {
-        let executable = payload.join("tty7-app.exe");
+        let executable = payload.join("7shell.exe");
         let status = Command::new(&executable)
             .arg("--stop-daemon")
             .arg("--update-install-dir")
@@ -2998,14 +3010,14 @@ mod windows {
             .status()
             .map_err(|error| {
                 format!(
-                    "stopping the tty7 daemon with {}: {error}",
+                    "stopping the 7shell daemon with {}: {error}",
                     executable.display()
                 )
             })?;
         if status.success() {
             Ok(())
         } else {
-            Err(format!("stopping the tty7 daemon exited with {status}"))
+            Err(format!("stopping the 7shell daemon exited with {status}"))
         }
     }
 
@@ -3025,7 +3037,7 @@ mod windows {
         // previous app: the relaunched GUI merges the outcome at startup, and
         // a write afterward races that merge (#540).
         let backup = match tempfile::Builder::new()
-            .prefix(".tty7-update-backup-")
+            .prefix(".7shell-update-backup-")
             .tempdir_in(install_dir)
         {
             Ok(backup) => backup.keep(),
@@ -3193,7 +3205,9 @@ mod windows {
 
     fn with_relaunch_failure(mut message: String, relaunch: Result<(), String>) -> String {
         if let Err(error) = relaunch {
-            message.push_str(&format!("; relaunching the previous tty7 failed: {error}"));
+            message.push_str(&format!(
+                "; relaunching the previous 7shell failed: {error}"
+            ));
         }
         message
     }
@@ -3257,7 +3271,7 @@ mod windows {
     }
 
     fn launch_app(install_dir: &Path) -> Result<(), String> {
-        let executable = install_dir.join("tty7-app.exe");
+        let executable = install_dir.join("7shell.exe");
         let mut child = Command::new(&executable)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -3526,7 +3540,7 @@ mod windows {
         // The helper cannot remove its own running image. A short-lived copy
         // from the installation waits for this process, then removes the whole
         // private stage. This needs no administrator-only delayed-delete state.
-        let cleaner = install_dir.join("tty7-updater.exe");
+        let cleaner = install_dir.join("7shell-updater.exe");
         if Command::new(&cleaner)
             .arg("cleanup")
             .arg(std::process::id().to_string())
@@ -3608,19 +3622,19 @@ mod windows {
         fn installed_payload_verification_requires_matching_app_and_updater() {
             let root = tempfile::tempdir().unwrap();
             let executable = std::env::current_exe().unwrap();
-            fs::copy(&executable, root.path().join("tty7-app.exe")).unwrap();
+            fs::copy(&executable, root.path().join("7shell.exe")).unwrap();
 
             let error =
                 verify_installed_payload(root.path(), env!("CARGO_PKG_VERSION")).unwrap_err();
-            assert!(error.contains("tty7-updater.exe"), "{error}");
+            assert!(error.contains("7shell-updater.exe"), "{error}");
 
-            fs::copy(&executable, root.path().join("tty7-updater.exe")).unwrap();
+            fs::copy(&executable, root.path().join("7shell-updater.exe")).unwrap();
             verify_installed_payload(root.path(), env!("CARGO_PKG_VERSION")).unwrap();
         }
 
         #[test]
         fn silent_installer_arguments_keep_the_log_path_native() {
-            let log = Path::new(r"C:\Users\测试 User\tty7 update.log");
+            let log = Path::new(r"C:\Users\测试 User\7shell update.log");
             let arguments = installer_arguments(log);
             assert!(
                 arguments.contains(&OsString::from("/SILENT")),
@@ -3632,7 +3646,7 @@ mod windows {
                 "a very-silent install leaves the screen empty for tens of seconds"
             );
             let expected: OsString = OsString::from_wide(
-                &OsStr::new(r"/LOG=C:\Users\测试 User\tty7 update.log")
+                &OsStr::new(r"/LOG=C:\Users\测试 User\7shell update.log")
                     .encode_wide()
                     .collect::<Vec<_>>(),
             );
@@ -3714,11 +3728,11 @@ mod windows {
 
             // Only the log ever asks this, so case is all it has to forgive.
             assert!(same_directory(
-                Path::new(r"C:\Program Files\tty7"),
-                Path::new(r"c:\program files\TTY7")
+                Path::new(r"C:\Program Files\7shell"),
+                Path::new(r"c:\program files\7SHELL")
             ));
             assert!(!same_directory(
-                Path::new(r"C:\Program Files\tty7"),
+                Path::new(r"C:\Program Files\7shell"),
                 Path::new(r"C:\Users\mallory\tty7")
             ));
         }
@@ -3762,7 +3776,7 @@ mod windows {
         #[test]
         fn archive_verification_rejects_tampered_installer_bytes() {
             let root = tempfile::tempdir().unwrap();
-            let installer = root.path().join("tty7-1.0.0-windows-x86_64-setup.exe");
+            let installer = root.path().join("7shell-1.0.0-windows-x86_64-setup.exe");
             let manifest = root.path().join("checksums.txt");
             fs::write(&installer, b"tampered bytes").unwrap();
             fs::write(
@@ -3790,7 +3804,7 @@ mod windows {
         fn update_verification_accepts_an_unsigned_matching_windows_binary() {
             let root = tempfile::tempdir().unwrap();
             let asset_name = format!(
-                "tty7-{}-windows-x86_64-setup.exe",
+                "7shell-{}-windows-x86_64-setup.exe",
                 env!("CARGO_PKG_VERSION")
             );
             let installer = root.path().join(&asset_name);
@@ -3824,7 +3838,7 @@ mod windows {
         #[test]
         fn portable_archive_verification_extracts_a_complete_release_payload() {
             let root = tempfile::tempdir().unwrap();
-            let asset_name = format!("tty7-{}-windows-x86_64.zip", env!("CARGO_PKG_VERSION"));
+            let asset_name = format!("7shell-{}-windows-x86_64.zip", env!("CARGO_PKG_VERSION"));
             let archive = root.path().join(&asset_name);
             let manifest = root.path().join("checksums.txt");
             let payload = root.path().join("payload");
@@ -3832,8 +3846,8 @@ mod windows {
             write_test_zip(
                 &archive,
                 &[
-                    ("tty7-app.exe", executable.clone()),
-                    ("tty7-updater.exe", executable),
+                    ("7shell.exe", executable.clone()),
+                    ("7shell-updater.exe", executable),
                     (PORTABLE_MARKER, PORTABLE_MARKER_CONTENT.to_vec()),
                     ("completions/powershell.json", b"{}".to_vec()),
                     ("LICENSE.txt", b"license".to_vec()),
@@ -3902,7 +3916,7 @@ mod windows {
         fn portable_replacement_preserves_unmanaged_user_files() {
             let install = tempfile::tempdir().unwrap();
             let payload = tempfile::tempdir().unwrap();
-            fs::write(install.path().join("tty7-app.exe"), b"old app").unwrap();
+            fs::write(install.path().join("7shell.exe"), b"old app").unwrap();
             fs::create_dir(install.path().join("completions")).unwrap();
             fs::write(
                 install.path().join("completions/old.json"),
@@ -3910,7 +3924,7 @@ mod windows {
             )
             .unwrap();
             fs::write(install.path().join("my-script.ps1"), b"user file").unwrap();
-            fs::write(payload.path().join("tty7-app.exe"), b"new app").unwrap();
+            fs::write(payload.path().join("7shell.exe"), b"new app").unwrap();
             fs::create_dir(payload.path().join("completions")).unwrap();
             fs::write(
                 payload.path().join("completions/new.json"),
@@ -3922,10 +3936,7 @@ mod windows {
                 install.path(),
                 payload.path(),
                 |directory| {
-                    assert_eq!(
-                        fs::read(directory.join("tty7-app.exe")).unwrap(),
-                        b"new app"
-                    );
+                    assert_eq!(fs::read(directory.join("7shell.exe")).unwrap(), b"new app");
                     Ok(())
                 },
                 |_| panic!("the previous version must not relaunch after success"),
@@ -3934,7 +3945,7 @@ mod windows {
             .unwrap();
 
             assert_eq!(
-                fs::read(install.path().join("tty7-app.exe")).unwrap(),
+                fs::read(install.path().join("7shell.exe")).unwrap(),
                 b"new app"
             );
             assert!(install.path().join("completions/new.json").is_file());
@@ -3961,7 +3972,7 @@ mod windows {
 
             let install = tempfile::tempdir().unwrap();
             let payload = tempfile::tempdir().unwrap();
-            fs::write(install.path().join("tty7-app.exe"), b"old app").unwrap();
+            fs::write(install.path().join("7shell.exe"), b"old app").unwrap();
             fs::write(
                 install.path().join(PORTABLE_MARKER),
                 PORTABLE_MARKER_CONTENT,
@@ -3971,7 +3982,7 @@ mod windows {
             fs::create_dir_all(data.join("scrollback")).unwrap();
             fs::write(data.join("config.json"), b"{\"font_size\": 20}").unwrap();
             fs::write(data.join("scrollback/1.bin"), b"history").unwrap();
-            fs::write(payload.path().join("tty7-app.exe"), b"new app").unwrap();
+            fs::write(payload.path().join("7shell.exe"), b"new app").unwrap();
             fs::write(
                 payload.path().join(PORTABLE_MARKER),
                 PORTABLE_MARKER_CONTENT,
@@ -3988,7 +3999,7 @@ mod windows {
             .unwrap();
 
             assert_eq!(
-                fs::read(install.path().join("tty7-app.exe")).unwrap(),
+                fs::read(install.path().join("7shell.exe")).unwrap(),
                 b"new app"
             );
             assert_eq!(
@@ -4002,8 +4013,8 @@ mod windows {
         fn a_backup_carries_the_incomplete_marker_exactly_while_files_move() {
             let install = tempfile::tempdir().unwrap();
             let payload = tempfile::tempdir().unwrap();
-            fs::write(install.path().join("tty7-app.exe"), b"old app").unwrap();
-            fs::write(payload.path().join("tty7-app.exe"), b"new app").unwrap();
+            fs::write(install.path().join("7shell.exe"), b"old app").unwrap();
+            fs::write(payload.path().join("7shell.exe"), b"new app").unwrap();
             let install_dir = install.path().to_path_buf();
 
             replace_portable_and_relaunch(
@@ -4017,7 +4028,7 @@ mod windows {
                         .filter(|path| {
                             path.file_name()
                                 .and_then(|name| name.to_str())
-                                .is_some_and(|name| name.starts_with(".tty7-update-backup-"))
+                                .is_some_and(|name| name.starts_with(".7shell-update-backup-"))
                         })
                         .collect();
                     assert_eq!(backups.len(), 1, "one backup during the replacement");
@@ -4039,7 +4050,7 @@ mod windows {
                 .collect();
             assert_eq!(
                 leftovers,
-                vec![std::ffi::OsString::from("tty7-app.exe")],
+                vec![std::ffi::OsString::from("7shell.exe")],
                 "no backup and no marker survive a completed replacement"
             );
         }
@@ -4048,11 +4059,11 @@ mod windows {
         fn portable_replacement_rolls_back_when_the_new_app_does_not_start() {
             let install = tempfile::tempdir().unwrap();
             let payload = tempfile::tempdir().unwrap();
-            fs::write(install.path().join("tty7-app.exe"), b"old app").unwrap();
-            fs::write(install.path().join("tty7.exe"), b"old cli").unwrap();
+            fs::write(install.path().join("7shell.exe"), b"old app").unwrap();
+            fs::write(install.path().join("7shell-cli.exe"), b"old cli").unwrap();
             fs::write(install.path().join("notes.txt"), b"user file").unwrap();
-            fs::write(payload.path().join("tty7-app.exe"), b"new app").unwrap();
-            fs::write(payload.path().join("tty7.exe"), b"new cli").unwrap();
+            fs::write(payload.path().join("7shell.exe"), b"new app").unwrap();
+            fs::write(payload.path().join("7shell-cli.exe"), b"new cli").unwrap();
             let relaunched = Cell::new(0usize);
             let reported = Cell::new(false);
 
@@ -4075,11 +4086,11 @@ mod windows {
             assert!(error.contains("new app exited immediately"), "{error}");
             assert_eq!(relaunched.get(), 1);
             assert_eq!(
-                fs::read(install.path().join("tty7-app.exe")).unwrap(),
+                fs::read(install.path().join("7shell.exe")).unwrap(),
                 b"old app"
             );
             assert_eq!(
-                fs::read(install.path().join("tty7.exe")).unwrap(),
+                fs::read(install.path().join("7shell-cli.exe")).unwrap(),
                 b"old cli"
             );
             assert_eq!(
@@ -4158,7 +4169,7 @@ mod windows {
 #[cfg(target_os = "macos")]
 fn main() {
     if let Err(error) = macos::run() {
-        eprintln!("tty7-updater: {error}");
+        eprintln!("7shell-updater: {error}");
         std::process::exit(1);
     }
 }
@@ -4166,7 +4177,7 @@ fn main() {
 #[cfg(target_os = "windows")]
 fn main() {
     if let Err(error) = windows::run() {
-        eprintln!("tty7-updater: {error}");
+        eprintln!("7shell-updater: {error}");
         std::process::exit(1);
     }
 }
@@ -4174,13 +4185,13 @@ fn main() {
 #[cfg(target_os = "linux")]
 fn main() {
     if let Err(error) = linux::run() {
-        eprintln!("tty7-updater: {error}");
+        eprintln!("7shell-updater: {error}");
         std::process::exit(1);
     }
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 fn main() {
-    eprintln!("tty7-updater is only available on macOS, Windows and Linux");
+    eprintln!("7shell-updater is only available on macOS, Windows and Linux");
     std::process::exit(1);
 }

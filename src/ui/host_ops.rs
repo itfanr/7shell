@@ -75,7 +75,7 @@ mod blocking {
             st.threads += 1;
             let spawned = Arc::clone(inner);
             match std::thread::Builder::new()
-                .name("tty7-host-op".into())
+                .name("7shell-host-op".into())
                 .spawn(move || worker(spawned))
             {
                 Ok(_) => return,

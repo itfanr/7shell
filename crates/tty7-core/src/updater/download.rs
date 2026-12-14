@@ -30,7 +30,7 @@ impl HttpsFetcher {
         let mut builder = ureq::Agent::config_builder()
             .timeout_global(Some(DOWNLOAD_TIMEOUT))
             .timeout_connect(Some(CONNECT_TIMEOUT))
-            .user_agent(concat!("tty7/", env!("CARGO_PKG_VERSION")));
+            .user_agent(concat!("7shell/", env!("CARGO_PKG_VERSION")));
 
         if let Some(proxy) = proxy::resolve("https://github.com", manual_proxy) {
             builder = builder.proxy(Some(proxy));

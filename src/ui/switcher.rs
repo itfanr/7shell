@@ -409,7 +409,7 @@ impl Tty7App {
             let listed = match listed {
                 Ok(listed) => listed,
                 Err(e) => {
-                    log::warn!(target: "tty7::switcher", "orphan pane listing failed: {e}");
+                    log::warn!(target: "7shell::switcher", "orphan pane listing failed: {e}");
                     return;
                 }
             };
@@ -439,7 +439,7 @@ impl Tty7App {
             let listed = match listed {
                 Ok(listed) => listed,
                 Err(e) => {
-                    log::warn!(target: "tty7::switcher", "closing orphan %{pane_id} failed: {e}");
+                    log::warn!(target: "7shell::switcher", "closing orphan %{pane_id} failed: {e}");
                     let _ = this.update(cx, |this, cx| {
                         if let Some(sw) = this.switcher.as_mut() {
                             sw.orphan_failures.insert(pane_id, e.to_string());
@@ -2338,7 +2338,7 @@ mod tests {
                 title: "zsh".to_string(),
                 osc_title: None,
                 alive,
-                owner: Some("tty7-cli".to_string()),
+                owner: Some("7shell-cli".to_string()),
             }
         }
 
@@ -2350,7 +2350,7 @@ mod tests {
                 pane_id: 1,
                 title: "zsh".to_string(),
                 cwd: Some("/tmp/x".to_string()),
-                owner: Some("tty7-cli".to_string()),
+                owner: Some("7shell-cli".to_string()),
             }],
             "%2 is held by a workspace and %3 is dead — neither is a leak to reap (#596)"
         );
@@ -2371,8 +2371,8 @@ mod tests {
              characters — the full one shoved the Close button off the card"
         );
         assert_eq!(
-            owner_label("tty7-cli", None),
-            "tty7-cli",
+            owner_label("7shell-cli", None),
+            "7shell-cli",
             "an older client's own label is not an id and reads fine whole"
         );
     }
@@ -2464,7 +2464,7 @@ mod tests {
             name: Some("  build  ".to_string()),
             title: "zsh".to_string(),
             osc_title: Some("✳ 修复 workspace switcher".to_string()),
-            cwd: Some("/Users/x/repo/tty7".to_string()),
+            cwd: Some("/Users/x/repo/7shell".to_string()),
             live: true,
             panes: 1,
         };
@@ -2477,10 +2477,10 @@ mod tests {
             "then the title the local strip would be showing — mark and all"
         );
 
-        view.osc_title = Some("user@host:~/repo/025/tty7".to_string());
+        view.osc_title = Some("user@host:~/repo/025/7shell".to_string());
         assert_eq!(
             tab_view_label(&view, 0, None),
-            crate::ui::tab_strip::short_title("user@host:~/repo/025/tty7", None),
+            crate::ui::tab_strip::short_title("user@host:~/repo/025/7shell", None),
             "a shell's title goes through the shortener the strip uses"
         );
 
@@ -2494,7 +2494,7 @@ mod tests {
         view.osc_title = None;
         assert_eq!(
             tab_view_label(&view, 0, None),
-            crate::ui::tab_strip::short_title("/Users/x/repo/tty7", None),
+            crate::ui::tab_strip::short_title("/Users/x/repo/7shell", None),
             "otherwise the directory, put through the same shortener as the strip"
         );
 

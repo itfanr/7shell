@@ -113,8 +113,8 @@ mod tests {
     use super::*;
 
     // Any two distinct asset names do; the manifest grammar does not care.
-    const ASSET_LINUX_X86_64: &str = "tty7-26.10.0-linux-x86_64.tar.gz";
-    const ASSET_LINUX_AARCH64: &str = "tty7-26.10.0-linux-aarch64.tar.gz";
+    const ASSET_LINUX_X86_64: &str = "7shell-26.10.0-linux-x86_64.tar.gz";
+    const ASSET_LINUX_AARCH64: &str = "7shell-26.10.0-linux-aarch64.tar.gz";
 
     fn manifest_for(payloads: &[(&str, &[u8])]) -> String {
         payloads
@@ -195,9 +195,9 @@ mod tests {
     #[test]
     fn a_malformed_entry_aborts() {
         for bad in [
-            "abc  tty7-server-linux-x86_64-musl",
-            "zz786850e387550fdab836ed7e6dc881de23001b4b4d8ec3a1a0b9d5e0d5c0f1x  tty7-server-linux-x86_64-musl",
-            "  tty7-server-linux-x86_64-musl",
+            "abc  7shell-server-linux-x86_64-musl",
+            "zz786850e387550fdab836ed7e6dc881de23001b4b4d8ec3a1a0b9d5e0d5c0f1x  7shell-server-linux-x86_64-musl",
+            "  7shell-server-linux-x86_64-musl",
         ] {
             let err = expected_digest(bad, ASSET_LINUX_X86_64).unwrap_err();
             assert!(

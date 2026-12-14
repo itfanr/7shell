@@ -2,22 +2,22 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 const ZSH_INTEGRATION: &str = r#"
-# --- tty7 shell integration (zsh) ---
-if [[ -o interactive ]] && [[ -z "$TTY7_SHELL_INTEGRATION" ]]; then
-  export TTY7_SHELL_INTEGRATION=1
+# --- 7shell shell integration (zsh) ---
+if [[ -o interactive ]] && [[ -z "$SHELL7_SHELL_INTEGRATION" ]]; then
+  export SHELL7_SHELL_INTEGRATION=1
 
   # Tell the app where this shell keeps its history. $HISTFILE is set by the
   # rc file just run and is never exported, so the history menu, which reads
   # the file directly, would otherwise only know the default ~/.zsh_history.
   # One line per distinct path, written once.
-  if [[ -n "$HISTFILE" && "$HISTFILE" == /* && -n "$TTY7_CONFIG_DIR" ]]; then
-    __tty7_hf_list="$TTY7_CONFIG_DIR/shell-histfiles"
-    __tty7_hf_known=
-    [[ -r "$__tty7_hf_list" ]] && __tty7_hf_known="$(<"$__tty7_hf_list")"
-    if [[ $'\n'"$__tty7_hf_known"$'\n' != *$'\n'"$HISTFILE"$'\n'* ]]; then
-      builtin printf '%s\n' "$HISTFILE" >> "$__tty7_hf_list" 2>/dev/null
+  if [[ -n "$HISTFILE" && "$HISTFILE" == /* && -n "$SHELL7_CONFIG_DIR" ]]; then
+    __shell7_hf_list="$SHELL7_CONFIG_DIR/shell-histfiles"
+    __shell7_hf_known=
+    [[ -r "$__shell7_hf_list" ]] && __shell7_hf_known="$(<"$__shell7_hf_list")"
+    if [[ $'\n'"$__shell7_hf_known"$'\n' != *$'\n'"$HISTFILE"$'\n'* ]]; then
+      builtin printf '%s\n' "$HISTFILE" >> "$__shell7_hf_list" 2>/dev/null
     fi
-    unset __tty7_hf_list __tty7_hf_known
+    unset __shell7_hf_list __shell7_hf_known
   fi
 
   # Per-pane history, when the app asked for it. This runs after the user's
@@ -28,22 +28,22 @@ if [[ -o interactive ]] && [[ -z "$TTY7_SHELL_INTEGRATION" ]]; then
   # pane adds, and is what goes home when it closes — and only then repoint.
   # zsh loads the history file after .zshrc, so the switch lands before the
   # first line is read.
-  if [[ -n "$TTY7_HISTFILE" ]]; then
-    if [[ ! -e "$TTY7_HISTFILE" ]]; then
+  if [[ -n "$SHELL7_HISTFILE" ]]; then
+    if [[ ! -e "$SHELL7_HISTFILE" ]]; then
       # The origin is recorded even when there is nothing to copy from it yet:
       # a first-ever shell has no history file, and it is exactly that user
       # whose commands would otherwise have nowhere to go when the pane closes.
       if [[ -n "$HISTFILE" ]]; then
-        builtin printf '%s\n' "$HISTFILE" > "$TTY7_HISTFILE.origin" 2>/dev/null
+        builtin printf '%s\n' "$HISTFILE" > "$SHELL7_HISTFILE.origin" 2>/dev/null
         if [[ -r "$HISTFILE" ]]; then
-          command tail -n 5000 "$HISTFILE" > "$TTY7_HISTFILE" 2>/dev/null
+          command tail -n 5000 "$HISTFILE" > "$SHELL7_HISTFILE" 2>/dev/null
         fi
       fi
-      [[ -e "$TTY7_HISTFILE" ]] || : > "$TTY7_HISTFILE" 2>/dev/null
-      command wc -c < "$TTY7_HISTFILE" 2>/dev/null | command tr -d ' \n' \
-        > "$TTY7_HISTFILE.seed" 2>/dev/null
+      [[ -e "$SHELL7_HISTFILE" ]] || : > "$SHELL7_HISTFILE" 2>/dev/null
+      command wc -c < "$SHELL7_HISTFILE" 2>/dev/null | command tr -d ' \n' \
+        > "$SHELL7_HISTFILE.seed" 2>/dev/null
     fi
-    HISTFILE="$TTY7_HISTFILE"
+    HISTFILE="$SHELL7_HISTFILE"
     # The exit rewrite keeps at most SAVEHIST entries, from a memory capped at
     # HISTSIZE. Smaller than the seed, that rewrite leaves the pane's file
     # shorter than its own seed mark — which the merge on close reads as "the
@@ -57,17 +57,17 @@ if [[ -o interactive ]] && [[ -z "$TTY7_SHELL_INTEGRATION" ]]; then
     fi
   fi
 
-  __tty7_osc() { builtin printf '\e]%s\a' "$1"; }
+  __shell7_osc() { builtin printf '\e]%s\a' "$1"; }
 
   # Vi mode links the `main` keymap to `viins` (`bindkey -A viins main`);
   # emacs mode links it to `emacs`. The link survives plugins like
   # zsh-vi-mode that rebind `^[` to their own widgets, so it beats sniffing
   # the Esc widget name.
-  __tty7_report_edit_mode() {
+  __shell7_report_edit_mode() {
     if [[ "$(builtin bindkey -lL main)" == *viins* ]]; then
-      __tty7_osc "133;V;1"
+      __shell7_osc "133;V;1"
     else
-      __tty7_osc "133;V;0"
+      __shell7_osc "133;V;0"
     fi
   }
 
@@ -75,29 +75,29 @@ if [[ -o interactive ]] && [[ -z "$TTY7_SHELL_INTEGRATION" ]]; then
   # opening new tabs / splits in the same place). The daemon percent-DECODES the
   # payload (OSC 7 carries a file: URI), so a literal `%` in the path must be
   # escaped as %25 or a dir like `/tmp/a%20b` would decode to `/tmp/a b`.
-  __tty7_report_cwd() { builtin printf '\e]7;file://%s%s\a' "${HOST:-localhost}" "${PWD//\%/%25}"; }
+  __shell7_report_cwd() { builtin printf '\e]7;file://%s%s\a' "${HOST:-localhost}" "${PWD//\%/%25}"; }
 
   # D (command finished + its exit code) gets its own hook, *prepended* to
-  # precmd_functions rather than bundled into __tty7_precmd below: the app only
+  # precmd_functions rather than bundled into __shell7_precmd below: the app only
   # switches back to prompt-editing when D arrives, so every hook that runs
   # before it is a window where keystrokes go raw to the PTY, get kernel-echoed
   # into the grid, and bait zsh's PROMPT_SP into leaving a stray `char + %` line.
   # The user's precmd chain (git-status prompts, conda, …) can take hundreds of
   # ms — D must not wait for it.
-  __tty7_precmd_d() {
+  __shell7_precmd_d() {
     local ret=$?
-    if [[ -n "$__tty7_cmd_active" ]]; then
-      __tty7_osc "133;D;$ret"
-      unset __tty7_cmd_active
+    if [[ -n "$__shell7_cmd_active" ]]; then
+      __shell7_osc "133;D;$ret"
+      unset __shell7_cmd_active
     fi
   }
 
   # The rest of the prompt bookkeeping runs right before the prompt is drawn,
   # *after* the user's hooks: report cwd, then open a fresh prompt (A).
-  __tty7_precmd() {
-    __tty7_report_cwd
-    __tty7_report_edit_mode
-    __tty7_osc "133;A"
+  __shell7_precmd() {
+    __shell7_report_cwd
+    __shell7_report_edit_mode
+    __shell7_osc "133;A"
     # Prompt-end marker (B): emitted at the very end of the prompt — exactly where
     # input begins — by living in PS1 (wrapped in %{...%} so zsh excludes it from
     # prompt width). We (re)append it here in precmd rather than once at load,
@@ -113,8 +113,8 @@ if [[ -o interactive ]] && [[ -z "$TTY7_SHELL_INTEGRATION" ]]; then
   # prompt (no command yet) doesn't emit a bogus D. The C mark carries the
   # submitted line ($1), truncated and with the bytes that would break OSC
   # framing or the daemon's percent-decode escaped (% ESC BEL CR NL).
-  __tty7_preexec() {
-    __tty7_cmd_active=1
+  __shell7_preexec() {
+    __shell7_cmd_active=1
     local cmd=$1
     cmd=${cmd[1,512]}
     cmd=${cmd//\%/%25}
@@ -122,18 +122,18 @@ if [[ -o interactive ]] && [[ -z "$TTY7_SHELL_INTEGRATION" ]]; then
     cmd=${cmd//$'\a'/%07}
     cmd=${cmd//$'\r'/%0D}
     cmd=${cmd//$'\n'/%0A}
-    __tty7_osc "133;C;$cmd"
+    __shell7_osc "133;C;$cmd"
   }
 
   autoload -Uz add-zsh-hook
-  add-zsh-hook precmd __tty7_precmd
-  add-zsh-hook preexec __tty7_preexec
+  add-zsh-hook precmd __shell7_precmd
+  add-zsh-hook preexec __shell7_preexec
   # add-zsh-hook can only append, and the user's hooks are all registered by now
   # (their .zshrc ran before this file) — prepend the D emitter by hand so it's
   # the first thing to run when a command exits. Users who define a classic
   # `precmd()` function still get ahead of us (zsh calls it before the array);
   # that's out of reach without wrapping their function.
-  precmd_functions=(__tty7_precmd_d $precmd_functions)
+  precmd_functions=(__shell7_precmd_d $precmd_functions)
 
   # Startup kept ZDOTDIR aimed at our throwaway redirector dir so zsh read every
   # one of our startup files. Now they've all run, point it back at the user's
@@ -141,42 +141,42 @@ if [[ -o interactive ]] && [[ -z "$TTY7_SHELL_INTEGRATION" ]]; then
   # ${ZDOTDIR:-$HOME} *at runtime* (compinit's .zcompdump, lazily-compiled plugin
   # caches) — and a nested plain `zsh` — must land in the user's dir, not our
   # empty temp one. One-shot: fires on the first precmd, then removes itself.
-  __tty7_restore_zdotdir() {
-    ZDOTDIR=${TTY7_USER_ZDOTDIR:-$HOME}
-    add-zsh-hook -d precmd __tty7_restore_zdotdir
-    unfunction __tty7_restore_zdotdir
+  __shell7_restore_zdotdir() {
+    ZDOTDIR=${SHELL7_USER_ZDOTDIR:-$HOME}
+    add-zsh-hook -d precmd __shell7_restore_zdotdir
+    unfunction __shell7_restore_zdotdir
   }
-  add-zsh-hook precmd __tty7_restore_zdotdir
+  add-zsh-hook precmd __shell7_restore_zdotdir
 fi
-# --- end tty7 shell integration ---
+# --- end 7shell shell integration ---
 "#;
 
 const FISH_INTEGRATION: &str = r#"
-# --- tty7 shell integration (fish) ---
+# --- 7shell shell integration (fish) ---
 # Guard on *emptiness* (`test -z`), not definedness (`set -q`): `setup()` resets the
 # sentinel to an empty-but-exported "" at each spawn boundary, and fish reports an
 # empty exported var as *set*, so `not set -q` would skip the install on every fish
 # launch (OSC 133 never arms). `-z` matches the zsh/bash guards and the empty reset —
 # it installs once for a fresh top-level shell while an inherited `1` still blocks it.
-if status is-interactive; and test -z "$TTY7_SHELL_INTEGRATION"
-  set -gx TTY7_SHELL_INTEGRATION 1
+if status is-interactive; and test -z "$SHELL7_SHELL_INTEGRATION"
+  set -gx SHELL7_SHELL_INTEGRATION 1
 
-  function __tty7_osc
+  function __shell7_osc
     printf '\e]%s\a' $argv[1]
   end
 
-  function __tty7_report_edit_mode
+  function __shell7_report_edit_mode
     switch $fish_key_bindings
       case '*vi*'
-        __tty7_osc "133;V;1"
+        __shell7_osc "133;V;1"
       case '*'
-        __tty7_osc "133;V;0"
+        __shell7_osc "133;V;0"
     end
   end
 
   # The daemon percent-decodes the OSC 7 payload; escape literal `%` as %25 so
   # a path like /tmp/a%20b round-trips instead of decoding to /tmp/a b.
-  function __tty7_report_cwd
+  function __shell7_report_cwd
     printf '\e]7;file://%s%s\a' (hostname) (string replace --all '%' '%25' -- $PWD)
   end
 
@@ -186,74 +186,74 @@ if status is-interactive; and test -z "$TTY7_SHELL_INTEGRATION"
   # command substitution splits output on newlines, so a multi-line command
   # arrives as a list; the final `string join` re-joins it with the escaped
   # newline. `%` must be escaped first (the other escapes introduce `%`).
-  function __tty7_preexec --on-event fish_preexec
-    set -g __tty7_cmd_active 1
+  function __shell7_preexec --on-event fish_preexec
+    set -g __shell7_cmd_active 1
     set -l cmd (string sub -l 512 -- $argv[1] | string replace -a '%' '%25' | string replace -a \e '%1B' | string replace -a \a '%07' | string replace -a \r '%0D' | string join '%0A')
-    __tty7_osc "133;C;$cmd"
+    __shell7_osc "133;C;$cmd"
   end
 
   # Runs on the fish_prompt *event*, which fires before fish calls the
   # fish_prompt *function* to render the prompt text — i.e. exactly where A
   # (prompt start) belongs.
-  function __tty7_precmd --on-event fish_prompt
+  function __shell7_precmd --on-event fish_prompt
     set -l ret $status
-    if set -q __tty7_cmd_active
-      __tty7_osc "133;D;$ret"
-      set -e __tty7_cmd_active
+    if set -q __shell7_cmd_active
+      __shell7_osc "133;D;$ret"
+      set -e __shell7_cmd_active
     end
-    __tty7_report_cwd
-    __tty7_report_edit_mode
-    __tty7_osc "133;A"
+    __shell7_report_cwd
+    __shell7_report_edit_mode
+    __shell7_osc "133;A"
   end
 
-  functions -c fish_prompt __tty7_original_fish_prompt
+  functions -c fish_prompt __shell7_original_fish_prompt
   function fish_prompt
-    __tty7_original_fish_prompt
-    __tty7_osc "133;B"
+    __shell7_original_fish_prompt
+    __shell7_osc "133;B"
   end
 end
-# --- end tty7 shell integration ---
+# --- end 7shell shell integration ---
 "#;
 
 const BASH_INTEGRATION: &str = r#"
-# --- tty7 shell integration (bash) ---
-if [[ $- == *i* ]] && [[ -z "$TTY7_SHELL_INTEGRATION" ]]; then
-  export TTY7_SHELL_INTEGRATION=1
+# --- 7shell shell integration (bash) ---
+if [[ $- == *i* ]] && [[ -z "$SHELL7_SHELL_INTEGRATION" ]]; then
+  export SHELL7_SHELL_INTEGRATION=1
 
   # Tell the app where this shell keeps its history. $HISTFILE is set by the
   # rc file just run and is never exported, so the history menu, which reads
   # the file directly, would otherwise only know the default ~/.bash_history.
   # One line per distinct path, written once.
-  if [[ -n "$HISTFILE" && "$HISTFILE" == /* && -n "$TTY7_CONFIG_DIR" ]]; then
-    __tty7_hf_list="$TTY7_CONFIG_DIR/shell-histfiles"
-    __tty7_hf_known=
-    [[ -r "$__tty7_hf_list" ]] && __tty7_hf_known="$(<"$__tty7_hf_list")"
-    if [[ $'\n'"$__tty7_hf_known"$'\n' != *$'\n'"$HISTFILE"$'\n'* ]]; then
-      builtin printf '%s\n' "$HISTFILE" >> "$__tty7_hf_list" 2>/dev/null
+  if [[ -n "$HISTFILE" && "$HISTFILE" == /* && -n "$SHELL7_CONFIG_DIR" ]]; then
+    __shell7_hf_list="$SHELL7_CONFIG_DIR/shell-histfiles"
+    __shell7_hf_known=
+    [[ -r "$__shell7_hf_list" ]] && __shell7_hf_known="$(<"$__shell7_hf_list")"
+    if [[ $'\n'"$__shell7_hf_known"$'\n' != *$'\n'"$HISTFILE"$'\n'* ]]; then
+      builtin printf '%s\n' "$HISTFILE" >> "$__shell7_hf_list" 2>/dev/null
     fi
-    unset __tty7_hf_list __tty7_hf_known
+    unset __shell7_hf_list __shell7_hf_known
   fi
 
   # Per-pane history — see the zsh block for why this can only be done here,
   # after the user's rc has decided where their history lives. bash loads the
   # file after the startup files too, so repointing here still precedes the
   # load.
-  if [[ -n "$TTY7_HISTFILE" ]]; then
-    if [[ ! -e "$TTY7_HISTFILE" ]]; then
+  if [[ -n "$SHELL7_HISTFILE" ]]; then
+    if [[ ! -e "$SHELL7_HISTFILE" ]]; then
       # The origin is recorded even when there is nothing to copy from it yet:
       # a first-ever shell has no history file, and it is exactly that user
       # whose commands would otherwise have nowhere to go when the pane closes.
       if [[ -n "$HISTFILE" ]]; then
-        builtin printf '%s\n' "$HISTFILE" > "$TTY7_HISTFILE.origin" 2>/dev/null
+        builtin printf '%s\n' "$HISTFILE" > "$SHELL7_HISTFILE.origin" 2>/dev/null
         if [[ -r "$HISTFILE" ]]; then
-          command tail -n 5000 "$HISTFILE" > "$TTY7_HISTFILE" 2>/dev/null
+          command tail -n 5000 "$HISTFILE" > "$SHELL7_HISTFILE" 2>/dev/null
         fi
       fi
-      [[ -e "$TTY7_HISTFILE" ]] || : > "$TTY7_HISTFILE" 2>/dev/null
-      command wc -c < "$TTY7_HISTFILE" 2>/dev/null | command tr -d ' \n' \
-        > "$TTY7_HISTFILE.seed" 2>/dev/null
+      [[ -e "$SHELL7_HISTFILE" ]] || : > "$SHELL7_HISTFILE" 2>/dev/null
+      command wc -c < "$SHELL7_HISTFILE" 2>/dev/null | command tr -d ' \n' \
+        > "$SHELL7_HISTFILE.seed" 2>/dev/null
     fi
-    HISTFILE="$TTY7_HISTFILE"
+    HISTFILE="$SHELL7_HISTFILE"
     # On exit bash rewrites the file from a memory capped at HISTSIZE, then
     # truncates it to HISTFILESIZE lines — both default to 500, which is
     # smaller than the seed. The result would be a file shorter than its own
@@ -269,15 +269,15 @@ if [[ $- == *i* ]] && [[ -z "$TTY7_SHELL_INTEGRATION" ]]; then
     fi
   fi
 
-  __tty7_osc() { builtin printf '\e]%s\a' "$1"; }
+  __shell7_osc() { builtin printf '\e]%s\a' "$1"; }
   # `bind -v` reports readline's actual editing mode; `[[ -o vi ]]` misses
   # vi mode configured only in ~/.inputrc (`set editing-mode vi` flips
   # readline without setting the shell option).
-  __tty7_report_edit_mode() {
+  __shell7_report_edit_mode() {
     if [[ "$(builtin bind -v 2>/dev/null)" == *"set editing-mode vi"* ]]; then
-      __tty7_osc "133;V;1"
+      __shell7_osc "133;V;1"
     else
-      __tty7_osc "133;V;0"
+      __shell7_osc "133;V;0"
     fi
   }
   # Escape literal `%` as %25 — the daemon percent-decodes the OSC 7 payload.
@@ -302,33 +302,33 @@ if [[ $- == *i* ]] && [[ -z "$TTY7_SHELL_INTEGRATION" ]]; then
   # per prompt (~6.8 ms under msys, vs ~0.3 ms for the plain `$PWD` path), which
   # is the price of a correct path and only paid by Git Bash panes.
   if [[ "$OSTYPE" == msys* || "$OSTYPE" == cygwin* ]]; then
-    __tty7_report_cwd() {
+    __shell7_report_cwd() {
       local d
       d="$(builtin pwd -W 2>/dev/null)" || return 0
       [[ "$d" == ?:* ]] || return 0
       builtin printf '\e]7;file://%s/%s\a' "${HOSTNAME:-localhost}" "${d//\%/%25}"
     }
   else
-    __tty7_report_cwd() { builtin printf '\e]7;file://%s%s\a' "${HOSTNAME:-localhost}" "${PWD//\%/%25}"; }
+    __shell7_report_cwd() { builtin printf '\e]7;file://%s%s\a' "${HOSTNAME:-localhost}" "${PWD//\%/%25}"; }
   fi
 
   # Own hook for D, prepended to precmd_functions (same rationale as the zsh
   # path): the app flips back to prompt-editing on D, so it must fire the
   # instant the command exits, not after the user's precmd functions.
-  __tty7_precmd_d() {
+  __shell7_precmd_d() {
     local ret=$?
-    if [[ -n "$__tty7_cmd_active" ]]; then
-      __tty7_osc "133;D;$ret"
-      unset __tty7_cmd_active
+    if [[ -n "$__shell7_cmd_active" ]]; then
+      __shell7_osc "133;D;$ret"
+      unset __shell7_cmd_active
     fi
     return $ret
   }
 
-  __tty7_precmd() {
+  __shell7_precmd() {
     local ret=$?
-    __tty7_report_cwd
-    __tty7_report_edit_mode
-    __tty7_osc "133;A"
+    __shell7_report_cwd
+    __shell7_report_edit_mode
+    __shell7_osc "133;A"
     # Prompt-end marker (B), wrapped in \[...\] so readline excludes it from the
     # prompt's on-screen width. Re-appended every precmd (like the zsh path)
     # since prompt frameworks that rebuild PS1 in their own precmd would
@@ -343,15 +343,15 @@ if [[ $- == *i* ]] && [[ -z "$TTY7_SHELL_INTEGRATION" ]]; then
 
   # The C mark carries the submitted line ($1, from bash-preexec), truncated
   # and escaped the same way as the zsh path.
-  __tty7_preexec() {
-    __tty7_cmd_active=1
+  __shell7_preexec() {
+    __shell7_cmd_active=1
     local cmd=${1:0:512}
     cmd=${cmd//\%/%25}
     cmd=${cmd//$'\e'/%1B}
     cmd=${cmd//$'\a'/%07}
     cmd=${cmd//$'\r'/%0D}
     cmd=${cmd//$'\n'/%0A}
-    __tty7_osc "133;C;$cmd"
+    __shell7_osc "133;C;$cmd"
   }
 
   if [[ -z "${bash_preexec_imported:-}" ]]; then
@@ -527,24 +527,24 @@ if [[ $- == *i* ]] && [[ -z "$TTY7_SHELL_INTEGRATION" ]]; then
 
   # D first (before any user precmds bash-preexec already knows about), the
   # prompt bookkeeping last — mirroring the zsh registration order.
-  precmd_functions=(__tty7_precmd_d "${precmd_functions[@]}")
-  precmd_functions+=(__tty7_precmd)
-  preexec_functions+=(__tty7_preexec)
+  precmd_functions=(__shell7_precmd_d "${precmd_functions[@]}")
+  precmd_functions+=(__shell7_precmd)
+  preexec_functions+=(__shell7_preexec)
 fi
-# --- end tty7 shell integration ---
+# --- end 7shell shell integration ---
 "#;
 
 const POWERSHELL_INTEGRATION: &str = r#"
-# --- tty7 shell integration (PowerShell) ---
-if (-not $env:TTY7_SHELL_INTEGRATION) {
-  $env:TTY7_SHELL_INTEGRATION = '1'
+# --- 7shell shell integration (PowerShell) ---
+if (-not $env:SHELL7_SHELL_INTEGRATION) {
+  $env:SHELL7_SHELL_INTEGRATION = '1'
 
-  $global:__Tty7Esc = [char]0x1b
-  $global:__Tty7Bel = [char]0x07
+  $global:__Shell7Esc = [char]0x1b
+  $global:__Shell7Bel = [char]0x07
   # Whatever prompt the user's profile settled on; we call through to it.
-  $global:__Tty7OrigPrompt = $function:prompt
+  $global:__Shell7OrigPrompt = $function:prompt
   # Gates the D marker so the first prompt (no command yet) emits no bogus exit.
-  $global:__Tty7CmdActive = $false
+  $global:__Shell7CmdActive = $false
 
   # Who and where, for the OSC 7 host and the OSC 0 title. Read through .NET
   # rather than the USERNAME / COMPUTERNAME / USERPROFILE environment variables:
@@ -553,21 +553,21 @@ if (-not $env:TTY7_SHELL_INTEGRATION) {
   # un-abbreviated path (issue #583). $HOME is PowerShell's own automatic
   # variable and is right on every platform. Resolved once — none of the three
   # changes within a session.
-  $global:__Tty7User = [Environment]::UserName
-  $global:__Tty7Host = [Environment]::MachineName
-  $global:__Tty7Home = if ($HOME) { $HOME.Replace('\', '/').TrimEnd('/') } else { '' }
+  $global:__Shell7User = [Environment]::UserName
+  $global:__Shell7Host = [Environment]::MachineName
+  $global:__Shell7Home = if ($HOME) { $HOME.Replace('\', '/').TrimEnd('/') } else { '' }
 
   function global:prompt {
     # $? first: an assignment sets $? to true, so read it before anything else.
     $ok = $?
     $lastExit = $LASTEXITCODE
 
-    if ($global:__Tty7CmdActive) {
-      $global:__Tty7CmdActive = $false
+    if ($global:__Shell7CmdActive) {
+      $global:__Shell7CmdActive = $false
       # $? is the reliable success signal; $LASTEXITCODE can be stale, so only
       # trust it when $? already says the command failed.
       $code = if ($ok) { 0 } elseif ($lastExit) { $lastExit } else { 1 }
-      Write-Host -NoNewline "$($global:__Tty7Esc)]133;D;$code$($global:__Tty7Bel)"
+      Write-Host -NoNewline "$($global:__Shell7Esc)]133;D;$code$($global:__Shell7Bel)"
     }
 
     # cwd + title, for real filesystem locations only.
@@ -580,7 +580,7 @@ if (-not $env:TTY7_SHELL_INTEGRATION) {
       # expects — while a POSIX path keeps its single slash instead of doubling it.
       $p = $fsPath.Replace('%', '%25').Replace('\', '/')
       if (-not $p.StartsWith('/')) { $p = '/' + $p }
-      Write-Host -NoNewline "$($global:__Tty7Esc)]7;file://$($global:__Tty7Host)$p$($global:__Tty7Bel)"
+      Write-Host -NoNewline "$($global:__Shell7Esc)]7;file://$($global:__Shell7Host)$p$($global:__Shell7Bel)"
 
       # OSC 0 window/tab title "user@host:dir". Neither a PowerShell profile nor
       # pwsh itself sets a useful title — on macOS pwsh emits an *empty* OSC 0 —
@@ -593,35 +593,35 @@ if (-not $env:TTY7_SHELL_INTEGRATION) {
       # `/Users/ann`, a bare StartsWith also swallows `/Users/annex`, retitling it
       # `~ex`.
       $titlePath = $fsPath.Replace('\', '/')
-      if ($global:__Tty7Home -and ($titlePath -eq $global:__Tty7Home -or
-          $titlePath.StartsWith($global:__Tty7Home + '/'))) {
-        $titlePath = '~' + $titlePath.Substring($global:__Tty7Home.Length)
+      if ($global:__Shell7Home -and ($titlePath -eq $global:__Shell7Home -or
+          $titlePath.StartsWith($global:__Shell7Home + '/'))) {
+        $titlePath = '~' + $titlePath.Substring($global:__Shell7Home.Length)
       }
-      Write-Host -NoNewline "$($global:__Tty7Esc)]0;$($global:__Tty7User)@$($global:__Tty7Host):$titlePath$($global:__Tty7Bel)"
+      Write-Host -NoNewline "$($global:__Shell7Esc)]0;$($global:__Shell7User)@$($global:__Shell7Host):$titlePath$($global:__Shell7Bel)"
     }
 
     # Restore the captured status so the user's own prompt sees the real result,
     # then re-restore $LASTEXITCODE afterwards in case the prompt clobbered it.
     $global:LASTEXITCODE = $lastExit
     if (-not $ok) { Write-Error '' -ErrorAction Ignore }
-    $base = & $global:__Tty7OrigPrompt
+    $base = & $global:__Shell7OrigPrompt
     if ($base -is [array]) { $base = $base -join [char]0x0a }
     $global:LASTEXITCODE = $lastExit
 
-    "$($global:__Tty7Esc)]133;A$($global:__Tty7Bel)$base$($global:__Tty7Esc)]133;B$($global:__Tty7Bel)"
+    "$($global:__Shell7Esc)]133;A$($global:__Shell7Bel)$base$($global:__Shell7Esc)]133;B$($global:__Shell7Bel)"
   }
 
   # C (command output begins): wrap PSReadLine's line reader. Force-load the
   # module first so the function exists even if the host hasn't imported it yet;
   # all best-effort (an empty Enter submits no command, so it arms nothing).
   Import-Module PSReadLine -ErrorAction SilentlyContinue
-  if ((Test-Path Function:\PSConsoleHostReadLine) -and -not $global:__Tty7ReadLineWrapped) {
-    $global:__Tty7ReadLineWrapped = $true
-    $global:__Tty7OrigReadLine = $function:global:PSConsoleHostReadLine
+  if ((Test-Path Function:\PSConsoleHostReadLine) -and -not $global:__Shell7ReadLineWrapped) {
+    $global:__Shell7ReadLineWrapped = $true
+    $global:__Shell7OrigReadLine = $function:global:PSConsoleHostReadLine
     function global:PSConsoleHostReadLine {
-      $line = & $global:__Tty7OrigReadLine
+      $line = & $global:__Shell7OrigReadLine
       if (-not [string]::IsNullOrWhiteSpace($line)) {
-        $global:__Tty7CmdActive = $true
+        $global:__Shell7CmdActive = $true
         # Carry the submitted line on the C mark (tty7 extension): the daemon
         # detects coding agents from it on Windows, where ConPTY exposes no
         # foreground process group to read an argv from. Truncated (detection
@@ -637,25 +637,25 @@ if (-not $env:TTY7_SHELL_INTEGRATION) {
         }
         try {
           $cmd = [Uri]::EscapeDataString($cmd)
-          Write-Host -NoNewline "$($global:__Tty7Esc)]133;C;$cmd$($global:__Tty7Bel)"
+          Write-Host -NoNewline "$($global:__Shell7Esc)]133;C;$cmd$($global:__Shell7Bel)"
         } catch {
-          Write-Host -NoNewline "$($global:__Tty7Esc)]133;C$($global:__Tty7Bel)"
+          Write-Host -NoNewline "$($global:__Shell7Esc)]133;C$($global:__Shell7Bel)"
         }
       }
       $line
     }
   }
 }
-# --- end tty7 shell integration ---
+# --- end 7shell shell integration ---
 "#;
 
 const NUSHELL_INTEGRATION: &str = r#"
-# --- tty7 shell integration (nushell) ---
+# --- 7shell shell integration (nushell) ---
 # Guard on emptiness (`== ""`), not mere definedness, exactly like the other
 # shells: setup() resets the sentinel to an empty-but-exported value at each
 # spawn boundary, and a nested `nu` inherits the set `1` without re-installing.
-if (($env.TTY7_SHELL_INTEGRATION? | default "") == "") {
-  $env.TTY7_SHELL_INTEGRATION = "1"
+if (($env.SHELL7_SHELL_INTEGRATION? | default "") == "") {
+  $env.SHELL7_SHELL_INTEGRATION = "1"
 
   # tty7 restores the user's own config.nu at this placeholder — `source` is
   # evaluated at parse time, so the wrapper can only name a file that provably
@@ -664,7 +664,7 @@ if (($env.TTY7_SHELL_INTEGRATION? | default "") == "") {
   # line when there is no config.nu. The order is load-bearing: a config.nu
   # conventionally ends with a wholesale `$env.config = {...}` that would
   # clobber every hook added below, so the hooks must come after it.
-  __TTY7_SOURCE_USER_CONFIG__
+  __SHELL7_SOURCE_USER_CONFIG__
 
   # Hooks live in `$env.config.hooks` as lists. Ensure the skeleton exists
   # before appending to it — a minimal config, or none at all, leaves it
@@ -677,10 +677,10 @@ if (($env.TTY7_SHELL_INTEGRATION? | default "") == "") {
     # OSC 133 prompt-start (A) and the previous command's exit (D). D is gated
     # on a flag the pre_execution hook arms, so the very first prompt emits no
     # bogus exit status — the same rule every other integration follows.
-    let __tty7_osc = {|__tty7_payload| print -n $"(ansi osc)($__tty7_payload)(char bel)" }
-    if ($env.__tty7_cmd_active? | default false) {
-      hide-env __tty7_cmd_active
-      do $__tty7_osc $"133;D;($env.LAST_EXIT_CODE? | default 0)"
+    let __shell7_osc = {|__shell7_payload| print -n $"(ansi osc)($__shell7_payload)(char bel)" }
+    if ($env.__shell7_cmd_active? | default false) {
+      hide-env __shell7_cmd_active
+      do $__shell7_osc $"133;D;($env.LAST_EXIT_CODE? | default 0)"
     }
     # OSC 7 cwd, so the daemon tracks the pane's directory across `cd`. The
     # payload is percent-decoded on the daemon side, so a literal `%` must be
@@ -688,21 +688,21 @@ if (($env.TTY7_SHELL_INTEGRATION? | default "") == "") {
     # makes `C:/…` an absolute URI path (`/C:/…`). Backslashes are separators
     # only on Windows — a Unix path may legally contain one, so that
     # translation is gated on the platform the way nu's own OSC 7 gates it.
-    let __tty7_path = if (($nu.os-info.name? | default '') == 'windows') {
+    let __shell7_path = if (($nu.os-info.name? | default '') == 'windows') {
       ($env.PWD | str replace -a '\' '/' | str replace -a '%' '%25')
     } else {
       ($env.PWD | str replace -a '%' '%25')
     }
-    let __tty7_path = if ($__tty7_path | str starts-with '/') { $__tty7_path } else { '/' + $__tty7_path }
-    do $__tty7_osc $"7;file://($env.COMPUTERNAME? | default 'localhost')($__tty7_path)"
-    do $__tty7_osc "133;A"
+    let __shell7_path = if ($__shell7_path | str starts-with '/') { $__shell7_path } else { '/' + $__shell7_path }
+    do $__shell7_osc $"7;file://($env.COMPUTERNAME? | default 'localhost')($__shell7_path)"
+    do $__shell7_osc "133;A"
   })
 
   # OSC 133 command-output-begins (C) plus the flag that gates the D report.
   # Nushell's pre_execution hook receives no command text, so C carries no
   # payload — the daemon still flips to "command running" on the bare mark.
   $env.config.hooks.pre_execution = ($env.config.hooks.pre_execution | default [] | append {||
-    $env.__tty7_cmd_active = true
+    $env.__shell7_cmd_active = true
     print -n $"(ansi osc)133;C(char bel)"
   })
 
@@ -712,33 +712,33 @@ if (($env.TTY7_SHELL_INTEGRATION? | default "") == "") {
   # the built-in default prompt's to render (recent Nushells draw it and their
   # own B mark themselves), and replacing it here would erase the glyph.
   if ((($env.config.prompt_indicator? | default null) | describe) != 'nothing') {
-    let __tty7_orig_indicator = $env.config.prompt_indicator
+    let __shell7_orig_indicator = $env.config.prompt_indicator
     $env.config.prompt_indicator = {||
-      let __tty7_ind = match ($__tty7_orig_indicator | describe) {
-        'closure' => (do $__tty7_orig_indicator)
-        _ => $__tty7_orig_indicator
+      let __shell7_ind = match ($__shell7_orig_indicator | describe) {
+        'closure' => (do $__shell7_orig_indicator)
+        _ => $__shell7_orig_indicator
       }
-      $"($__tty7_ind)(ansi osc)133;B(char bel)"
+      $"($__shell7_ind)(ansi osc)133;B(char bel)"
     }
   }
 }
-# --- end tty7 shell integration ---
+# --- end 7shell shell integration ---
 "#;
 
 fn zsh_redirectors() -> [(&'static str, String); 4] {
     let redirect = |name: &str, tail: &str| {
         format!(
-            "__tty7_ztmp=$ZDOTDIR\n\
-             if [[ -n \"$TTY7_USER_ZDOTDIR\" ]]; then ZDOTDIR=$TTY7_USER_ZDOTDIR; else unset ZDOTDIR; fi\n\
+            "__shell7_ztmp=$ZDOTDIR\n\
+             if [[ -n \"$SHELL7_USER_ZDOTDIR\" ]]; then ZDOTDIR=$SHELL7_USER_ZDOTDIR; else unset ZDOTDIR; fi\n\
              [[ -f \"${{ZDOTDIR:-$HOME}}/{name}\" ]] && source \"${{ZDOTDIR:-$HOME}}/{name}\"\n\
-             {tail}ZDOTDIR=$__tty7_ztmp\n\
-             unset __tty7_ztmp\n"
+             {tail}ZDOTDIR=$__shell7_ztmp\n\
+             unset __shell7_ztmp\n"
         )
     };
     [
         (
             ".zshenv",
-            redirect(".zshenv", "export TTY7_USER_ZDOTDIR=${ZDOTDIR:-$HOME}\n"),
+            redirect(".zshenv", "export SHELL7_USER_ZDOTDIR=${ZDOTDIR:-$HOME}\n"),
         ),
         (".zprofile", redirect(".zprofile", "")),
         (
@@ -756,7 +756,7 @@ pub struct Injection {
     pub dir: Option<PathBuf>,
 }
 
-const ZDOTDIR_PREFIX: &str = "tty7-zdotdir-";
+const ZDOTDIR_PREFIX: &str = "7shell-zdotdir-";
 
 pub(crate) fn is_our_zdotdir(path: &str) -> bool {
     Path::new(path)
@@ -766,7 +766,7 @@ pub(crate) fn is_our_zdotdir(path: &str) -> bool {
 }
 
 fn real_user_zdotdir() -> Option<String> {
-    if let Ok(z) = std::env::var("TTY7_USER_ZDOTDIR")
+    if let Ok(z) = std::env::var("SHELL7_USER_ZDOTDIR")
         && !z.is_empty()
     {
         return Some(z);
@@ -870,7 +870,7 @@ fn setup_zsh() -> Option<Injection> {
 
     let mut env = HashMap::new();
     if let Some(user_zdotdir) = real_user_zdotdir() {
-        env.insert("TTY7_USER_ZDOTDIR".to_string(), user_zdotdir);
+        env.insert("SHELL7_USER_ZDOTDIR".to_string(), user_zdotdir);
     }
     env.insert("ZDOTDIR".to_string(), dir.to_string_lossy().into_owned());
 
@@ -921,7 +921,7 @@ fn setup_nushell() -> Option<Injection> {
 /// Split from `setup_nushell` so a test can drive the whole wrapper against a
 /// config.nu of its own without writing into the real one.
 fn setup_nushell_with(user_config: Option<&Path>) -> Option<Injection> {
-    let dir = throwaway_dir("tty7-nu-")?;
+    let dir = throwaway_dir("7shell-nu-")?;
     let config = dir.join("config.nu");
     std::fs::write(&config, nushell_config_script_with(user_config)).ok()?;
 
@@ -946,7 +946,7 @@ fn nushell_config_script_with(user_config: Option<&Path>) -> String {
         Some(path) => format!("source {}", nu_string_literal(&path.to_string_lossy())),
         None => "# no user config.nu to restore".to_string(),
     };
-    NUSHELL_INTEGRATION.replace("__TTY7_SOURCE_USER_CONFIG__", &source)
+    NUSHELL_INTEGRATION.replace("__SHELL7_SOURCE_USER_CONFIG__", &source)
 }
 
 /// Where nu would load its config.nu from. Only a file that exists comes
@@ -1074,9 +1074,9 @@ fn bash_rcfile() -> String {
 # `~` is already expanded to $HOME by the time the wrapper sees $1, so matching
 # on the trailing path component covers `. ~/.bashrc`, `source "$HOME/.bashrc"`
 # and a spelled-out absolute path alike.
-__tty7_bashrc=0
-source() {{ case "${{1-}}" in */.bashrc|.bashrc) __tty7_bashrc=1;; esac; builtin source "$@"; }}
-.() {{ case "${{1-}}" in */.bashrc|.bashrc) __tty7_bashrc=1;; esac; builtin . "$@"; }}
+__shell7_bashrc=0
+source() {{ case "${{1-}}" in */.bashrc|.bashrc) __shell7_bashrc=1;; esac; builtin source "$@"; }}
+.() {{ case "${{1-}}" in */.bashrc|.bashrc) __shell7_bashrc=1;; esac; builtin . "$@"; }}
 if [[ -f /etc/profile ]]; then source /etc/profile; fi
 if [[ -f ~/.bash_profile ]]; then
   source ~/.bash_profile
@@ -1086,8 +1086,8 @@ elif [[ -f ~/.profile ]]; then
   source ~/.profile
 fi
 unset -f source .
-if [[ $__tty7_bashrc == 0 && -f ~/.bashrc ]]; then source ~/.bashrc; fi
-unset __tty7_bashrc
+if [[ $__shell7_bashrc == 0 && -f ~/.bashrc ]]; then source ~/.bashrc; fi
+unset __shell7_bashrc
 {BASH_INTEGRATION}"#
     )
 }
@@ -1102,7 +1102,7 @@ fn bash_path(path: &Path) -> String {
 }
 
 fn setup_bash() -> Option<Injection> {
-    let dir = throwaway_dir("tty7-bashrc-")?;
+    let dir = throwaway_dir("7shell-bashrc-")?;
     let rcfile = dir.join("bashrc");
     std::fs::write(&rcfile, bash_rcfile()).ok()?;
 
@@ -1114,7 +1114,7 @@ fn setup_bash() -> Option<Injection> {
     })
 }
 
-const WSL_RCFILE_ENV: &str = "TTY7_RC";
+const WSL_RCFILE_ENV: &str = "SHELL7_RC";
 
 /// Where the zsh redirectors landed, in the Windows spelling `WSLENV`'s `/p`
 /// translates for the distro.
@@ -1123,7 +1123,7 @@ const WSL_RCFILE_ENV: &str = "TTY7_RC";
 /// pane, and a bash or fish distro that found a `ZDOTDIR` in its environment
 /// would carry it into any `zsh` started inside it. The bootstrap decides
 /// whether this becomes `ZDOTDIR`, and it only decides that for a zsh distro.
-const WSL_ZDOTDIR_ENV: &str = "TTY7_ZDOTDIR";
+const WSL_ZDOTDIR_ENV: &str = "SHELL7_ZDOTDIR";
 
 /// POSIX single-quoting, for a body some other shell has to re-parse.
 fn shell_quote(s: &str) -> String {
@@ -1157,10 +1157,10 @@ fn wsl_exec_script() -> String {
     format!(
         concat!(
             r#"case "${{SHELL:-}}" in "#,
-            r#"*/bash) [ -r "${{TTY7_RC:-}}" ] && exec "$SHELL" --rcfile "$TTY7_RC" -i; "#,
+            r#"*/bash) [ -r "${{SHELL7_RC:-}}" ] && exec "$SHELL" --rcfile "$SHELL7_RC" -i; "#,
             r#"exec "$SHELL" -l ;; "#,
-            r#"*/zsh) [ -n "${{TTY7_ZDOTDIR:-}}" ] && [ -r "$TTY7_ZDOTDIR/.zshrc" ] "#,
-            r#"&& export ZDOTDIR="$TTY7_ZDOTDIR"; exec "$SHELL" -l ;; "#,
+            r#"*/zsh) [ -n "${{SHELL7_ZDOTDIR:-}}" ] && [ -r "$SHELL7_ZDOTDIR/.zshrc" ] "#,
+            r#"&& export ZDOTDIR="$SHELL7_ZDOTDIR"; exec "$SHELL" -l ;; "#,
             r#"*/fish) exec "$SHELL" -C {} -l ;; "#,
             r#"*) exec "${{SHELL:-/bin/sh}}" -l ;; "#,
             "esac"
@@ -1176,7 +1176,7 @@ fn wsl_exec_script() -> String {
 /// and tested on every platform; what stays behind the `#[cfg(windows)]` is the
 /// argv and a call to this.
 ///
-/// `TTY7_USER_ZDOTDIR` is conspicuously absent, and that is the point.
+/// `SHELL7_USER_ZDOTDIR` is conspicuously absent, and that is the point.
 /// `real_user_zdotdir` answers from this process's own environment, and this
 /// process is on the Windows side of the boundary — the `ZDOTDIR` the user
 /// actually set lives inside the distro and is a Linux path nothing out here
@@ -1227,7 +1227,7 @@ fn wsl_zdotdir(dir: &Path) -> Option<String> {
 #[cfg(windows)]
 fn setup_wsl(args: &[String]) -> Option<Injection> {
     let distro = wsl_distro(args);
-    let dir = throwaway_dir("tty7-wslrc-")?;
+    let dir = throwaway_dir("7shell-wslrc-")?;
     let env = wsl_integration_env(&dir, std::env::var("WSLENV").ok().as_deref())?;
 
     let mut argv: Vec<String> = Vec::new();
@@ -1295,7 +1295,7 @@ pub fn setup(program: Option<&str>, args: &[String], has_custom_args: bool) -> O
 
     injection
         .env
-        .insert("TTY7_SHELL_INTEGRATION".to_string(), String::new());
+        .insert("SHELL7_SHELL_INTEGRATION".to_string(), String::new());
 
     Some(injection)
 }
@@ -1313,7 +1313,7 @@ pub mod remote {
     /// words all of them read without complaint, and each answers differently:
     ///
     /// - a POSIX shell (and fish) prints the marker, `$SHELL`, and the two
-    ///   `__tty7_ps*=` keys with nothing after the `=` (fish drops the word
+    ///   `__shell7_ps*=` keys with nothing after the `=` (fish drops the word
     ///   outright and prints an empty line);
     /// - PowerShell has no `$SHELL` variable, so that `echo` prints nothing,
     ///   and fills the keys from its own automatic variables — the edition
@@ -1329,16 +1329,16 @@ pub mod remote {
     /// running any of it, so one construct it rejects would cost the answer
     /// it does give. `key=$VAR` expands in every dialect that expands at all
     /// (PowerShell's argument mode included), the `=` ending the key.
-    pub const PROBE_COMMAND: &str = "echo __tty7_shell; echo $SHELL; \
-         echo __tty7_psedition=$PSEdition; echo __tty7_pshome=$PSHOME";
+    pub const PROBE_COMMAND: &str = "echo __shell7_shell; echo $SHELL; \
+         echo __shell7_psedition=$PSEdition; echo __shell7_pshome=$PSHOME";
 
-    const PROBE_MARKER: &str = "__tty7_shell";
+    const PROBE_MARKER: &str = "__shell7_shell";
 
-    const PS_EDITION_KEY: &str = "__tty7_psedition=";
+    const PS_EDITION_KEY: &str = "__shell7_psedition=";
 
-    const PS_HOME_KEY: &str = "__tty7_pshome=";
+    const PS_HOME_KEY: &str = "__shell7_pshome=";
 
-    const HEREDOC: &str = "__TTY7_RC_EOF__";
+    const HEREDOC: &str = "__SHELL7_RC_EOF__";
 
     /// The longest bootstrap sent to a PowerShell host. Windows caps a
     /// process command line at 32,767 UTF-16 units, and the bootstrap rides
@@ -1612,15 +1612,15 @@ pub mod remote {
 
     fn write_file(out: &mut String, name: &str, body: &str) {
         out.push_str(&format!(
-            "command cat > \"$__tty7_d/{name}\" <<'{HEREDOC}'\n{}\n{HEREDOC}\n",
+            "command cat > \"$__shell7_d/{name}\" <<'{HEREDOC}'\n{}\n{HEREDOC}\n",
             body.trim_end_matches('\n')
         ));
     }
 
     fn zsh_bootstrap(shell_path: &str) -> String {
         let mut out = String::new();
-        out.push_str("__tty7_d=${TMPDIR:-/tmp}/tty7-zdotdir-$$\n");
-        out.push_str("command mkdir -p \"$__tty7_d\" 2>/dev/null\n");
+        out.push_str("__shell7_d=${TMPDIR:-/tmp}/7shell-zdotdir-$$\n");
+        out.push_str("command mkdir -p \"$__shell7_d\" 2>/dev/null\n");
 
         let mut guard = String::new();
         for (name, contents) in zsh_redirectors() {
@@ -1630,10 +1630,10 @@ pub mod remote {
                 contents
             };
             write_file(&mut out, name, &body);
-            guard.push_str(&format!("[ -s \"$__tty7_d/{name}\" ] && "));
+            guard.push_str(&format!("[ -s \"$__shell7_d/{name}\" ] && "));
         }
         out.push_str(&format!(
-            "{guard}export ZDOTDIR=\"$__tty7_d\" TTY7_RM_DIR=\"$__tty7_d\"\n"
+            "{guard}export ZDOTDIR=\"$__shell7_d\" SHELL7_RM_DIR=\"$__shell7_d\"\n"
         ));
         out.push_str(&format!("exec {} -l\n", shell_quote(shell_path)));
         out
@@ -1642,16 +1642,18 @@ pub mod remote {
     fn bash_bootstrap(shell_path: &str) -> String {
         let quoted = shell_quote(shell_path);
         let mut out = String::new();
-        out.push_str("__tty7_d=${TMPDIR:-/tmp}/tty7-bashrc-$$\n");
-        out.push_str("command mkdir -p \"$__tty7_d\" 2>/dev/null\n");
+        out.push_str("__shell7_d=${TMPDIR:-/tmp}/7shell-bashrc-$$\n");
+        out.push_str("command mkdir -p \"$__shell7_d\" 2>/dev/null\n");
         write_file(
             &mut out,
             "bashrc",
             &format!("{}{BASH_CLEANUP_HOOK}", bash_rcfile()),
         );
-        out.push_str("if [ -s \"$__tty7_d/bashrc\" ]; then\n");
-        out.push_str("export TTY7_RM_DIR=\"$__tty7_d\"\n");
-        out.push_str(&format!("exec {quoted} --rcfile \"$__tty7_d/bashrc\" -i\n"));
+        out.push_str("if [ -s \"$__shell7_d/bashrc\" ]; then\n");
+        out.push_str("export SHELL7_RM_DIR=\"$__shell7_d\"\n");
+        out.push_str(&format!(
+            "exec {quoted} --rcfile \"$__shell7_d/bashrc\" -i\n"
+        ));
         out.push_str("fi\n");
         out.push_str(&format!("exec {quoted} -l\n"));
         out
@@ -1667,31 +1669,31 @@ pub mod remote {
 
     const ZSH_CLEANUP_HOOK: &str = r#"
 # --- tty7 remote cleanup (zsh) ---
-if [[ -n "$TTY7_RM_DIR" ]]; then
-  typeset -g __tty7_rm_dir=$TTY7_RM_DIR
-  unset TTY7_RM_DIR
-  __tty7_rm_rcdir() {
-    [[ -n "$__tty7_rm_dir" ]] || return 0
-    command rm -rf -- "$__tty7_rm_dir"
-    unset __tty7_rm_dir
+if [[ -n "$SHELL7_RM_DIR" ]]; then
+  typeset -g __shell7_rm_dir=$SHELL7_RM_DIR
+  unset SHELL7_RM_DIR
+  __shell7_rm_rcdir() {
+    [[ -n "$__shell7_rm_dir" ]] || return 0
+    command rm -rf -- "$__shell7_rm_dir"
+    unset __shell7_rm_dir
   }
   autoload -Uz add-zsh-hook
-  add-zsh-hook precmd __tty7_rm_rcdir
+  add-zsh-hook precmd __shell7_rm_rcdir
 fi
 # --- end tty7 remote cleanup ---
 "#;
 
     const BASH_CLEANUP_HOOK: &str = r#"
 # --- tty7 remote cleanup (bash) ---
-if [[ -n "$TTY7_RM_DIR" ]]; then
-  __tty7_rm_dir=$TTY7_RM_DIR
-  unset TTY7_RM_DIR
-  __tty7_rm_rcdir() {
-    [[ -n "$__tty7_rm_dir" ]] || return 0
-    command rm -rf -- "$__tty7_rm_dir"
-    unset __tty7_rm_dir
+if [[ -n "$SHELL7_RM_DIR" ]]; then
+  __shell7_rm_dir=$SHELL7_RM_DIR
+  unset SHELL7_RM_DIR
+  __shell7_rm_rcdir() {
+    [[ -n "$__shell7_rm_dir" ]] || return 0
+    command rm -rf -- "$__shell7_rm_dir"
+    unset __shell7_rm_dir
   }
-  precmd_functions+=(__tty7_rm_rcdir)
+  precmd_functions+=(__shell7_rm_rcdir)
 fi
 # --- end tty7 remote cleanup ---
 "#;
@@ -1704,24 +1706,24 @@ fi
         #[test]
         fn probe_reads_the_line_after_the_marker() {
             assert_eq!(
-                parse_probe("__tty7_shell\n/bin/zsh\n"),
+                parse_probe("__shell7_shell\n/bin/zsh\n"),
                 Some((RemoteShell::Zsh, "/bin/zsh".to_string()))
             );
             assert_eq!(
-                parse_probe("Welcome to prod!\n__tty7_shell\n/usr/local/bin/fish\n"),
+                parse_probe("Welcome to prod!\n__shell7_shell\n/usr/local/bin/fish\n"),
                 Some((RemoteShell::Fish, "/usr/local/bin/fish".to_string()))
             );
             assert_eq!(
-                parse_probe("__tty7_shell\r\n/bin/bash\r\n"),
+                parse_probe("__shell7_shell\r\n/bin/bash\r\n"),
                 Some((RemoteShell::Bash, "/bin/bash".to_string()))
             );
         }
 
         #[test]
         fn probe_declines_anything_that_isnt_a_shell_we_know() {
-            assert_eq!(parse_probe("__tty7_shell\n$SHELL\n"), None);
-            assert_eq!(parse_probe("__tty7_shell\n\n"), None);
-            assert_eq!(parse_probe("__tty7_shell\n/bin/ksh\n"), None);
+            assert_eq!(parse_probe("__shell7_shell\n$SHELL\n"), None);
+            assert_eq!(parse_probe("__shell7_shell\n\n"), None);
+            assert_eq!(parse_probe("__shell7_shell\n/bin/ksh\n"), None);
             assert_eq!(parse_probe("/bin/zsh\n"), None);
         }
 
@@ -1730,14 +1732,14 @@ fi
             let script = bootstrap_command(RemoteShell::Zsh, "/bin/zsh", None);
             for name in [".zshenv", ".zprofile", ".zshrc", ".zlogin"] {
                 assert!(
-                    script.contains(&format!("[ -s \"$__tty7_d/{name}\" ] &&")),
+                    script.contains(&format!("[ -s \"$__shell7_d/{name}\" ] &&")),
                     "missing landing check for {name}"
                 );
             }
             let export = script.find("export ZDOTDIR=").expect("exports ZDOTDIR");
             let exec = script.find("exec '/bin/zsh' -l").expect("execs zsh");
             assert!(export < exec);
-            assert!(script.contains("__tty7_report_cwd"));
+            assert!(script.contains("__shell7_report_cwd"));
         }
 
         #[test]
@@ -1759,7 +1761,7 @@ fi
         #[test]
         fn bash_bootstrap_forces_a_non_login_shell_through_the_rcfile() {
             let script = bootstrap_command(RemoteShell::Bash, "/bin/bash", None);
-            assert!(script.contains("exec '/bin/bash' --rcfile \"$__tty7_d/bashrc\" -i"));
+            assert!(script.contains("exec '/bin/bash' --rcfile \"$__shell7_d/bashrc\" -i"));
             assert!(script.contains("source /etc/profile"));
         }
 
@@ -1993,23 +1995,23 @@ fi
             // `echo $SHELL`, then the two keys. Windows output is CRLF.
             assert_eq!(
                 parse_probe(
-                    "__tty7_shell\r\n__tty7_psedition=Desktop\r\n\
-                     __tty7_pshome=C:\\Windows\\System32\\WindowsPowerShell\\v1.0\r\n"
+                    "__shell7_shell\r\n__shell7_psedition=Desktop\r\n\
+                     __shell7_pshome=C:\\Windows\\System32\\WindowsPowerShell\\v1.0\r\n"
                 ),
                 Some((RemoteShell::PowerShell, WIN_PS51.to_string()))
             );
             assert_eq!(
                 parse_probe(
-                    "__tty7_shell\r\n__tty7_psedition=Core\r\n\
-                     __tty7_pshome=C:\\Program Files\\PowerShell\\7\\\r\n"
+                    "__shell7_shell\r\n__shell7_psedition=Core\r\n\
+                     __shell7_pshome=C:\\Program Files\\PowerShell\\7\\\r\n"
                 ),
                 Some((RemoteShell::PowerShell, WIN_PWSH.to_string()))
             );
             // A profile that talks on the way in.
             assert_eq!(
                 parse_probe(
-                    "Loading personal and system profiles took 412ms.\r\n__tty7_shell\r\n\
-                     __tty7_psedition=Core\r\n__tty7_pshome=D:\\tools\\pwsh\r\n"
+                    "Loading personal and system profiles took 412ms.\r\n__shell7_shell\r\n\
+                     __shell7_psedition=Core\r\n__shell7_pshome=D:\\tools\\pwsh\r\n"
                 ),
                 Some((
                     RemoteShell::PowerShell,
@@ -2022,13 +2024,13 @@ fi
         fn probe_declines_powershell_answers_it_cannot_place() {
             for out in [
                 // pwsh as a Unix login shell keeps its plain shell.
-                "__tty7_shell\n__tty7_psedition=Core\n__tty7_pshome=/opt/microsoft/powershell/7\n",
-                "__tty7_shell\n__tty7_psedition=Desktop\n__tty7_pshome=/opt/ps\n",
-                "__tty7_shell\n__tty7_psedition=Core\n__tty7_pshome=\n",
-                "__tty7_shell\n__tty7_psedition=Classic\n__tty7_pshome=C:\\ps\n",
-                "__tty7_shell\n__tty7_psedition=Core\n__tty7_pshome=relative\\ps\n",
+                "__shell7_shell\n__shell7_psedition=Core\n__shell7_pshome=/opt/microsoft/powershell/7\n",
+                "__shell7_shell\n__shell7_psedition=Desktop\n__shell7_pshome=/opt/ps\n",
+                "__shell7_shell\n__shell7_psedition=Core\n__shell7_pshome=\n",
+                "__shell7_shell\n__shell7_psedition=Classic\n__shell7_pshome=C:\\ps\n",
+                "__shell7_shell\n__shell7_psedition=Core\n__shell7_pshome=relative\\ps\n",
                 // Keys before the marker are someone's banner, not an answer.
-                "__tty7_psedition=Core\n__tty7_pshome=C:\\ps\n__tty7_shell\n",
+                "__shell7_psedition=Core\n__shell7_pshome=C:\\ps\n__shell7_shell\n",
             ] {
                 assert_eq!(parse_probe(out), None, "{out:?}");
             }
@@ -2044,26 +2046,26 @@ fi
             // sshd may hand cmd the command in quotes; cmd echoes the tail one.
             assert!(probe_answered_by_cmd(&format!("{echoed}\"\r\n")));
 
-            assert!(!probe_answered_by_cmd("__tty7_shell\n/bin/zsh\n"));
+            assert!(!probe_answered_by_cmd("__shell7_shell\n/bin/zsh\n"));
             assert!(!probe_answered_by_cmd(
-                "__tty7_shell\n__tty7_psedition=Core\n__tty7_pshome=C:\\ps\n"
+                "__shell7_shell\n__shell7_psedition=Core\n__shell7_pshome=C:\\ps\n"
             ));
         }
 
         #[test]
         fn posix_answers_are_read_as_before_with_the_empty_keys_trailing() {
             assert_eq!(
-                parse_probe("__tty7_shell\n/bin/zsh\n__tty7_psedition=\n__tty7_pshome=\n"),
+                parse_probe("__shell7_shell\n/bin/zsh\n__shell7_psedition=\n__shell7_pshome=\n"),
                 Some((RemoteShell::Zsh, "/bin/zsh".to_string()))
             );
             // fish drops a word whose variable is unset: two empty lines.
             assert_eq!(
-                parse_probe("__tty7_shell\n/usr/bin/fish\n\n\n"),
+                parse_probe("__shell7_shell\n/usr/bin/fish\n\n\n"),
                 Some((RemoteShell::Fish, "/usr/bin/fish".to_string()))
             );
             // An unset $SHELL must not promote a key line to the shell path.
             assert_eq!(
-                parse_probe("__tty7_shell\n\n__tty7_psedition=\n__tty7_pshome=\n"),
+                parse_probe("__shell7_shell\n\n__shell7_psedition=\n__shell7_pshome=\n"),
                 None
             );
         }
@@ -2101,7 +2103,7 @@ fi
                 let text = String::from_utf8_lossy(&out.stdout);
                 let lines: Vec<&str> = text.lines().collect();
                 assert_eq!(lines.first(), Some(&PROBE_MARKER), "{text:?}");
-                assert_eq!(lines.get(1), Some(&"__tty7_psedition=Core"), "{text:?}");
+                assert_eq!(lines.get(1), Some(&"__shell7_psedition=Core"), "{text:?}");
                 let home = lines
                     .get(2)
                     .and_then(|l| l.strip_prefix(PS_HOME_KEY))
@@ -2237,7 +2239,7 @@ fi
                 .env("XDG_CONFIG_HOME", home.join(".config"))
                 .env("XDG_DATA_HOME", home.join(".local/share"))
                 .env("XDG_CACHE_HOME", home.join(".cache"))
-                .env_remove("TTY7_SHELL_INTEGRATION");
+                .env_remove("SHELL7_SHELL_INTEGRATION");
             cmd
         }
 
@@ -2272,7 +2274,7 @@ fi
                 .take()
                 .unwrap()
                 .write_all(
-                    b"Write-Output \"integrated=$env:TTY7_SHELL_INTEGRATION\"\n\
+                    b"Write-Output \"integrated=$env:SHELL7_SHELL_INTEGRATION\"\n\
                       Write-Output \"prompt=$((Get-Command prompt).ScriptBlock -match '133;A')\"\n\
                       exit 7\n",
                 )
@@ -2343,12 +2345,12 @@ mod tests {
 
     #[test]
     fn is_our_zdotdir_matches_only_our_prefix() {
-        assert!(is_our_zdotdir("/tmp/tty7-zdotdir-1234-0"));
-        assert!(is_our_zdotdir("tty7-zdotdir-x"));
+        assert!(is_our_zdotdir("/tmp/7shell-zdotdir-1234-0"));
+        assert!(is_our_zdotdir("7shell-zdotdir-x"));
         assert!(!is_our_zdotdir("/home/alice/.config/zsh"));
         assert!(!is_our_zdotdir("/tmp/other-zdotdir"));
         assert!(!is_our_zdotdir(""));
-        assert!(!is_our_zdotdir("/tmp/not-tty7-zdotdir-1"));
+        assert!(!is_our_zdotdir("/tmp/not-7shell-zdotdir-1"));
     }
 
     /// `\e]133;D;1\a` — what a shell reports for the `false` these tests type.
@@ -2712,7 +2714,7 @@ mod tests {
         let script = wsl_exec_script();
 
         assert!(script.contains(
-            r#"*/bash) [ -r "${TTY7_RC:-}" ] && exec "$SHELL" --rcfile "$TTY7_RC" -i; exec "$SHELL" -l ;;"#
+            r#"*/bash) [ -r "${SHELL7_RC:-}" ] && exec "$SHELL" --rcfile "$SHELL7_RC" -i; exec "$SHELL" -l ;;"#
         ));
         assert!(script.contains(&format!(
             r#"*/fish) exec "$SHELL" -C {} -l ;;"#,
@@ -2730,30 +2732,29 @@ mod tests {
     fn the_wsl_bootstrap_carries_integration_for_zsh_too() {
         let script = wsl_exec_script();
 
-        assert!(
-            script
-                .contains(r#"*/zsh) [ -n "${TTY7_ZDOTDIR:-}" ] && [ -r "$TTY7_ZDOTDIR/.zshrc" ] "#)
-        );
-        assert!(script.contains(r#"&& export ZDOTDIR="$TTY7_ZDOTDIR"; exec "$SHELL" -l ;;"#));
+        assert!(script.contains(
+            r#"*/zsh) [ -n "${SHELL7_ZDOTDIR:-}" ] && [ -r "$SHELL7_ZDOTDIR/.zshrc" ] "#
+        ));
+        assert!(script.contains(r#"&& export ZDOTDIR="$SHELL7_ZDOTDIR"; exec "$SHELL" -l ;;"#));
 
         // The redirectors read this to find the user's own startup files, and
         // only the distro can answer it. Naming it out here would aim them at a
         // Windows path no distro has.
         assert!(
-            !script.contains("TTY7_USER_ZDOTDIR"),
+            !script.contains("SHELL7_USER_ZDOTDIR"),
             "the bootstrap must not carry a ZDOTDIR this side made up"
         );
     }
 
     #[test]
     fn wsl_integration_env_writes_what_each_shell_reads_and_names_it_for_the_distro() {
-        let dir = throwaway_dir("tty7-wsltest-").expect("temp dir");
+        let dir = throwaway_dir("7shell-wsltest-").expect("temp dir");
         let env = wsl_integration_env(&dir, None).expect("integration files");
 
-        let rcfile = PathBuf::from(env.get(WSL_RCFILE_ENV).expect("TTY7_RC"));
+        let rcfile = PathBuf::from(env.get(WSL_RCFILE_ENV).expect("SHELL7_RC"));
         assert_eq!(std::fs::read_to_string(&rcfile).unwrap(), bash_rcfile());
 
-        let zdotdir = PathBuf::from(env.get(WSL_ZDOTDIR_ENV).expect("TTY7_ZDOTDIR"));
+        let zdotdir = PathBuf::from(env.get(WSL_ZDOTDIR_ENV).expect("SHELL7_ZDOTDIR"));
         for (name, contents) in zsh_redirectors() {
             assert_eq!(
                 std::fs::read_to_string(zdotdir.join(name)).unwrap(),
@@ -2763,8 +2764,8 @@ mod tests {
 
         // Both are Windows paths — `/p` is what turns them into the distro's
         // view of themselves, so neither may be pre-translated here.
-        assert_eq!(env.get("WSLENV").unwrap(), "TTY7_RC/p:TTY7_ZDOTDIR/p");
-        assert!(!env.contains_key("TTY7_USER_ZDOTDIR"));
+        assert_eq!(env.get("WSLENV").unwrap(), "SHELL7_RC/p:SHELL7_ZDOTDIR/p");
+        assert!(!env.contains_key("SHELL7_USER_ZDOTDIR"));
         assert!(!env.contains_key("ZDOTDIR"));
 
         let _ = std::fs::remove_dir_all(&dir);
@@ -2778,7 +2779,7 @@ mod tests {
         use std::os::unix::fs::PermissionsExt as _;
         use std::process::Command;
 
-        let dir = throwaway_dir("tty7-wslarm-").expect("temp dir");
+        let dir = throwaway_dir("7shell-wslarm-").expect("temp dir");
         for name in ["bash", "zsh", "fish"] {
             let stub = dir.join(name);
             std::fs::write(
@@ -2801,8 +2802,8 @@ mod tests {
                 .arg(wsl_exec_script())
                 .env_clear()
                 .env("SHELL", dir.join(shell).to_string_lossy().into_owned())
-                .env("TTY7_RC", rc)
-                .env("TTY7_ZDOTDIR", zdot)
+                .env("SHELL7_RC", rc)
+                .env("SHELL7_ZDOTDIR", zdot)
                 .output()
                 .expect("run the bootstrap");
             assert!(out.status.success(), "the bootstrap exited non-zero");
@@ -2893,19 +2894,25 @@ mod tests {
     #[test]
     fn wslenv_preserves_the_users_own_entries() {
         assert_eq!(
-            wslenv_with(Some("MYVAR/p:OTHER"), &["TTY7_RC/p"]),
-            "MYVAR/p:OTHER:TTY7_RC/p"
+            wslenv_with(Some("MYVAR/p:OTHER"), &["SHELL7_RC/p"]),
+            "MYVAR/p:OTHER:SHELL7_RC/p"
         );
-        assert_eq!(wslenv_with(None, &["TTY7_RC/p"]), "TTY7_RC/p");
-        assert_eq!(wslenv_with(Some(""), &["TTY7_RC/p"]), "TTY7_RC/p");
-        assert_eq!(wslenv_with(Some("TTY7_RC/l"), &["TTY7_RC/p"]), "TTY7_RC/l");
+        assert_eq!(wslenv_with(None, &["SHELL7_RC/p"]), "SHELL7_RC/p");
+        assert_eq!(wslenv_with(Some(""), &["SHELL7_RC/p"]), "SHELL7_RC/p");
         assert_eq!(
-            wslenv_with(None, &["TTY7_RC/p", "TTY7_ZDOTDIR/p"]),
-            "TTY7_RC/p:TTY7_ZDOTDIR/p"
+            wslenv_with(Some("SHELL7_RC/l"), &["SHELL7_RC/p"]),
+            "SHELL7_RC/l"
         );
         assert_eq!(
-            wslenv_with(Some("TTY7_ZDOTDIR/l"), &["TTY7_RC/p", "TTY7_ZDOTDIR/p"]),
-            "TTY7_ZDOTDIR/l:TTY7_RC/p"
+            wslenv_with(None, &["SHELL7_RC/p", "SHELL7_ZDOTDIR/p"]),
+            "SHELL7_RC/p:SHELL7_ZDOTDIR/p"
+        );
+        assert_eq!(
+            wslenv_with(
+                Some("SHELL7_ZDOTDIR/l"),
+                &["SHELL7_RC/p", "SHELL7_ZDOTDIR/p"]
+            ),
+            "SHELL7_ZDOTDIR/l:SHELL7_RC/p"
         );
     }
 
@@ -2953,17 +2960,17 @@ mod tests {
     #[test]
     fn bash_rcfile_path_uses_forward_slashes_on_windows() {
         let rendered = bash_path(Path::new(
-            r"C:\Users\a\AppData\Local\Temp\tty7-bashrc-1-0\bashrc",
+            r"C:\Users\a\AppData\Local\Temp\7shell-bashrc-1-0\bashrc",
         ));
         if cfg!(windows) {
             assert_eq!(
                 rendered,
-                "C:/Users/a/AppData/Local/Temp/tty7-bashrc-1-0/bashrc"
+                "C:/Users/a/AppData/Local/Temp/7shell-bashrc-1-0/bashrc"
             );
         }
         assert_eq!(
-            bash_path(Path::new("/tmp/tty7-bashrc-1-0/bashrc")),
-            "/tmp/tty7-bashrc-1-0/bashrc"
+            bash_path(Path::new("/tmp/7shell-bashrc-1-0/bashrc")),
+            "/tmp/7shell-bashrc-1-0/bashrc"
         );
     }
 
@@ -2975,33 +2982,35 @@ mod tests {
         assert_eq!(names, [".zshenv", ".zprofile", ".zshrc", ".zlogin"]);
         for (name, body) in &files {
             assert!(
-                body.contains("$TTY7_USER_ZDOTDIR"),
+                body.contains("$SHELL7_USER_ZDOTDIR"),
                 "{name} should reference the user's real ZDOTDIR"
             );
             assert!(body.contains(name), "{name} should source its own name");
             assert!(body.contains("source"), "{name} should source");
         }
         let zshrc = &files[2].1;
-        assert!(zshrc.contains("__tty7_precmd"));
+        assert!(zshrc.contains("__shell7_precmd"));
         assert!(zshrc.contains("133;A"));
-        assert!(!files[0].1.contains("__tty7_precmd"));
+        assert!(!files[0].1.contains("__shell7_precmd"));
     }
 
     #[test]
     fn zsh_redirectors_point_zdotdir_at_the_real_dir_only_while_sourcing() {
         for (name, body) in zsh_redirectors() {
-            let save = body.find("__tty7_ztmp=$ZDOTDIR").expect("stashes our dir");
+            let save = body
+                .find("__shell7_ztmp=$ZDOTDIR")
+                .expect("stashes our dir");
             let aim = body
-                .find("ZDOTDIR=$TTY7_USER_ZDOTDIR")
+                .find("ZDOTDIR=$SHELL7_USER_ZDOTDIR")
                 .expect("aims at the real dir");
             let source = body
                 .find(&format!("source \"${{ZDOTDIR:-$HOME}}/{name}\""))
                 .expect("sources the user's file");
             let restore = body
-                .rfind("ZDOTDIR=$__tty7_ztmp")
+                .rfind("ZDOTDIR=$__shell7_ztmp")
                 .expect("restores our dir");
             let unset = body
-                .rfind("unset __tty7_ztmp")
+                .rfind("unset __shell7_ztmp")
                 .expect("cleans up its scratch var");
             assert!(
                 save < aim && aim < source && source < restore && restore < unset,
@@ -3016,27 +3025,27 @@ mod tests {
         let zshenv = &files[0].1;
         let source = zshenv.find("source \"${ZDOTDIR:-$HOME}/.zshenv\"").unwrap();
         let recapture = zshenv
-            .find("export TTY7_USER_ZDOTDIR=${ZDOTDIR:-$HOME}")
+            .find("export SHELL7_USER_ZDOTDIR=${ZDOTDIR:-$HOME}")
             .unwrap();
-        let restore = zshenv.rfind("ZDOTDIR=$__tty7_ztmp").unwrap();
+        let restore = zshenv.rfind("ZDOTDIR=$__shell7_ztmp").unwrap();
         assert!(
             source < recapture && recapture < restore,
             "recapture must run after sourcing the user's .zshenv, before we restore our dir"
         );
         for (name, body) in &files[1..] {
             assert!(
-                !body.contains("export TTY7_USER_ZDOTDIR"),
-                "{name} must not re-export TTY7_USER_ZDOTDIR"
+                !body.contains("export SHELL7_USER_ZDOTDIR"),
+                "{name} must not re-export SHELL7_USER_ZDOTDIR"
             );
         }
     }
 
     #[test]
     fn zsh_integration_restores_real_zdotdir_after_startup() {
-        assert!(ZSH_INTEGRATION.contains("__tty7_restore_zdotdir"));
-        assert!(ZSH_INTEGRATION.contains("ZDOTDIR=${TTY7_USER_ZDOTDIR:-$HOME}"));
+        assert!(ZSH_INTEGRATION.contains("__shell7_restore_zdotdir"));
+        assert!(ZSH_INTEGRATION.contains("ZDOTDIR=${SHELL7_USER_ZDOTDIR:-$HOME}"));
         assert!(
-            ZSH_INTEGRATION.contains("add-zsh-hook -d precmd __tty7_restore_zdotdir"),
+            ZSH_INTEGRATION.contains("add-zsh-hook -d precmd __shell7_restore_zdotdir"),
             "the restore hook must deregister itself so it runs exactly once"
         );
     }
@@ -3047,7 +3056,7 @@ mod tests {
         assert!(rc.contains("/etc/profile"));
         assert!(rc.contains("~/.bash_profile"));
         assert!(rc.contains("~/.bashrc"));
-        assert!(rc.contains("__tty7"));
+        assert!(rc.contains("__shell7"));
         assert!(rc.contains("133;"));
     }
 
@@ -3058,7 +3067,7 @@ mod tests {
     /// assert either way.
     #[cfg(unix)]
     fn bashrc_sourcings(profile: Option<(&str, &str)>) -> Option<usize> {
-        let home = throwaway_dir("tty7-rcfile-home-")?;
+        let home = throwaway_dir("7shell-rcfile-home-")?;
         let ticks = home.join("ticks");
         if let Some((name, body)) = profile {
             std::fs::write(home.join(name), body).expect("write profile");
@@ -3114,8 +3123,8 @@ mod tests {
     #[test]
     fn a_profile_that_never_forwards_still_gets_bashrc_once() {
         for profile in [
-            Some((".bash_profile", "export TTY7_PROFILE=1\n")),
-            Some((".profile", "export TTY7_PROFILE=1\n")),
+            Some((".bash_profile", "export SHELL7_PROFILE=1\n")),
+            Some((".profile", "export SHELL7_PROFILE=1\n")),
             // No profile at all — the plain macOS $HOME.
             None,
         ] {
@@ -3137,13 +3146,13 @@ mod tests {
             ("fish", FISH_INTEGRATION),
         ] {
             assert!(
-                body.contains(r#"-z "$TTY7_SHELL_INTEGRATION""#),
+                body.contains(r#"-z "$SHELL7_SHELL_INTEGRATION""#),
                 "{shell} integration must guard install on the sentinel being empty \
                  (matching setup()'s empty-string reset), not on its mere definedness",
             );
         }
         assert!(
-            !FISH_INTEGRATION.contains("set -q TTY7_SHELL_INTEGRATION"),
+            !FISH_INTEGRATION.contains("set -q SHELL7_SHELL_INTEGRATION"),
             "fish must guard on emptiness (`test -z`), never `set -q`",
         );
     }
@@ -3151,12 +3160,12 @@ mod tests {
     #[test]
     fn d_emitter_is_prepended_ahead_of_user_precmd_hooks() {
         assert!(
-            ZSH_INTEGRATION.contains("precmd_functions=(__tty7_precmd_d $precmd_functions)"),
+            ZSH_INTEGRATION.contains("precmd_functions=(__shell7_precmd_d $precmd_functions)"),
             "zsh must prepend the D emitter (add-zsh-hook can only append)"
         );
         assert!(
             BASH_INTEGRATION
-                .contains(r#"precmd_functions=(__tty7_precmd_d "${precmd_functions[@]}")"#),
+                .contains(r#"precmd_functions=(__shell7_precmd_d "${precmd_functions[@]}")"#),
             "bash must prepend the D emitter"
         );
         for (shell, body) in [
@@ -3259,7 +3268,7 @@ mod tests {
     fn setup_fish_injects_startup_command_without_files() {
         let inj = setup_fish().expect("fish injection is infallible");
         assert_eq!(inj.args[0], "-C");
-        assert!(inj.args[1].contains("__tty7"));
+        assert!(inj.args[1].contains("__shell7"));
         assert!(inj.args[1].contains("133;"));
         assert!(inj.env.is_empty());
         assert!(!inj.replaces_argv);
@@ -3300,7 +3309,7 @@ mod tests {
     fn setup_dispatches_by_shell_and_sets_sentinel() {
         let inj = setup(Some("zsh"), &[], false).expect("zsh setup");
         assert_eq!(
-            inj.env.get("TTY7_SHELL_INTEGRATION").map(String::as_str),
+            inj.env.get("SHELL7_SHELL_INTEGRATION").map(String::as_str),
             Some("")
         );
         if let Some(d) = inj.dir {
@@ -3310,7 +3319,7 @@ mod tests {
         assert!(setup(Some("zsh"), &[], true).is_none());
 
         let inj = setup(Some("fish"), &[], false).expect("fish setup");
-        assert!(inj.env.contains_key("TTY7_SHELL_INTEGRATION"));
+        assert!(inj.env.contains_key("SHELL7_SHELL_INTEGRATION"));
 
         assert!(setup(Some("fish"), &[], true).is_none());
 
@@ -3321,7 +3330,7 @@ mod tests {
         };
         let inj = setup(Some(bash), &[], false).expect("bash setup");
         assert!(inj.replaces_argv);
-        assert!(inj.env.contains_key("TTY7_SHELL_INTEGRATION"));
+        assert!(inj.env.contains_key("SHELL7_SHELL_INTEGRATION"));
         if let Some(d) = inj.dir {
             let _ = std::fs::remove_dir_all(d);
         }
@@ -3329,14 +3338,14 @@ mod tests {
         assert!(setup(Some(bash), &[], true).is_none());
 
         let inj = setup(Some("powershell.exe"), &[], false).expect("powershell setup");
-        assert!(inj.env.contains_key("TTY7_SHELL_INTEGRATION"));
+        assert!(inj.env.contains_key("SHELL7_SHELL_INTEGRATION"));
         assert!(inj.dir.is_none());
         assert!(!inj.replaces_argv);
 
         assert!(setup(Some("pwsh"), &[], true).is_none());
 
         let inj = setup(Some("nu.exe"), &[], false).expect("nushell setup");
-        assert!(inj.env.contains_key("TTY7_SHELL_INTEGRATION"));
+        assert!(inj.env.contains_key("SHELL7_SHELL_INTEGRATION"));
         assert_eq!(inj.args[0], "--config");
         assert!(!inj.replaces_argv);
         if let Some(d) = inj.dir {
@@ -3375,19 +3384,19 @@ mod tests {
         assert!(s.contains("]133;C"));
         assert!(s.contains("]133;D;$code"));
         assert!(s.contains("]7;file://"));
-        assert!(s.contains("if (-not $env:TTY7_SHELL_INTEGRATION)"));
+        assert!(s.contains("if (-not $env:SHELL7_SHELL_INTEGRATION)"));
         let ok_at = s.find("$ok = $?").expect("captures $?");
         let exit_at = s.find("$lastExit = $LASTEXITCODE").expect("captures exit");
         assert!(ok_at < exit_at, "$? must be read before the exit code");
-        assert!(s.contains("$global:__Tty7OrigPrompt = $function:prompt"));
-        assert!(s.contains("& $global:__Tty7OrigPrompt"));
+        assert!(s.contains("$global:__Shell7OrigPrompt = $function:prompt"));
+        assert!(s.contains("& $global:__Shell7OrigPrompt"));
         assert!(s.contains(".Replace('%', '%25')"));
     }
 
     #[test]
     fn powershell_integration_sets_an_osc_title() {
         let s = POWERSHELL_INTEGRATION;
-        assert!(s.contains("]0;$($global:__Tty7User)@$($global:__Tty7Host):"));
+        assert!(s.contains("]0;$($global:__Shell7User)@$($global:__Shell7Host):"));
         assert!(s.contains("$titlePath = '~'"));
         assert!(s.contains("$titlePath = $fsPath.Replace('\\', '/')"));
     }
@@ -3409,7 +3418,7 @@ mod tests {
         }
         assert!(s.contains("[Environment]::UserName"));
         assert!(s.contains("[Environment]::MachineName"));
-        assert!(s.contains("$global:__Tty7Home = if ($HOME)"));
+        assert!(s.contains("$global:__Shell7Home = if ($HOME)"));
     }
 
     /// A bare `StartsWith($home)` also matches the sibling directory whose name
@@ -3418,8 +3427,8 @@ mod tests {
     #[test]
     fn powershell_home_abbreviation_requires_a_path_separator() {
         let s = POWERSHELL_INTEGRATION;
-        assert!(s.contains("$titlePath.StartsWith($global:__Tty7Home + '/')"));
-        assert!(s.contains("$titlePath -eq $global:__Tty7Home"));
+        assert!(s.contains("$titlePath.StartsWith($global:__Shell7Home + '/')"));
+        assert!(s.contains("$titlePath -eq $global:__Shell7Home"));
     }
 
     #[test]
@@ -3522,11 +3531,11 @@ mod tests {
             s.contains(r#"str replace -a '%' '%25'"#),
             "must percent-escape"
         );
-        assert!(s.contains("__tty7_cmd_active"));
-        assert!(s.contains("hide-env __tty7_cmd_active"));
+        assert!(s.contains("__shell7_cmd_active"));
+        assert!(s.contains("hide-env __shell7_cmd_active"));
         assert!(s.contains("prompt_indicator?"));
         assert!(
-            s.contains(r##"($env.TTY7_SHELL_INTEGRATION? | default "") == """##),
+            s.contains(r##"($env.SHELL7_SHELL_INTEGRATION? | default "") == """##),
             "must guard install on the sentinel being empty, like the other shells"
         );
     }
@@ -3644,7 +3653,7 @@ mod tests {
             eprintln!("skipping: Nushell not installed");
             return;
         };
-        let xdg_absolute = std::env::temp_dir().join("tty7-nu-xdg");
+        let xdg_absolute = std::env::temp_dir().join("7shell-nu-xdg");
         let cases: [Option<&std::ffi::OsStr>; 4] = [
             None,
             Some(std::ffi::OsStr::new("")),
@@ -3667,7 +3676,7 @@ mod tests {
                 .expect("this machine has a config dir");
             assert_eq!(
                 ours, theirs,
-                "tty7 and nu disagree on the config dir for XDG_CONFIG_HOME={xdg:?}"
+                "7shell and nu disagree on the config dir for XDG_CONFIG_HOME={xdg:?}"
             );
         }
     }
@@ -3692,7 +3701,7 @@ mod tests {
         // it), plus a marker only the user's own file could have set.
         std::fs::write(
             &user_config,
-            "$env.config = { show_banner: false }\n$env.TTY7_USER_CONFIG_LOADED = \"yes\"\n",
+            "$env.config = { show_banner: false }\n$env.SHELL7_USER_CONFIG_LOADED = \"yes\"\n",
         )
         .expect("write user config");
 
@@ -3704,7 +3713,7 @@ mod tests {
         // whole block, and the marks in the transcript are then Nushell's own.
         injection
             .env
-            .insert("TTY7_SHELL_INTEGRATION".to_string(), String::new());
+            .insert("SHELL7_SHELL_INTEGRATION".to_string(), String::new());
         let text = prompt_cycle_over_pty(
             &nu,
             &injection,
@@ -3712,7 +3721,7 @@ mod tests {
             // drops what arrives while a command is running, so a second `\r`
             // never reaches it and its prompt cycle never happens. `1 / 0` is
             // the failure — a bare `false` in Nushell is a value.
-            b"print $\"probe=($env.TTY7_USER_CONFIG_LOADED? | default 'MISSING')\"; 1 / 0\r",
+            b"print $\"probe=($env.SHELL7_USER_CONFIG_LOADED? | default 'MISSING')\"; 1 / 0\r",
             Some(home.path()),
         );
 
@@ -3734,7 +3743,7 @@ mod tests {
         // the host, while Nushell's native OSC 7 names the real one.
         assert!(
             text.contains("7;file://localhost/"),
-            "tty7's own OSC 7 must be among the reports; got:\n{text}"
+            "7shell's own OSC 7 must be among the reports; got:\n{text}"
         );
         assert_eq!(
             last_osc7(&text),
@@ -3782,7 +3791,7 @@ mod tests {
         std::fs::write(&rcfile, format!("{prelude}{BASH_INTEGRATION}")).expect("write rcfile");
         let injection = Injection {
             env: HashMap::from([
-                ("TTY7_SHELL_INTEGRATION".to_string(), String::new()),
+                ("SHELL7_SHELL_INTEGRATION".to_string(), String::new()),
                 (
                     "HOME".to_string(),
                     dir.path().to_string_lossy().into_owned(),

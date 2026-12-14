@@ -369,7 +369,7 @@ fn forward_open_path(open_path: Option<&std::path::Path>) -> bool {
         crate::daemon::spawn::recorded_daemon_is_dead,
         |path| {
             let hello = ControlHello::host_rpc(
-                format!("tty7-app-open-{}", std::process::id()),
+                format!("7shell-open-{}", std::process::id()),
                 "this computer",
             );
             let client = ControlClient::connect(&hello)?;
@@ -415,7 +415,7 @@ fn merge_paths(primary: &str, secondary: &str) -> String {
 /// likes — a greeting above, an exit hook below — so neither the whole output
 /// nor any one line of it can be trusted to be the PATH.
 #[cfg(unix)]
-const PATH_MARKER: &str = "__TTY7_PATH__";
+const PATH_MARKER: &str = "__7SHELL_PATH__";
 
 /// How long startup waits on the user's rc files before giving up on them.
 #[cfg(unix)]
@@ -705,7 +705,9 @@ fn main() {
             if forward_to_running_instance(open_path.as_deref()) {
                 return;
             }
-            log::error!("another tty7 instance holds the server seat and did not answer; exiting");
+            log::error!(
+                "another 7shell instance holds the server seat and did not answer; exiting"
+            );
             std::process::exit(1);
         }
         claim => {
@@ -736,7 +738,7 @@ fn main() {
     // tray-resident tty7 has: with `show_tray_icon` on, closing the last
     // window keeps the process and its Dock icon alive with nothing on
     // screen, and without this the icon's click was a no-op (the only ways
-    // back in were ⌘N, the tray's "Show tty7", or quitting and relaunching).
+    // back in were ⌘N, the tray's "Show 7shell", or quitting and relaunching).
     // Like `on_open_urls`, the hook lives on `Application`, so it cannot go
     // beside the other app-level handlers in `keymap::init`; and like that
     // path it defers to the loop rather than opening windows on AppKit's
@@ -993,13 +995,13 @@ mod tests {
         assert_eq!(
             path_from_shell_output(
                 b"hello\n(eval):1: can't change option: zle\n\
-                  __TTY7_PATH__/opt/bin:/usr/bin__TTY7_PATH__bye\n"
+                  __7SHELL_PATH__/opt/bin:/usr/bin__7SHELL_PATH__bye\n"
             )
             .as_deref(),
             Some("/opt/bin:/usr/bin")
         );
         assert_eq!(
-            path_from_shell_output(b"hello\n__TTY7_PATH__/opt/bin"),
+            path_from_shell_output(b"hello\n__7SHELL_PATH__/opt/bin"),
             None
         );
         assert_eq!(path_from_shell_output(b"/opt/bin:/usr/bin\n"), None);

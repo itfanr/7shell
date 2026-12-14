@@ -367,8 +367,8 @@ impl Tty7App {
     }
 
     /// The width the terminal and a docked document share: the window less
-    /// the right panel, at the width it is actually drawn at rather than at
-    /// its floor.
+    /// the right panel and the host rail, at the width it is actually drawn
+    /// at rather than at its floor.
     pub(crate) fn document_body_px(&self, window: &Window, cx: &gpui::App) -> f32 {
         let viewport = window.viewport_size().width.as_f32();
         let panel = if self.right_panel_open(cx) {
@@ -376,7 +376,7 @@ impl Tty7App {
         } else {
             0.
         };
-        viewport - panel
+        viewport - panel - self.sidebar_floor(cx)
     }
 
     /// How wide the document column is drawn this frame, or `None` when the

@@ -109,7 +109,7 @@ const ORPHAN_SWEEP_INTERVAL: std::time::Duration = std::time::Duration::from_sec
 
 fn spawn_orphan_sweep(registry: Arc<Registry>) {
     let spawned = std::thread::Builder::new()
-        .name("tty7-orphan-sweep".into())
+        .name("7shell-orphan-sweep".into())
         .spawn(move || {
             let mut previous: std::collections::HashSet<u64> = std::collections::HashSet::new();
             loop {
@@ -188,7 +188,7 @@ fn restorable_pane_ids(registry: &Registry) -> std::collections::HashSet<u64> {
 /// exactly a pane whose commands are still worth carrying.
 fn spawn_snapshot_keeper(registry: Arc<Registry>) {
     let spawned = std::thread::Builder::new()
-        .name("tty7-scrollback".into())
+        .name("7shell-scrollback".into())
         .spawn(move || {
             let mut marks: HashMap<u64, u64> = HashMap::new();
             loop {
@@ -410,12 +410,12 @@ fn run_server(seat: Option<crate::daemon::singleton::Singleton>) -> anyhow::Resu
             crate::daemon::singleton::Claim::Held(seat) => Some(seat),
             crate::daemon::singleton::Claim::Taken => {
                 log::info!("another server already serves this config dir; exiting");
-                startup_note!("tty7: another server already serves this config dir; exiting");
+                startup_note!("7shell: another server already serves this config dir; exiting");
                 return Ok(());
             }
             crate::daemon::singleton::Claim::Unavailable(why) => {
                 log::warn!("starting without the single-server lock: {why}");
-                startup_note!("tty7: starting without the single-server lock ({why})");
+                startup_note!("7shell: starting without the single-server lock ({why})");
                 None
             }
         },
@@ -431,7 +431,7 @@ fn run_server(seat: Option<crate::daemon::singleton::Singleton>) -> anyhow::Resu
             crate::host::local::LocalHost::shared(),
             services,
         ) {
-            Ok(path) => startup_note!("tty7: control socket at {}", path.display()),
+            Ok(path) => startup_note!("7shell: control socket at {}", path.display()),
             // Someone else already answers there. That is the ordinary local
             // shape: the GUI hosts the control listener and this process was
             // started only to own the panes. Carry on.
@@ -442,7 +442,7 @@ fn run_server(seat: Option<crate::daemon::singleton::Singleton>) -> anyhow::Resu
             // `AddrInUse` in the same words a live server does.
             Err(e) if crate::host::server::control_endpoint_answers() => {
                 startup_note!(
-                    "tty7: control listener unavailable ({e}); \
+                    "7shell: control listener unavailable ({e}); \
                      another server is answering there, so serving panes only"
                 );
             }
@@ -454,7 +454,7 @@ fn run_server(seat: Option<crate::daemon::singleton::Singleton>) -> anyhow::Resu
             // reports — with the reason, right here, thrown away. Exiting
             // releases the lock and hands the reason to whoever launched us.
             Err(e) => {
-                startup_note!("tty7: control listener unavailable: {e}");
+                startup_note!("7shell: control listener unavailable: {e}");
                 return Err(e.into());
             }
         }
@@ -558,7 +558,7 @@ fn run_with(registry: Arc<Registry>, alone: bool) -> anyhow::Result<()> {
                 transport::tune(&stream);
                 let registry = registry.clone();
                 std::thread::Builder::new()
-                    .name("tty7-daemon-conn".to_string())
+                    .name("7shell-daemon-conn".to_string())
                     .spawn(move || {
                         crate::core::threads::promote_to_user_interactive();
                         if let Err(e) = handle_conn(stream, registry) {
@@ -587,7 +587,7 @@ fn serve_sigterm(registry: Arc<Registry>) {
         set
     };
     std::thread::Builder::new()
-        .name("tty7-daemon-sigterm".to_string())
+        .name("7shell-daemon-sigterm".to_string())
         .spawn(move || {
             let mut sig: libc::c_int = 0;
             if unsafe { libc::sigwait(&set, &mut sig) } == 0 {
@@ -677,7 +677,7 @@ fn handle_conn(stream: Stream, registry: Arc<Registry>) -> anyhow::Result<()> {
                 let registry = registry.clone();
                 move || {
                     std::thread::Builder::new()
-                        .name("tty7-daemon-pane-reap".to_string())
+                        .name("7shell-daemon-pane-reap".to_string())
                         .spawn(move || {
                             log::info!("pane {id} ended; removing from registry");
                             registry.remove(id);
@@ -736,7 +736,7 @@ fn handle_conn(stream: Stream, registry: Arc<Registry>) -> anyhow::Result<()> {
                 let registry = registry.clone();
                 move || {
                     std::thread::Builder::new()
-                        .name("tty7-daemon-pane-reap".to_string())
+                        .name("7shell-daemon-pane-reap".to_string())
                         .spawn(move || {
                             log::info!("pane {id} ended; removing from registry");
                             registry.remove(id);
@@ -1227,7 +1227,7 @@ pub(crate) fn spawn_writer(
     gate: Arc<crate::daemon::pane::OutputGate>,
 ) -> std::thread::JoinHandle<()> {
     std::thread::Builder::new()
-        .name("tty7-daemon-writer".to_string())
+        .name("7shell-daemon-writer".to_string())
         .spawn(move || {
             crate::core::threads::promote_to_user_interactive();
             let mut carried: Option<DaemonMsg> = None;

@@ -10,12 +10,12 @@ The tabs at the top switch what the panel shows; the current one sits on a
 pill. <kbd>⌘ J</kbd> or the panel tile in the title bar puts it away.
 
 <Frame caption="The Info tab beside a terminal: session, processes, listening ports">
-  <img src="/images/side-panel.webp" alt="The tty7 side panel" />
+  <img src="/images/side-panel.webp" alt="The 7shell side panel" />
 </Frame>
 
 ## Info
 
-Everything tty7 knows about the focused pane, in one column:
+Everything 7shell knows about the focused pane, in one column:
 
 | Section | What it shows |
 |---|---|
@@ -42,7 +42,7 @@ while there is something in it.
   the button stays pressed while they are listed. The row menu's **Show
   Dotfiles** / **Hide Dotfiles** item and the **Show hidden files** switch in
   Settings → General → Files change the same setting, `files_show_hidden`, and
-  tty7 remembers it across launches. A folder that holds only hidden files says
+  7shell remembers it across launches. A folder that holds only hidden files says
   so, with a **Show** link that turns them on.
 - **Click a file** to open it in the built-in editor.
 - **Drag a file out** to Finder or Explorer to copy it there.
@@ -87,7 +87,7 @@ matching lines, 100 per file, 20,000 files or ten seconds, whichever comes
 first, and says so under the results — narrow the query to see the rest.
 
 In a [remote workspace](/remote/workspaces) the search runs on the remote
-machine and only the hits cross the network. A remote `tty7-server` older than
+machine and only the hits cross the network. A remote `7shell-server` older than
 this feature cannot search; the tab says so and asks you to update the server
 rather than showing an empty result. An SSH pane's files are browsed over
 [SFTP](/remote/sftp), which cannot search them — open the host as a remote

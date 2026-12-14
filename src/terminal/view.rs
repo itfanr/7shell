@@ -200,7 +200,7 @@ pub struct NativeSshParts {
 }
 
 /// What a pane is called when nothing running in it has said otherwise.
-pub(crate) const DEFAULT_TITLE: &str = "tty7";
+pub(crate) const DEFAULT_TITLE: &str = "7shell";
 
 /// What a pane is *saying* about itself, if anything — the reading behind
 /// [`TerminalView::stated_title`], split out so it can be pinned without a
@@ -361,7 +361,7 @@ pub struct TerminalView {
     pending_title: Option<String>,
     /// What the pane is called before anything running in it says otherwise —
     /// and what it goes back to when the program resets the title or the
-    /// session ends. "tty7" for a local shell; for an SSH pane it is the host
+    /// session ends. "7shell" for a local shell; for an SSH pane it is the host
     /// it dialled, so a window full of them is still readable (#438).
     pub(super) default_title: String,
     pub marked_text: String,
@@ -771,7 +771,7 @@ fn compose_notification_title(
     match (lead.or(host), workspace) {
         (Some(lead), Some(workspace)) => format!("{lead} · {workspace}"),
         (Some(only), None) | (None, Some(only)) => only,
-        (None, None) => "tty7".to_string(),
+        (None, None) => "7shell".to_string(),
     }
 }
 
@@ -1039,7 +1039,7 @@ pub(super) fn pasted_paths_text(paths: &[String], shell: Option<&str>) -> String
 
 fn write_clipboard_image(img: &gpui::Image) -> Option<std::path::PathBuf> {
     use gpui::ImageFormat;
-    let dir = std::env::temp_dir().join("tty7-clipboard");
+    let dir = std::env::temp_dir().join("7shell-clipboard");
     std::fs::create_dir_all(&dir).ok()?;
     let (ext, transcoded) = match img.format {
         ImageFormat::Png => ("png", None),
@@ -1188,7 +1188,7 @@ fn local_path_for_pane(local: &str, shares_localhost: bool) -> String {
 /// world-writable `/tmp`, where any local account could pre-create the
 /// directory, read what lands in it, or swap a pasted file for one of its own
 /// before the pane's agent opens it.
-const REMOTE_CLIPBOARD_PATH: [&str; 3] = [".cache", "tty7", "clipboard"];
+const REMOTE_CLIPBOARD_PATH: [&str; 3] = [".cache", "7shell", "clipboard"];
 
 /// Owner-only, and *only* owner: a staging directory anyone else can enter is
 /// one anyone else can read the pasted files out of.
@@ -8160,8 +8160,8 @@ mod tests {
         use super::stated_title;
 
         // Nothing has spoken — this is the pane a directory stands in for.
-        assert_eq!(stated_title("tty7"), None);
-        assert_eq!(stated_title("  tty7  "), None);
+        assert_eq!(stated_title(super::DEFAULT_TITLE), None);
+        assert_eq!(stated_title("  7shell  "), None);
         assert_eq!(stated_title("   "), None);
 
         // A title from the program running in it.
@@ -8336,7 +8336,7 @@ mod tests {
             compose_notification_title(Some("Claude".into()), None, None),
             "Claude"
         );
-        assert_eq!(compose_notification_title(None, None, None), "tty7");
+        assert_eq!(compose_notification_title(None, None, None), "7shell");
     }
 
     #[test]
@@ -8666,10 +8666,10 @@ mod tests {
         // differs — so this is a rewrite, not an upload.
         assert_eq!(
             local_path_for_pane(
-                r"C:\Users\me\AppData\Local\Temp\tty7-clipboard\paste-1.png",
+                r"C:\Users\me\AppData\Local\Temp\7shell-clipboard\paste-1.png",
                 true
             ),
-            "/mnt/c/Users/me/AppData/Local/Temp/tty7-clipboard/paste-1.png"
+            "/mnt/c/Users/me/AppData/Local/Temp/7shell-clipboard/paste-1.png"
         );
         assert_eq!(wsl_path(r"D:\x\y.png").as_deref(), Some("/mnt/d/x/y.png"));
 
@@ -8682,8 +8682,8 @@ mod tests {
 
         // Every other pane keeps the path exactly as staged.
         assert_eq!(
-            local_path_for_pane("/tmp/tty7-clipboard/paste-1.png", false),
-            "/tmp/tty7-clipboard/paste-1.png"
+            local_path_for_pane("/tmp/7shell-clipboard/paste-1.png", false),
+            "/tmp/7shell-clipboard/paste-1.png"
         );
         assert_eq!(
             local_path_for_pane(r"C:\Temp\paste-1.png", false),
@@ -8789,7 +8789,7 @@ mod tests {
         for component in super::REMOTE_CLIPBOARD_PATH {
             dir = crate::daemon::ssh::sftp::remote_join(&dir, component);
         }
-        assert_eq!(dir, "/home/me/.cache/tty7/clipboard");
+        assert_eq!(dir, "/home/me/.cache/7shell/clipboard");
         assert!(
             !dir.starts_with("/tmp"),
             "a world-writable staging dir is exactly what this avoids"
@@ -10941,7 +10941,7 @@ mod gpui_tests {
         let (window, _daemon) = harness(cx);
         window
             .update(cx, |view, _, cx| {
-                assert_eq!(view.title, "tty7");
+                assert_eq!(view.title, "7shell");
                 view.handle_event(AlacEvent::Title("vim — main.rs".into()), cx);
             })
             .unwrap();
@@ -10954,7 +10954,7 @@ mod gpui_tests {
             .unwrap();
         settle(cx);
         window
-            .update(cx, |view, _, _| assert_eq!(view.title, "tty7"))
+            .update(cx, |view, _, _| assert_eq!(view.title, "7shell"))
             .unwrap();
     }
 
@@ -12910,7 +12910,7 @@ mod gpui_tests {
         .unwrap();
         wait(cx, &|v| v.terminal.at_prompt(), "the initial prompt report");
 
-        let marker = format!("tty7_gpui_exit_marker_{}", std::process::id());
+        let marker = format!("7shell_gpui_exit_marker_{}", std::process::id());
         window
             .update(cx, |view, _, cx| {
                 view.cmd.set(&marker);
@@ -14335,7 +14335,7 @@ mod gpui_tests {
             .update(cx, |view, _, cx| {
                 view.handle_event(AlacEvent::Exit, cx);
                 assert!(view.terminal.exited);
-                assert_eq!(view.title, "tty7 — process exited");
+                assert_eq!(view.title, "7shell — process exited");
             })
             .unwrap();
     }

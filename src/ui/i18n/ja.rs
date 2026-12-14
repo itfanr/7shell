@@ -50,7 +50,7 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsConnectInNewTab => "新しいタブで接続",
         L10nKey::SettingsCopied => "コピーしました",
         L10nKey::SettingsCopySshCommand => "ssh コマンドをコピー",
-        L10nKey::SettingsStoredInTty7 => "tty7 の設定に保存",
+        L10nKey::SettingsStoredInTty7 => "7shell の設定に保存",
         L10nKey::SettingsClickAgainToRemove => "もう一度クリックで削除",
         L10nKey::SettingsRemoveHost => "ホストを削除",
         L10nKey::SettingsEditHost => "編集",
@@ -86,7 +86,7 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::PanelSearchNoMatches => "「{query}」の結果はありません",
         L10nKey::PanelSearchBadPattern => "正規表現が正しくありません: {e}",
         L10nKey::PanelSearchServerTooOld => {
-            "このマシンの tty7-server は古いため、ファイルの内容を検索できません"
+            "このマシンの 7shell-server は古いため、ファイルの内容を検索できません"
         }
         L10nKey::PanelSearchServerTooOldHint => {
             "検索を使うには、そのホストのサーバーを更新してください。"
@@ -178,9 +178,9 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::RememberKeychain => "キーチェーンに保存",
         L10nKey::Cancel => "キャンセル",
         L10nKey::Close => "閉じる",
-        L10nKey::QuitStopServerTitle => "tty7 を終了して tty7 server を停止しますか？",
+        L10nKey::QuitStopServerTitle => "7shell を終了して 7shell server を停止しますか？",
         L10nKey::QuitStopServerBody => {
-            "tty7 を終了して tty7 server を停止します。シェルで実行中のものはすべて終了します。タブとレイアウトは次回起動時に新しいシェルで開きます。（ウィンドウを閉じるだけならトレイに退避し、シェルは動き続けます）"
+            "7shell を終了して 7shell server を停止します。シェルで実行中のものはすべて終了します。タブとレイアウトは次回起動時に新しいシェルで開きます。（ウィンドウを閉じるだけならトレイに退避し、シェルは動き続けます）"
         }
         L10nKey::QuitAndStop => "終了して停止",
         L10nKey::CloseSshConnectionTitle => "この SSH 接続を閉じますか？",
@@ -233,7 +233,7 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
             "ターミナルがフォーカスされている間、カーソルを点滅させる"
         }
         L10nKey::SettingsLanguage => "言語",
-        L10nKey::SettingsLanguageDesc => "tty7 の表示言語を選択します",
+        L10nKey::SettingsLanguageDesc => "7shell の表示言語を選択します",
         L10nKey::SettingsLanguageEnglish => "English",
         L10nKey::SettingsLanguageChinese => "简体中文",
         L10nKey::SettingsLanguageJapanese => "日本語",
@@ -287,12 +287,12 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::ThemeDuplicateFailed => "テーマを複製できませんでした",
         L10nKey::ThemeSaveFailed => "テーマを保存できませんでした",
         L10nKey::OpenInFileManagerFailed => "{path} を開けませんでした",
-        L10nKey::ExplorerMenuOpenIn => "tty7 で開く",
-        L10nKey::ExplorerMenuOpenHere => "ここで tty7 を開く",
+        L10nKey::ExplorerMenuOpenIn => "7shell で開く",
+        L10nKey::ExplorerMenuOpenHere => "ここで 7shell を開く",
         L10nKey::SettingsDuplicateToEdit => "複製して編集",
         L10nKey::SettingsHosts => "ホスト",
         L10nKey::SettingsNothingMatches => "「{query}」に一致する項目がありません",
-        L10nKey::SettingsInTty7 => "tty7 の設定",
+        L10nKey::SettingsInTty7 => "7shell の設定",
         L10nKey::SettingsImportFromSshConfig => "~/.ssh/config からインポート",
         L10nKey::SettingsNoHostsYet => "まだホストがありません",
         L10nKey::SettingsAliasesLinked => "{count} 件のエイリアスがリンクされています",
@@ -306,7 +306,7 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
             "ホスト {count} 件を追加 — {updated} 件を更新、{unchanged} 件は変更なし"
         }
         L10nKey::SettingsImportIgnored => {
-            "tty7 に設定のないオプションが {count} 件あり、ファイルに残されています: {options}"
+            "7shell に設定のないオプションが {count} 件あり、ファイルに残されています: {options}"
         }
         L10nKey::SettingsImportMoreOptions => "他 {count} 件",
         L10nKey::SettingsForgetPasswordSharedBody => {
@@ -379,7 +379,7 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
             "引用符が対応していないため、この値は保存されませんでした"
         }
         L10nKey::SettingsStartIn => "開始ディレクトリ",
-        L10nKey::SettingsStartInDesc => "tty7 の起動ディレクトリ、ホームフォルダ、または固定パス",
+        L10nKey::SettingsStartInDesc => "7shell の起動ディレクトリ、ホームフォルダ、または固定パス",
         L10nKey::SettingsCustomPath => "カスタムパス",
         L10nKey::SettingsCustomPathDesc => "新しいシェルが起動するディレクトリ",
         L10nKey::SettingsWdInherit => "継承",
@@ -446,9 +446,9 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsBellModeBoth => "点滅 + 音声",
         L10nKey::SettingsPrompt => "プロンプトとコマンド履歴",
         L10nKey::SettingsPromptIntro => {
-            "プロンプトでの tty7 独自のエディターとメニュー。オフでシェルに戻します"
+            "プロンプトでの 7shell 独自のエディターとメニュー。オフでシェルに戻します"
         }
-        L10nKey::SettingsPromptEditor => "tty7 のプロンプトエディター",
+        L10nKey::SettingsPromptEditor => "7shell のプロンプトエディター",
         L10nKey::SettingsPromptEditorDesc => {
             "入力行で選択・取り消し・メニューを使えます。オフでは ZLE、readline、fish に戻します"
         }
@@ -457,11 +457,11 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         }
         L10nKey::SettingsTabCompletion => "タブ補完",
         L10nKey::SettingsTabCompletionDesc => {
-            "Tab で tty7 の補完メニューを開きます。オフならシェルへ"
+            "Tab で 7shell の補完メニューを開きます。オフならシェルへ"
         }
         L10nKey::SettingsHistorySearch => "コマンド履歴検索",
         L10nKey::SettingsHistorySearchDesc => {
-            "⌃R で tty7 のファジー履歴検索を開きます。オフならシェルへ"
+            "⌃R で 7shell のファジー履歴検索を開きます。オフならシェルへ"
         }
         L10nKey::SettingsSelectionClipboard => "選択とクリップボード",
         L10nKey::SettingsSmartSelection => "スマート選択",
@@ -493,7 +493,7 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsDark => "ダーク",
         L10nKey::SettingsLight => "ライト",
         L10nKey::SettingsStartupWindow => "起動時のウィンドウ状態",
-        L10nKey::SettingsStartupWindowDesc => "tty7 起動時のウィンドウ状態",
+        L10nKey::SettingsStartupWindowDesc => "7shell 起動時のウィンドウ状態",
         L10nKey::SettingsRememberWindowSize => "ウィンドウサイズと位置を記憶",
         L10nKey::SettingsRememberWindowSizeDesc => "前回終了時のサイズと位置でウィンドウを開きます",
         L10nKey::SettingsRestoreLastLayout => "前回のレイアウトを復元",
@@ -501,7 +501,7 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
             "起動時に前回のタブ、分割、ディレクトリを復元します"
         }
         L10nKey::SettingsShowTrayIcon => "システムトレイアイコンを表示",
-        L10nKey::SettingsShowTrayIconDesc => "システムトレイに tty7 のアイコンを表示",
+        L10nKey::SettingsShowTrayIconDesc => "システムトレイに 7shell のアイコンを表示",
         L10nKey::SettingsTabs => "タブ",
         L10nKey::SettingsNewTabPosition => "新規タブの表示位置",
         L10nKey::SettingsConfirmClose => "閉じる前に確認",
@@ -542,14 +542,14 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         }
         L10nKey::SettingsDefaultTerminal => "デフォルトのターミナル",
         L10nKey::SettingsDefaultTerminalDesc => {
-            "Unix 実行ファイル、SSH リンク、man ページを tty7 で開きます"
+            "Unix 実行ファイル、SSH リンク、man ページを 7shell で開きます"
         }
         L10nKey::SettingsDefaultTerminalSet => "デフォルトのターミナルに設定",
         L10nKey::SettingsDefaultTerminalSetSuccess => {
-            "tty7 を対応するターミナルファイルとリンクのデフォルトハンドラに設定しました。"
+            "7shell を対応するターミナルファイルとリンクのデフォルトハンドラに設定しました。"
         }
         L10nKey::SettingsDefaultTerminalSetFailed => {
-            "tty7 をデフォルトのターミナルに設定できませんでした: {error}"
+            "7shell をデフォルトのターミナルに設定できませんでした: {error}"
         }
         L10nKey::SettingsVersion => "バージョン",
         L10nKey::SettingsUpdates => "アップデート",
@@ -572,7 +572,7 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsUpdateReady => {
             "{version} のダウンロードと検証が完了し、インストールできます。"
         }
-        L10nKey::SettingsUpdateReadyNextLaunch => "次回 tty7 を起動したときに適用されます。",
+        L10nKey::SettingsUpdateReadyNextLaunch => "次回 7shell を起動したときに適用されます。",
         L10nKey::SettingsUpdateInstallNow => "インストールして再起動",
         L10nKey::SettingsUpdateDiscard => "破棄",
         L10nKey::SettingsAutoDownload => "アップデートをバックグラウンドでダウンロード",
@@ -585,25 +585,25 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsUpdateChannelNightly => "ナイトリー",
         L10nKey::UpdateDialogTitle => "アップデートがあります",
         L10nKey::UpdateDialogDetail => {
-            "tty7 {version} が利用できます（現在 {current}）。インストールするとアプリが再起動します。tty7 server は動いたままなので、ペインの中身は残ります"
+            "7shell {version} が利用できます（現在 {current}）。インストールするとアプリが再起動します。7shell server は動いたままなので、ペインの中身は残ります"
         }
         L10nKey::UpdateDialogDetailWindows => {
-            "tty7 {version} が利用できます（現在 {current}）。インストールするとアプリと tty7 server が再起動します。ペインのプロセスは終了し、タブとレイアウトは新しいシェルで復元されます"
+            "7shell {version} が利用できます（現在 {current}）。インストールするとアプリと 7shell server が再起動します。ペインのプロセスは終了し、タブとレイアウトは新しいシェルで復元されます"
         }
         L10nKey::UpdateDialogDetailManual => {
-            "tty7 {version} が利用できます（現在 {current}）。{hint}"
+            "7shell {version} が利用できます（現在 {current}）。{hint}"
         }
         L10nKey::UpdateDialogCannotSelfUpdate => "このインストールは自動更新できません。",
         L10nKey::UpdateDialogLater => "後で",
         L10nKey::UpdateDialogNextLaunch => "次回起動時にインストール",
         L10nKey::UpdateDialogNeedsElevation => {
-            "tty7 は全ユーザー向けにインストールされているため、インストール前に Windows の管理者承認が一度求められます。tty7 自体が管理者権限で実行されることはありません"
+            "7shell は全ユーザー向けにインストールされているため、インストール前に Windows の管理者承認が一度求められます。7shell 自体が管理者権限で実行されることはありません"
         }
         L10nKey::SettingsUpdateCheckFailed => "アップデートを確認できませんでした: {error}",
         L10nKey::SettingsUpdatePrepareFailed => "アップデートに失敗しました: {error}",
         L10nKey::SettingsUpdateLaunchFailed => "インストーラーを起動できませんでした: {error}",
         L10nKey::SettingsUpdateUnsupportedMacos => {
-            "この tty7 は書き込み可能な tty7.app バンドルにないため、自分自身を置き換えられません。「アプリケーション」へ移動するか、リリースページから更新してください"
+            "この 7shell は書き込み可能な 7shell.app バンドルにないため、自分自身を置き換えられません。「アプリケーション」へ移動するか、リリースページから更新してください"
         }
         L10nKey::SettingsUpdateUnsupportedLinux => {
             "このアーキテクチャ向けの Linux パッケージはリリースにありません。ソースからビルドするか、パッケージマネージャーをご利用ください"
@@ -612,10 +612,10 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
             "Linux は手動で更新します。リリースページから {name} をダウンロードするか、パッケージマネージャーをご利用ください"
         }
         L10nKey::SettingsUpdateUnsupportedWindows => {
-            "この tty7 は認識可能な Inno Setup 版でもポータブル ZIP 版でもないため、自動更新できません。リリースページを開いて手動で更新してください"
+            "この 7shell は認識可能な Inno Setup 版でもポータブル ZIP 版でもないため、自動更新できません。リリースページを開いて手動で更新してください"
         }
         L10nKey::SettingsUpdateWindowsAllUsers => {
-            "tty7 はすべてのユーザー向けにインストールされており、置き換えには管理者権限が必要ですが、tty7 は自ら昇格を要求しません。リリースページからインストーラーを実行して更新してください"
+            "7shell はすべてのユーザー向けにインストールされており、置き換えには管理者権限が必要ですが、7shell は自ら昇格を要求しません。リリースページからインストーラーを実行して更新してください"
         }
         L10nKey::SettingsUpdateUnsupportedPlatform => {
             "このプラットフォームでは自動インストールを利用できません。リリースページを開いてください"
@@ -624,15 +624,15 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
             "このリリースには、現在のインストール形式に合う {name} パッケージがありません。リリースページを開いて別のパッケージを選んでください"
         }
         L10nKey::SettingsUpdateMissingChecksums => {
-            "このリリースには checksums.txt がないため、tty7 は自動インストールを行いません"
+            "このリリースには checksums.txt がないため、7shell は自動インストールを行いません"
         }
         L10nKey::SettingsVersionAvailable => "バージョン {version} が利用可能です",
         L10nKey::SettingsCheckUpdatesDesc => "自動更新できない場合はリリースページを開く",
         L10nKey::SettingsCheckUpdatesOnLaunch => "起動時にアップデートを確認",
-        L10nKey::SettingsServer => "tty7 server",
+        L10nKey::SettingsServer => "7shell server",
         L10nKey::SettingsServerDesc => "ターミナルセッションをバックグラウンドで実行し続けます",
         L10nKey::SettingsAppHttpProxy => "アップデート用プロキシ",
-        L10nKey::SettingsAppHttpProxyDesc => "tty7 の更新チェック用。空欄ならシステム設定",
+        L10nKey::SettingsAppHttpProxyDesc => "7shell の更新チェック用。空欄ならシステム設定",
         L10nKey::SettingsAppHttpProxyInvalid => {
             "プロキシアドレスとして正しくないため、この値は保存されませんでした"
         }
@@ -1055,7 +1055,9 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::PanelProcessesTotal => "合計",
         L10nKey::PanelPortsSubtitle => "ポート",
         L10nKey::PanelLatency => "遅延",
-        L10nKey::PanelPortsUnsupported => "リモートの tty7-server が古く、ポートを列挙できません。",
+        L10nKey::PanelPortsUnsupported => {
+            "リモートの 7shell-server が古く、ポートを列挙できません。"
+        }
         L10nKey::PanelPortsProbeFailed => {
             "このペインが何をリッスンしているか確認できませんでした。"
         }
@@ -1164,7 +1166,7 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::IoBusy => "他のプログラムが使用中です。",
         L10nKey::IoTimedOut => "時間内に応答がありませんでした。",
         L10nKey::TreeWindowOpenedEmpty => {
-            "サーバーがこのウィンドウのタブを渡さなかったため、空のまま開きました。失われたものはなく、応答すれば戻ります。戻らない場合はコマンドパレットの「tty7 server を再起動」を実行してください"
+            "サーバーがこのウィンドウのタブを渡さなかったため、空のまま開きました。失われたものはなく、応答すれば戻ります。戻らない場合はコマンドパレットの「7shell server を再起動」を実行してください"
         }
         L10nKey::CmdGroupTabsPanes => "タブとペイン",
         L10nKey::CmdGroupWorkspaces => "ワークスペース",
@@ -1200,7 +1202,7 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdCopyWorkingDirectory => "作業ディレクトリをコピー",
         L10nKey::CmdCopyPaneAddress => "ペインアドレスをコピー",
         L10nKey::CmdCopyPaneAddressSubtitle => {
-            "フォーカス中ペインの %id（tty7 send/capture にそのまま貼れる）"
+            "フォーカス中ペインの %id（7shell send/capture にそのまま貼れる）"
         }
         L10nKey::CmdHibernateTab => "タブを休止",
         L10nKey::CmdHibernateTabSubtitle => "プロセスを停止してメモリを解放。選択すると復帰",
@@ -1259,12 +1261,12 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdSshConnectWithInput => "SSH: {input} に接続",
         L10nKey::CmdSettings => "設定…",
         L10nKey::CmdKeyboardShortcuts => "キーボードショートカット",
-        L10nKey::CmdAboutTty7 => "tty7 について",
+        L10nKey::CmdAboutTty7 => "7shell について",
         L10nKey::CmdCheckForUpdates => "アップデートを確認…",
         L10nKey::CmdDocumentation => "ドキュメント",
         L10nKey::CmdJoinDiscord => "Discord に参加",
         L10nKey::CmdReportIssue => "問題を報告…",
-        L10nKey::CmdQuitTty7 => "tty7 を終了",
+        L10nKey::CmdQuitTty7 => "7shell を終了",
         L10nKey::CmdQuitTty7Subtitle => "サーバーを停止し、実行中のすべてのシェルを終了",
         L10nKey::CmdQuickConnect => "「{target}」に接続",
         L10nKey::CmdQuickConnectSaveProfile => "「{target}」をプロファイルとして保存…",
@@ -1357,7 +1359,7 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
             "“{wrapper}”がこのペインのシェルレポートを横取りしているため、インライン補完と Ctrl+R メニューは使えません。シェル独自の履歴検索は引き続き使えます。"
         }
         L10nKey::IntegrationNoticeNotEngaged => {
-            "このペインでは tty7 シェル統合が有効になっておらず、インライン補完と Ctrl+R メニューは使えません。よくある原因は、独自の引数で起動したシェル、PTY ラッパー、未対応のシェルです。"
+            "このペインでは 7shell シェル統合が有効になっておらず、インライン補完と Ctrl+R メニューは使えません。よくある原因は、独自の引数で起動したシェル、PTY ラッパー、未対応のシェルです。"
         }
         L10nKey::PaneTitleProcessExited => "{title} — プロセスが終了しました",
         L10nKey::LoopbackForwardFailed => ":{port} を転送できませんでした — {error}",
@@ -1373,14 +1375,14 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         }
         L10nKey::ScmFilesChanged => "{count} 個のファイルが変更されました",
         L10nKey::ScmStagedFileCount => "{count} 個のファイルがステージされました",
-        L10nKey::AppMenuAbout => "tty7 について",
+        L10nKey::AppMenuAbout => "7shell について",
         L10nKey::AppMenuCheckForUpdates => "アップデートを確認…",
         L10nKey::AppMenuSettings => "設定…",
         L10nKey::AppMenuServices => "サービス",
-        L10nKey::AppMenuHideApp => "tty7 を非表示",
+        L10nKey::AppMenuHideApp => "7shell を非表示",
         L10nKey::AppMenuHideOthers => "ほかを非表示",
         L10nKey::AppMenuShowAll => "すべて表示",
-        L10nKey::AppMenuQuit => "tty7 を終了",
+        L10nKey::AppMenuQuit => "7shell を終了",
         L10nKey::AppMenuFile => "ファイル",
         L10nKey::AppMenuEdit => "編集",
         L10nKey::AppMenuView => "表示",
@@ -1425,18 +1427,27 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::AppMenuRevealInFinder => "Finder に表示",
         L10nKey::AppMenuRevealInFolder => "含まれるフォルダーを開く",
         L10nKey::AppMenuCopyLinkPath => "パスをコピー",
-        L10nKey::AppMenuDocumentation => "tty7 ドキュメント",
+        L10nKey::AppMenuDocumentation => "7shell ドキュメント",
         L10nKey::AppMenuKeyboardShortcuts => "キーボードショートカット",
         L10nKey::AppMenuJoinDiscord => "Discord に参加",
         L10nKey::AppMenuReportIssue => "問題を報告…",
         L10nKey::WindowUntitled => "無題",
-        L10nKey::TrayShowTty7 => "tty7 を表示",
+        L10nKey::TrayShowTty7 => "7shell を表示",
         L10nKey::TrayNotifications => "通知",
         L10nKey::NotifyCommandFinished => "コマンドが {secs} 秒で完了しました",
         L10nKey::NotifyCommandFinishedWithCommand => "{command} — {secs} 秒で完了しました",
         L10nKey::TabTooltipMore => "その他",
         L10nKey::TabTooltipHideDetailPanel => "詳細パネルを非表示",
         L10nKey::TabTooltipShowDetailPanel => "詳細パネルを表示",
+        L10nKey::AppMenuHostRail => "ホストサイドバー",
+        L10nKey::TabTooltipShowHostRail => "ホストサイドバーを表示",
+        L10nKey::TabTooltipHideHostRail => "ホストサイドバーを隠す",
+        L10nKey::RailHostsTitle => "ホスト",
+        L10nKey::RailHostsEmpty => {
+            "ホストがまだありません — 設定 → SSH で追加して、ここでダブルクリックして開きます。"
+        }
+        L10nKey::CmdShowHostRail => "ホストサイドバーを表示",
+        L10nKey::CmdHideHostRail => "ホストサイドバーを隠す",
         L10nKey::TabTooltipZoomed => "ペインを拡大中 — 他のペインは非表示",
         L10nKey::PaneZoomedBadge => "拡大中 · {count} 個中 1 個のペイン",
         L10nKey::TabMenuLocalShells => "ローカル",
@@ -1504,13 +1515,13 @@ pub fn translate_variant_ja(key: L10nKey, branch: &'static str) -> Option<&'stat
             "ホスト {count} 件を追加 — {updated} 件を更新、{unchanged} 件は変更なし"
         }
         (L10nKey::SettingsImportIgnored, "zero") => {
-            "ファイル内のすべてのオプションに tty7 側の設定があります"
+            "ファイル内のすべてのオプションに 7shell 側の設定があります"
         }
         (L10nKey::SettingsImportIgnored, "one") => {
-            "tty7 に設定のないオプションが 1 件あり、ファイルに残されています: {options}"
+            "7shell に設定のないオプションが 1 件あり、ファイルに残されています: {options}"
         }
         (L10nKey::SettingsImportIgnored, "other") => {
-            "tty7 に設定のないオプションが {count} 件あり、ファイルに残されています: {options}"
+            "7shell に設定のないオプションが {count} 件あり、ファイルに残されています: {options}"
         }
         (L10nKey::SettingsRulesOpenedWithConnection, "zero") => "接続と同時に開くルール 0 件",
         (L10nKey::SettingsRulesOpenedWithConnection, "one") => "接続と同時に開くルール 1 件",
