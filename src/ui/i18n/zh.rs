@@ -44,7 +44,7 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsConnectInNewTab => "在新标签页中连接",
         L10nKey::SettingsCopied => "已复制",
         L10nKey::SettingsCopySshCommand => "复制 ssh 命令",
-        L10nKey::SettingsStoredInTty7 => "保存在 tty7 设置中",
+        L10nKey::SettingsStoredInTty7 => "保存在 7shell 设置中",
         L10nKey::SettingsClickAgainToRemove => "再次点击以删除",
         L10nKey::SettingsRemoveHost => "删除主机",
         L10nKey::SettingsEditHost => "编辑",
@@ -77,7 +77,9 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::PanelSearchSearching => "正在搜索…",
         L10nKey::PanelSearchNoMatches => "没有找到“{query}”。",
         L10nKey::PanelSearchBadPattern => "不是有效的正则表达式：{e}",
-        L10nKey::PanelSearchServerTooOld => "这台机器上的 tty7-server 版本过旧，无法搜索文件内容。",
+        L10nKey::PanelSearchServerTooOld => {
+            "这台机器上的 7shell-server 版本过旧，无法搜索文件内容。"
+        }
         L10nKey::PanelSearchServerTooOldHint => "请更新该主机上的服务器后再使用搜索。",
         L10nKey::PanelSearchFailed => "搜索失败：{e}",
         L10nKey::PanelSearchResultCount => "{count} 个结果",
@@ -154,9 +156,9 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::RememberKeychain => "记住（钥匙串）",
         L10nKey::Cancel => "取消",
         L10nKey::Close => "关闭",
-        L10nKey::QuitStopServerTitle => "退出并停止 tty7 server？",
+        L10nKey::QuitStopServerTitle => "退出并停止 7shell server？",
         L10nKey::QuitStopServerBody => {
-            "这会退出 tty7 并停止 tty7 server，shell 里正在跑的东西都会被终止。标签页和布局会保留，下次启动时以全新的 shell 打开。（只关窗口的话应用收进托盘，shell 继续跑。）"
+            "这会退出 7shell 并停止 7shell server，shell 里正在跑的东西都会被终止。标签页和布局会保留，下次启动时以全新的 shell 打开。（只关窗口的话应用收进托盘，shell 继续跑。）"
         }
         L10nKey::QuitAndStop => "退出并停止",
         L10nKey::CloseSshConnectionTitle => "关闭这个 SSH 连接？",
@@ -207,7 +209,7 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsCursorBlink => "光标闪烁",
         L10nKey::SettingsCursorBlinkDesc => "终端获得焦点时让光标闪烁。",
         L10nKey::SettingsLanguage => "语言",
-        L10nKey::SettingsLanguageDesc => "选择 tty7 界面使用的语言。",
+        L10nKey::SettingsLanguageDesc => "选择 7shell 界面使用的语言。",
         L10nKey::SettingsLanguageEnglish => "English",
         L10nKey::SettingsLanguageChinese => "简体中文",
         L10nKey::SettingsLanguageJapanese => "日本語",
@@ -261,12 +263,12 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::ThemeDuplicateFailed => "无法复制主题",
         L10nKey::ThemeSaveFailed => "无法保存主题",
         L10nKey::OpenInFileManagerFailed => "无法打开 {path}",
-        L10nKey::ExplorerMenuOpenIn => "在 tty7 中打开",
-        L10nKey::ExplorerMenuOpenHere => "在此处打开 tty7",
+        L10nKey::ExplorerMenuOpenIn => "在 7shell 中打开",
+        L10nKey::ExplorerMenuOpenHere => "在此处打开 7shell",
         L10nKey::SettingsDuplicateToEdit => "复制以编辑",
         L10nKey::SettingsHosts => "主机",
         L10nKey::SettingsNothingMatches => "没有匹配 {query} 的内容。",
-        L10nKey::SettingsInTty7 => "tty7 设置",
+        L10nKey::SettingsInTty7 => "7shell 设置",
         L10nKey::SettingsImportFromSshConfig => "从 ~/.ssh/config 导入",
         L10nKey::SettingsNoHostsYet => "还没有主机",
         L10nKey::SettingsAliasesLinked => "已关联 {count} 个别名。",
@@ -276,7 +278,7 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
             "新增 {count} 个主机——更新 {updated} 个，{unchanged} 个已是最新"
         }
         L10nKey::SettingsImportIgnored => {
-            "有 {count} 个选项在 tty7 中没有对应设置，仍留在文件里：{options}"
+            "有 {count} 个选项在 7shell 中没有对应设置，仍留在文件里：{options}"
         }
         L10nKey::SettingsImportMoreOptions => "还有 {count} 个",
         L10nKey::SettingsForgetPasswordSharedBody => {
@@ -333,7 +335,7 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsArgumentsDesc => "按命令行规则切分，例如 -l 或 -c \"echo hi\"。",
         L10nKey::SettingsArgumentsInvalid => "引号不配对，该值未保存。",
         L10nKey::SettingsStartIn => "启动目录",
-        L10nKey::SettingsStartInDesc => "tty7 的启动目录、主目录或固定路径。",
+        L10nKey::SettingsStartInDesc => "7shell 的启动目录、主目录或固定路径。",
         L10nKey::SettingsCustomPath => "自定义路径",
         L10nKey::SettingsCustomPathDesc => "新 shell 启动的目录。",
         L10nKey::SettingsWdInherit => "继承",
@@ -387,8 +389,8 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsBellModeAudible => "声音",
         L10nKey::SettingsBellModeBoth => "闪烁 + 声音",
         L10nKey::SettingsPrompt => "提示符与命令历史",
-        L10nKey::SettingsPromptIntro => "提示符上 tty7 自带的编辑器和菜单，关闭即交还给 shell。",
-        L10nKey::SettingsPromptEditor => "tty7 提示符编辑器",
+        L10nKey::SettingsPromptIntro => "提示符上 7shell 自带的编辑器和菜单，关闭即交还给 shell。",
+        L10nKey::SettingsPromptEditor => "7shell 提示符编辑器",
         L10nKey::SettingsPromptEditorDesc => {
             "在输入行上提供选择、撤销和菜单。关闭后交还给 ZLE、readline 或 fish。"
         }
@@ -396,9 +398,9 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
             "依赖提示符编辑器：关闭提示符编辑器时，此按键由 shell 处理。"
         }
         L10nKey::SettingsTabCompletion => "Tab 补全",
-        L10nKey::SettingsTabCompletionDesc => "Tab 打开 tty7 的补全菜单，关闭后交给 shell。",
+        L10nKey::SettingsTabCompletionDesc => "Tab 打开 7shell 的补全菜单，关闭后交给 shell。",
         L10nKey::SettingsHistorySearch => "命令历史搜索",
-        L10nKey::SettingsHistorySearchDesc => "⌃R 打开 tty7 的模糊历史搜索，关闭后交给 shell。",
+        L10nKey::SettingsHistorySearchDesc => "⌃R 打开 7shell 的模糊历史搜索，关闭后交给 shell。",
         L10nKey::SettingsSelectionClipboard => "选择与剪贴板",
         L10nKey::SettingsSmartSelection => "智能选择",
         L10nKey::SettingsSmartSelectionDesc => "双击选中完整的 URL、路径、邮箱或括号对。",
@@ -427,13 +429,13 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsDark => "深色",
         L10nKey::SettingsLight => "浅色",
         L10nKey::SettingsStartupWindow => "启动窗口",
-        L10nKey::SettingsStartupWindowDesc => "tty7 启动时的窗口状态。",
+        L10nKey::SettingsStartupWindowDesc => "7shell 启动时的窗口状态。",
         L10nKey::SettingsRememberWindowSize => "记住窗口大小与位置",
         L10nKey::SettingsRememberWindowSizeDesc => "按上次退出时的大小和位置打开窗口。",
         L10nKey::SettingsRestoreLastLayout => "恢复上次布局",
         L10nKey::SettingsRestoreLastLayoutDesc => "启动时恢复上次的标签页、分屏和目录。",
         L10nKey::SettingsShowTrayIcon => "显示托盘图标",
-        L10nKey::SettingsShowTrayIconDesc => "在系统托盘显示 tty7 图标。",
+        L10nKey::SettingsShowTrayIconDesc => "在系统托盘显示 7shell 图标。",
         L10nKey::SettingsTabs => "标签页",
         L10nKey::SettingsNewTabPosition => "新标签页位置",
         L10nKey::SettingsNewTabPositionDesc => "新打开的标签页插入的位置。",
@@ -472,13 +474,13 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         }
         L10nKey::SettingsDefaultTerminal => "默认终端",
         L10nKey::SettingsDefaultTerminalDesc => {
-            "用 tty7 打开 Unix 可执行文件、SSH 链接和 man 页面。"
+            "用 7shell 打开 Unix 可执行文件、SSH 链接和 man 页面。"
         }
         L10nKey::SettingsDefaultTerminalSet => "设为默认终端",
         L10nKey::SettingsDefaultTerminalSetSuccess => {
-            "tty7 已成为受支持终端文件和链接的默认处理程序。"
+            "7shell 已成为受支持终端文件和链接的默认处理程序。"
         }
-        L10nKey::SettingsDefaultTerminalSetFailed => "无法将 tty7 设为默认终端：{error}",
+        L10nKey::SettingsDefaultTerminalSetFailed => "无法将 7shell 设为默认终端：{error}",
         L10nKey::SettingsVersion => "版本",
         L10nKey::SettingsUpdates => "更新",
         L10nKey::SettingsUpdateAndRelaunch => "更新并重新启动",
@@ -496,7 +498,7 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsUpdateDownloadManually => "手动下载",
         L10nKey::SettingsUpdateFailedTitle => "更新到 {version} 失败。",
         L10nKey::SettingsUpdateReady => "{version} 已下载并校验完成，可以安装。",
-        L10nKey::SettingsUpdateReadyNextLaunch => "下次启动 tty7 时会自动装上。",
+        L10nKey::SettingsUpdateReadyNextLaunch => "下次启动 7shell 时会自动装上。",
         L10nKey::SettingsUpdateInstallNow => "安装并重启",
         L10nKey::SettingsUpdateDiscard => "丢弃",
         L10nKey::SettingsAutoDownload => "后台下载更新",
@@ -507,23 +509,23 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsUpdateChannelNightly => "每夜构建",
         L10nKey::UpdateDialogTitle => "有可用更新",
         L10nKey::UpdateDialogDetail => {
-            "tty7 {version} 已发布，你现在是 {current}。安装会重启应用；tty7 server 不动，窗格里的东西都还在。"
+            "7shell {version} 已发布，你现在是 {current}。安装会重启应用；7shell server 不动，窗格里的东西都还在。"
         }
         L10nKey::UpdateDialogDetailWindows => {
-            "tty7 {version} 已发布，你现在是 {current}。安装会重启应用和 tty7 server：窗格里的进程会被结束，标签页和布局以全新的 shell 恢复。"
+            "7shell {version} 已发布，你现在是 {current}。安装会重启应用和 7shell server：窗格里的进程会被结束，标签页和布局以全新的 shell 恢复。"
         }
-        L10nKey::UpdateDialogDetailManual => "tty7 {version} 已发布，你现在是 {current}。{hint}",
+        L10nKey::UpdateDialogDetailManual => "7shell {version} 已发布，你现在是 {current}。{hint}",
         L10nKey::UpdateDialogCannotSelfUpdate => "当前安装方式不支持自动更新。",
         L10nKey::UpdateDialogLater => "以后再说",
         L10nKey::UpdateDialogNextLaunch => "下次启动时安装",
         L10nKey::UpdateDialogNeedsElevation => {
-            "tty7 是为所有用户安装的，安装前 Windows 会请求一次管理员批准。tty7 本身不会以管理员身份运行。"
+            "7shell 是为所有用户安装的，安装前 Windows 会请求一次管理员批准。7shell 本身不会以管理员身份运行。"
         }
         L10nKey::SettingsUpdateCheckFailed => "无法检查更新：{error}",
         L10nKey::SettingsUpdatePrepareFailed => "更新失败：{error}",
         L10nKey::SettingsUpdateLaunchFailed => "无法启动安装程序：{error}",
         L10nKey::SettingsUpdateUnsupportedMacos => {
-            "当前应用不在可写的 tty7.app 包内，无法自动更新。请把 tty7 移到“应用程序”，或打开发布页面更新。"
+            "当前应用不在可写的 7shell.app 包内，无法自动更新。请把 7shell 移到“应用程序”，或打开发布页面更新。"
         }
         L10nKey::SettingsUpdateUnsupportedLinux => {
             "发布版本中没有适用于该架构的 Linux 包。请自行从源码构建，或使用包管理器。"
@@ -535,22 +537,22 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
             "当前副本不是可识别的 Inno Setup 安装版或便携 ZIP 版，无法自我更新。请打开发布页面手动更新。"
         }
         L10nKey::SettingsUpdateWindowsAllUsers => {
-            "tty7 是为所有用户安装的，替换需要管理员权限，而 tty7 不会自行提权。请打开发布页面，自行运行安装程序更新。"
+            "7shell 是为所有用户安装的，替换需要管理员权限，而 7shell 不会自行提权。请打开发布页面，自行运行安装程序更新。"
         }
         L10nKey::SettingsUpdateUnsupportedPlatform => "此平台不支持自动安装，请打开发布页面。",
         L10nKey::SettingsUpdateMissingPackage => {
             "该版本没有适用于当前安装的 {name} 包。请打开发布页面选择其他包。"
         }
         L10nKey::SettingsUpdateMissingChecksums => {
-            "该版本缺少 checksums.txt，因此 tty7 拒绝自动安装。"
+            "该版本缺少 checksums.txt，因此 7shell 拒绝自动安装。"
         }
         L10nKey::SettingsVersionAvailable => "新版本 {version} 可用。",
         L10nKey::SettingsCheckUpdatesDesc => "无法就地更新的安装方式会改为打开发布页面。",
         L10nKey::SettingsCheckUpdatesOnLaunch => "启动时检查更新",
-        L10nKey::SettingsServer => "tty7 server",
+        L10nKey::SettingsServer => "7shell server",
         L10nKey::SettingsServerDesc => "让终端会话在后台持续运行。",
         L10nKey::SettingsAppHttpProxy => "更新代理",
-        L10nKey::SettingsAppHttpProxyDesc => "仅用于 tty7 的更新检查，留空跟随系统。",
+        L10nKey::SettingsAppHttpProxyDesc => "仅用于 7shell 的更新检查，留空跟随系统。",
         L10nKey::SettingsAppHttpProxyInvalid => "不是有效的代理地址，该值未保存。",
         L10nKey::SettingsSearchAboutKeywords => {
             "关于 版本 许可证 致谢 构建 更新 检查 github about version license credits update"
@@ -953,7 +955,7 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::PanelProcessesTotal => "合计",
         L10nKey::PanelPortsSubtitle => "端口",
         L10nKey::PanelLatency => "延迟",
-        L10nKey::PanelPortsUnsupported => "对端的 tty7-server 太旧，列不出端口。",
+        L10nKey::PanelPortsUnsupported => "对端的 7shell-server 太旧，列不出端口。",
         L10nKey::PanelPortsProbeFailed => "没能查出这个窗格在监听什么。",
         L10nKey::PanelPortsEmpty => "没有转发的端口",
         L10nKey::PanelPortsRestricted => "这里有以其他用户身份运行的进程，看不到它们的端口。",
@@ -1044,7 +1046,7 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::IoBusy => "它正被其他程序占用。",
         L10nKey::IoTimedOut => "对方没有在规定时间内响应。",
         L10nKey::TreeWindowOpenedEmpty => {
-            "tty7 server 尚未返回这个窗口的标签页，所以窗口暂时是空的。会话没有丢失，server 响应后会自动恢复；如果长时间没有恢复，请在命令面板中执行“重启 tty7 server”。"
+            "7shell server 尚未返回这个窗口的标签页，所以窗口暂时是空的。会话没有丢失，server 响应后会自动恢复；如果长时间没有恢复，请在命令面板中执行“重启 7shell server”。"
         }
         L10nKey::CmdGroupTabsPanes => "标签页与窗格",
         L10nKey::CmdGroupWorkspaces => "工作区",
@@ -1079,7 +1081,7 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdRecentTabSwitcherReverse => "最近标签页切换器（反向）",
         L10nKey::CmdCopyWorkingDirectory => "复制工作目录",
         L10nKey::CmdCopyPaneAddress => "复制面板地址",
-        L10nKey::CmdCopyPaneAddressSubtitle => "当前面板的 %id，可直接用于 tty7 send/capture",
+        L10nKey::CmdCopyPaneAddressSubtitle => "当前面板的 %id，可直接用于 7shell send/capture",
         L10nKey::CmdHibernateTab => "休眠标签页",
         L10nKey::CmdHibernateTabSubtitle => "停止其中的进程以释放内存，选中即可唤醒",
         L10nKey::CmdClosePaneTab => "关闭窗格/标签页",
@@ -1137,27 +1139,27 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::CmdSshConnectWithInput => "SSH：连接 {input}",
         L10nKey::CmdSettings => "设置…",
         L10nKey::CmdKeyboardShortcuts => "快捷键",
-        L10nKey::CmdAboutTty7 => "关于 tty7",
+        L10nKey::CmdAboutTty7 => "关于 7shell",
         L10nKey::CmdCheckForUpdates => "检查更新…",
         L10nKey::CmdDocumentation => "文档",
         L10nKey::CmdJoinDiscord => "加入 Discord",
         L10nKey::CmdReportIssue => "报告问题…",
-        L10nKey::CmdQuitTty7 => "退出 tty7",
+        L10nKey::CmdQuitTty7 => "退出 7shell",
         L10nKey::CmdQuitTty7Subtitle => "停止服务；结束所有运行中的 shell",
         L10nKey::CmdQuickConnect => "连接到“{target}”",
         L10nKey::CmdQuickConnectSaveProfile => "将“{target}”保存为主机配置…",
         L10nKey::CmdRecent => "最近使用",
         L10nKey::ConfigQuarantinedStartup => {
-            "config.json 无法解析。tty7 正以默认设置运行，原内容已保留为旁边的 config.json.corrupt。修好后会自动重载；在此之前，设置里的更改不会保存。"
+            "config.json 无法解析。7shell 正以默认设置运行，原内容已保留为旁边的 config.json.corrupt。修好后会自动重载；在此之前，设置里的更改不会保存。"
         }
         L10nKey::ConfigQuarantinedReload => {
-            "修改后的 config.json 无法解析。tty7 保留了当前在用的设置，文件内容另存为旁边的 config.json.corrupt。修好后会自动重载；在此之前保存设置会覆盖它。"
+            "修改后的 config.json 无法解析。7shell 保留了当前在用的设置，文件内容另存为旁边的 config.json.corrupt。修好后会自动重载；在此之前保存设置会覆盖它。"
         }
         L10nKey::ConfigUnreadableStartup => {
-            "config.json 读取失败。tty7 正以默认设置运行，文件原样保留。修好权限或内容后会自动重载；在此之前，设置里的更改不会保存。"
+            "config.json 读取失败。7shell 正以默认设置运行，文件原样保留。修好权限或内容后会自动重载；在此之前，设置里的更改不会保存。"
         }
         L10nKey::ConfigUnreadableReload => {
-            "config.json 读取失败。tty7 保留了当前在用的设置，文件也原样保留。修好权限或内容后会自动重载；在此之前保存设置会覆盖它。"
+            "config.json 读取失败。7shell 保留了当前在用的设置，文件也原样保留。修好权限或内容后会自动重载；在此之前保存设置会覆盖它。"
         }
         L10nKey::AppReopenTabFailed => "无法重新打开标签页：没有启动终端",
         L10nKey::AppOpenTerminalFailed => "无法打开终端：{error}",
@@ -1231,7 +1233,7 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
             "“{wrapper}”截获了此窗格的 shell 上报，内联补全和 Ctrl+R 菜单不可用。shell 自带的历史搜索仍可使用。"
         }
         L10nKey::IntegrationNoticeNotEngaged => {
-            "此窗格的 tty7 shell 集成没生效，内联补全和 Ctrl+R 菜单不可用。常见原因：用自己参数启动的 shell、PTY 包装器，或不受支持的 shell。"
+            "此窗格的 7shell shell 集成没生效，内联补全和 Ctrl+R 菜单不可用。常见原因：用自己参数启动的 shell、PTY 包装器，或不受支持的 shell。"
         }
         L10nKey::PaneTitleProcessExited => "{title} — 进程已退出",
         L10nKey::LoopbackForwardFailed => "无法转发 :{port}——{error}",
@@ -1245,14 +1247,14 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::PanelMoreChangedFiles => "…还有 {count} 个变更文件——运行 git diff 查看。",
         L10nKey::ScmFilesChanged => "{count} 个文件改动",
         L10nKey::ScmStagedFileCount => "已暂存 {count} 个文件",
-        L10nKey::AppMenuAbout => "关于 tty7",
+        L10nKey::AppMenuAbout => "关于 7shell",
         L10nKey::AppMenuCheckForUpdates => "检查更新…",
         L10nKey::AppMenuSettings => "设置…",
         L10nKey::AppMenuServices => "服务",
-        L10nKey::AppMenuHideApp => "隐藏 tty7",
+        L10nKey::AppMenuHideApp => "隐藏 7shell",
         L10nKey::AppMenuHideOthers => "隐藏其他",
         L10nKey::AppMenuShowAll => "显示全部",
-        L10nKey::AppMenuQuit => "退出 tty7",
+        L10nKey::AppMenuQuit => "退出 7shell",
         L10nKey::AppMenuFile => "文件",
         L10nKey::AppMenuEdit => "编辑",
         L10nKey::AppMenuView => "视图",
@@ -1297,18 +1299,25 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::AppMenuRevealInFinder => "在访达中显示",
         L10nKey::AppMenuRevealInFolder => "打开所在文件夹",
         L10nKey::AppMenuCopyLinkPath => "复制路径",
-        L10nKey::AppMenuDocumentation => "tty7 文档",
+        L10nKey::AppMenuDocumentation => "7shell 文档",
         L10nKey::AppMenuKeyboardShortcuts => "快捷键",
         L10nKey::AppMenuJoinDiscord => "加入 Discord",
         L10nKey::AppMenuReportIssue => "报告问题…",
         L10nKey::WindowUntitled => "未命名",
-        L10nKey::TrayShowTty7 => "显示 tty7",
+        L10nKey::TrayShowTty7 => "显示 7shell",
         L10nKey::TrayNotifications => "通知",
         L10nKey::NotifyCommandFinished => "命令运行完成，用时 {secs} 秒",
         L10nKey::NotifyCommandFinishedWithCommand => "{command} 已完成，用时 {secs} 秒",
         L10nKey::TabTooltipMore => "更多",
         L10nKey::TabTooltipHideDetailPanel => "隐藏详情面板",
         L10nKey::TabTooltipShowDetailPanel => "显示详情面板",
+        L10nKey::AppMenuHostRail => "主机侧栏",
+        L10nKey::TabTooltipShowHostRail => "显示主机侧栏",
+        L10nKey::TabTooltipHideHostRail => "隐藏主机侧栏",
+        L10nKey::RailHostsTitle => "主机",
+        L10nKey::RailHostsEmpty => "还没有主机——先在 设置 → SSH 里添加，再回到这里双击打开。",
+        L10nKey::CmdShowHostRail => "显示主机侧栏",
+        L10nKey::CmdHideHostRail => "隐藏主机侧栏",
         L10nKey::TabTooltipZoomed => "窗格已缩放，其他窗格已隐藏",
         L10nKey::PaneZoomedBadge => "已缩放 · 第 1 个，共 {count} 个窗格",
         L10nKey::TabMenuLocalShells => "本地",
@@ -1373,12 +1382,12 @@ pub fn translate_variant_zh(key: L10nKey, branch: &'static str) -> Option<&'stat
         (L10nKey::SettingsImportSummary, "other") => {
             "新增 {count} 个主机——更新 {updated} 个，{unchanged} 个已是最新"
         }
-        (L10nKey::SettingsImportIgnored, "zero") => "文件里的每个选项在 tty7 中都有对应设置。",
+        (L10nKey::SettingsImportIgnored, "zero") => "文件里的每个选项在 7shell 中都有对应设置。",
         (L10nKey::SettingsImportIgnored, "one") => {
-            "有 1 个选项在 tty7 中没有对应设置，仍留在文件里：{options}"
+            "有 1 个选项在 7shell 中没有对应设置，仍留在文件里：{options}"
         }
         (L10nKey::SettingsImportIgnored, "other") => {
-            "有 {count} 个选项在 tty7 中没有对应设置，仍留在文件里：{options}"
+            "有 {count} 个选项在 7shell 中没有对应设置，仍留在文件里：{options}"
         }
         (L10nKey::SettingsRulesOpenedWithConnection, "zero") => "0 条规则，随连接打开",
         (L10nKey::SettingsRulesOpenedWithConnection, "one") => "1 条规则，随连接打开",

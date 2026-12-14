@@ -13,7 +13,12 @@ pub const MACHINE_FILE: &str = "machine.json";
 
 pub const APPEARANCE_FILE: &str = "appearance.json";
 
-pub const DATA_DIR_ENV: &str = "TTY7_DATA_DIR";
+pub const DATA_DIR_ENV: &str = "7SHELL_DATA_DIR";
+
+/// The data-dir override under the pre-rename name. Only the legacy tree
+/// lookup still reads it — it answers "where would the build the user just
+/// upgraded from have put the machine tree".
+pub const LEGACY_DATA_DIR_ENV: &str = "TTY7_DATA_DIR";
 
 pub const MAX_WORKSPACES: usize = 1024;
 
@@ -1283,7 +1288,7 @@ impl MachineStore {
         }
         let weak = Arc::downgrade(self);
         let spawned = std::thread::Builder::new()
-            .name("tty7-machine-flush".into())
+            .name("7shell-machine-flush".into())
             .spawn(move || {
                 loop {
                     std::thread::sleep(FACT_FLUSH_INTERVAL);
@@ -1679,7 +1684,7 @@ fn data_dir() -> io::Result<PathBuf> {
 /// answers "where would the build the user just upgraded from have put it",
 /// and that build read the environment, not the config directory.
 fn legacy_data_dir() -> Option<PathBuf> {
-    if let Some(explicit) = std::env::var_os(DATA_DIR_ENV).filter(|v| !v.is_empty()) {
+    if let Some(explicit) = std::env::var_os(LEGACY_DATA_DIR_ENV).filter(|v| !v.is_empty()) {
         return Some(PathBuf::from(explicit));
     }
     #[cfg(not(windows))]
@@ -1723,8 +1728,9 @@ fn adopt_into(current: Option<&Path>, legacy: Option<&Path>, machines_instance: 
     let (Some(current), Some(legacy)) = (current, legacy) else {
         return;
     };
-    // The same directory under two names is not a migration. This is also what
-    // makes `TTY7_DATA_DIR` a no-op: both getters answer with it.
+    // The same directory under two names is not a migration — in practice the
+    // sandbox every test harness pins, and an old `TTY7_DATA_DIR` that happens
+    // to spell today's config directory.
     if legacy == current {
         return;
     }
@@ -1746,7 +1752,7 @@ fn adopt_into(current: Option<&Path>, legacy: Option<&Path>, machines_instance: 
 /// [`legacy_data_dir`] names, so the instance entitled to it is the one still
 /// running out of the config directory this machine resolves to on its own
 /// ([`config::machine_config_dir`](crate::core::config::machine_config_dir)) —
-/// `$TTY7_CONFIG_DIR` when the box sets one, `$HOME`'s otherwise. Anything
+/// `$7SHELL_CONFIG_DIR` when the box sets one, `$HOME`'s otherwise. Anything
 /// aimed elsewhere is a second tty7 by definition, and a second tty7 starts on
 /// an empty tree.
 ///
@@ -1764,7 +1770,7 @@ fn adopt_into(current: Option<&Path>, legacy: Option<&Path>, machines_instance: 
 /// the developer's real `machine.json` into a scratch directory and deletes it
 /// with the `TempDir`.
 ///
-/// Counting `$TTY7_CONFIG_DIR` as the machine's is what keeps remote hosts
+/// Counting `$7SHELL_CONFIG_DIR` as the machine's is what keeps remote hosts
 /// upgrading: a remote `tty7-server` is launched with no `--config-dir` and
 /// finds its config directory exactly this way (see
 /// `daemon::remote_link::remote_control_socket`), so a rule written against
@@ -2596,8 +2602,8 @@ mod tests {
         }
     }
 
-    /// `TTY7_DATA_DIR` answers both getters, so the sandboxes every test
-    /// harness pins with it must come out the far side untouched.
+    /// The same directory under two names is not a migration: the sandbox
+    /// every test harness pins must come out the far side untouched.
     #[test]
     fn one_directory_under_two_names_is_not_a_migration() {
         let dir = tempfile::TempDir::new().unwrap();

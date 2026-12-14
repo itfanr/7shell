@@ -256,7 +256,7 @@ pub fn open_at(
         }
     };
     let Some(app) = created else {
-        log::error!("opened a window but its Tty7App was never built; not registering");
+        log::error!("opened a window but its 7shellApp was never built; not registering");
         return;
     };
 
@@ -423,7 +423,7 @@ pub type RestoreTarget = (WorkspaceId, usize);
 ///
 /// A launch that carries a directory restores the last layout exactly like a
 /// pathless one does, and the directory becomes another tab in it. The two used
-/// to disagree: "Open in tty7" from Explorer, or `tty7 <PATH>`, skipped the
+/// to disagree: "Open in 7shell" from Explorer, or `tty7 <PATH>`, skipped the
 /// restore outright whenever no window was already up, so a folder opened that
 /// way came back as one blank terminal with the previous tabs nowhere — still
 /// live on the machine, but reachable only through the switcher.
@@ -739,7 +739,7 @@ fn window_options(cx: &mut App, workspace: Option<WorkspaceId>) -> WindowOptions
 
     WindowOptions {
         window_bounds: Some(window_bounds),
-        app_id: Some("tty7".to_owned()),
+        app_id: Some("7shell".to_owned()),
         #[cfg(any(target_os = "linux", target_os = "freebsd"))]
         icon: APP_ICON.as_ref().cloned(),
         titlebar: Some(TitlebarOptions {
@@ -984,7 +984,7 @@ mod tests {
     fn a_request_carrying_a_path_restores_the_layout_and_brings_the_path_along(
         cx: &mut gpui::TestAppContext,
     ) {
-        // The Explorer "Open in tty7" case with no window up: the folder is
+        // The Explorer "Open in 7shell" case with no window up: the folder is
         // wanted *and* so are the tabs that were there, which used to be
         // dropped on the floor by every launch that named a directory.
         let view = WindowView::default();
@@ -1103,7 +1103,7 @@ mod tests {
         // `WorkspaceStore::remove` saves; a test has no business writing the
         // real views.
         tty7_core::core::config::set_config_dir(
-            std::env::temp_dir().join(format!("tty7-windows-test-{}", std::process::id())),
+            std::env::temp_dir().join(format!("7shell-windows-test-{}", std::process::id())),
         );
         cx.update(|cx| {
             let view = WindowView::default();

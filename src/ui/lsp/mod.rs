@@ -1225,7 +1225,7 @@ fn initialize_params(root: &Path, spec: &ServerSpec) -> Value {
     let uri = path_to_uri(root).map(|u| u.as_str().to_owned());
     json!({
         "processId": std::process::id(),
-        "clientInfo": { "name": "tty7", "version": env!("CARGO_PKG_VERSION") },
+        "clientInfo": { "name": "7shell", "version": env!("CARGO_PKG_VERSION") },
         "rootUri": uri,
         "rootPath": root.display().to_string(),
         "workspaceFolders": [{ "uri": uri, "name": folder_name(root) }],

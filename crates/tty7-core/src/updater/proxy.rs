@@ -306,7 +306,7 @@ mod macos {
     pub fn system_proxy_url(target_url: &str) -> Option<(String, Vec<String>)> {
         // `build` is `None` when `SCDynamicStoreCreate` returns NULL, which
         // happens under configd churn (sleep/wake, VPN). No store, no proxy.
-        let store = SCDynamicStoreBuilder::new("tty7").build()?;
+        let store = SCDynamicStoreBuilder::new("7shell").build()?;
         let proxies = store.get_proxies()?;
 
         // Each entry is configured independently in System Settings, so prefer

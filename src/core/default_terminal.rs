@@ -8,7 +8,7 @@
 use std::path::PathBuf;
 
 #[cfg(target_os = "macos")]
-pub const BUNDLE_ID: &str = "com.github.tty7";
+pub const BUNDLE_ID: &str = "com.github.7shell";
 #[cfg(target_os = "macos")]
 const URL_SCHEMES: &[&str] = &["ssh", "x-man-page"];
 

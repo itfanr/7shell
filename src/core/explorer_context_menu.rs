@@ -7,7 +7,7 @@
 //! Windows give their shell entries. Keeping the key layout here rather than in
 //! the .iss keeps one description of it in the tree.
 //!
-//! Both verbs invoke the GUI-subsystem `tty7-app.exe` directly so Explorer never
+//! Both verbs invoke the GUI-subsystem `7shell.exe` directly so Explorer never
 //! allocates a transient console. The app first offers the path to an already
 //! running GUI through `GuiOpen`, then continues normal startup when no GUI
 //! receives it.
@@ -150,9 +150,9 @@ fn quoted_open_command(executable: &Path, placeholder: &str) -> OsString {
 
 #[cfg(windows)]
 fn application_path() -> Result<PathBuf> {
-    let app = std::env::current_exe().context("locating the running tty7 application")?;
+    let app = std::env::current_exe().context("locating the running 7shell application")?;
     app.parent()
-        .context("the running tty7 application has no parent directory")?;
+        .context("the running 7shell application has no parent directory")?;
     Ok(app)
 }
 
@@ -221,7 +221,7 @@ mod windows {
             )
         };
         if code != ERROR_SUCCESS {
-            return Err(io_error("creating the tty7 Explorer registry key", code));
+            return Err(io_error("creating the 7shell Explorer registry key", code));
         }
         Ok(RegistryKey(key))
     }
@@ -231,7 +231,7 @@ mod windows {
         let name_ptr = name.as_ref().map_or(std::ptr::null(), |name| name.as_ptr());
         let value = wide(value);
         let byte_len = u32::try_from(value.len() * 2)
-            .context("the tty7 Explorer registry value is too long")?;
+            .context("the 7shell Explorer registry value is too long")?;
         // SAFETY: the key is writable, and both optional name and value point
         // to live NUL-terminated UTF-16 buffers for the duration of the call.
         let code =
@@ -239,7 +239,7 @@ mod windows {
         if code == ERROR_SUCCESS {
             Ok(())
         } else {
-            Err(io_error("writing a tty7 Explorer registry value", code))
+            Err(io_error("writing a 7shell Explorer registry value", code))
         }
     }
 
@@ -260,7 +260,7 @@ mod windows {
         let code = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, path.as_ptr()) };
         match code {
             ERROR_SUCCESS | ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND => Ok(()),
-            other => Err(io_error("removing the tty7 Explorer registry key", other)),
+            other => Err(io_error("removing the 7shell Explorer registry key", other)),
         }
     }
 
@@ -318,7 +318,7 @@ mod windows {
         match code {
             ERROR_SUCCESS => Ok(Some(RegistryKey(key))),
             ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND => Ok(None),
-            other => Err(io_error("opening the tty7 Explorer registry key", other)),
+            other => Err(io_error("opening the 7shell Explorer registry key", other)),
         }
     }
 
@@ -382,23 +382,23 @@ mod tests {
     #[test]
     fn registration_targets_both_directory_surfaces() {
         crate::ui::i18n::set_locale("en");
-        let app = Path::new(r"C:\Program Files\tty7\tty7-app.exe");
+        let app = Path::new(r"C:\Program Files\tty7\7shell.exe");
         let [directory, background] = registrations(app);
 
         assert_eq!(directory.location.key(), DIRECTORY_KEY);
-        assert_eq!(directory.location.label(), "Open in tty7");
+        assert_eq!(directory.location.label(), "Open in 7shell");
         assert_eq!(directory.icon, app.as_os_str());
         assert_eq!(
             directory.command,
-            r#""C:\Program Files\tty7\tty7-app.exe" --open-path "%1""#
+            r#""C:\Program Files\tty7\7shell.exe" --open-path "%1""#
         );
 
         assert_eq!(background.location.key(), BACKGROUND_KEY);
-        assert_eq!(background.location.label(), "Open tty7 here");
+        assert_eq!(background.location.label(), "Open 7shell here");
         assert_eq!(background.icon, app.as_os_str());
         assert_eq!(
             background.command,
-            r#""C:\Program Files\tty7\tty7-app.exe" --open-path "%V""#
+            r#""C:\Program Files\tty7\7shell.exe" --open-path "%V""#
         );
     }
 
@@ -409,23 +409,23 @@ mod tests {
     #[test]
     fn the_verb_labels_follow_the_ui_language() {
         crate::ui::i18n::set_locale("zh-CN");
-        assert_eq!(Location::Directory.label(), "在 tty7 中打开");
-        assert_eq!(Location::Background.label(), "在此处打开 tty7");
+        assert_eq!(Location::Directory.label(), "在 7shell 中打开");
+        assert_eq!(Location::Background.label(), "在此处打开 7shell");
 
         crate::ui::i18n::set_locale("ja-JP");
-        assert_eq!(Location::Directory.label(), "tty7 で開く");
-        assert_eq!(Location::Background.label(), "ここで tty7 を開く");
+        assert_eq!(Location::Directory.label(), "7shell で開く");
+        assert_eq!(Location::Background.label(), "ここで 7shell を開く");
 
         crate::ui::i18n::set_locale("en");
-        assert_eq!(Location::Directory.label(), "Open in tty7");
-        assert_eq!(Location::Background.label(), "Open tty7 here");
+        assert_eq!(Location::Directory.label(), "Open in 7shell");
+        assert_eq!(Location::Background.label(), "Open 7shell here");
     }
 
     #[test]
     fn commands_quote_even_paths_without_spaces() {
         assert_eq!(
-            quoted_open_command(Path::new(r"C:\tty7\tty7-app.exe"), "%1"),
-            r#""C:\tty7\tty7-app.exe" --open-path "%1""#
+            quoted_open_command(Path::new(r"C:\tty7\7shell.exe"), "%1"),
+            r#""C:\tty7\7shell.exe" --open-path "%1""#
         );
     }
 
@@ -433,7 +433,7 @@ mod tests {
     fn registration_replaces_the_owned_tree_before_writing() {
         let registration = Registration::new(
             Location::Directory,
-            Path::new(r"C:\Program Files\tty7\tty7-app.exe"),
+            Path::new(r"C:\Program Files\tty7\7shell.exe"),
         );
         let operations = std::cell::RefCell::new(Vec::new());
 

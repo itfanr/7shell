@@ -50,6 +50,7 @@ pub enum CommandKind {
     ToggleMaximizePane,
     ToggleFullscreen,
     ToggleRightPanel,
+    ToggleHostRail,
     ShowRightPanel(RightPanelTab),
     ClearTerminal,
     FindInTerminal,
@@ -182,6 +183,7 @@ impl CommandKind {
             ToggleMaximizePane => "zoom-pane",
             ToggleFullscreen => "full-screen",
             ToggleRightPanel => "right-panel",
+            ToggleHostRail => "host-rail",
             ShowRightPanel(RightPanelTab::Info) => "right-panel-info",
             ShowRightPanel(RightPanelTab::Files) => "right-panel-files",
             ShowRightPanel(RightPanelTab::Search) => "right-panel-search",
@@ -294,6 +296,7 @@ impl CommandKind {
             ToggleMaximizePane => "ToggleMaximizePane",
             ToggleFullscreen => "ToggleFullscreen",
             ToggleRightPanel => "ToggleRightPanel",
+            ToggleHostRail => "ToggleHostRail",
             ShowRightPanel(tab) => match tab {
                 RightPanelTab::Info => "ShowRightPanelInfo",
                 RightPanelTab::Files => "ShowRightPanelFiles",
@@ -394,6 +397,9 @@ impl CommandGroup {
 #[derive(Clone)]
 pub struct ChromeState {
     pub right_panel_visible: bool,
+    /// Whether the left host rail is showing, for the palette row's
+    /// show/hide wording.
+    pub show_host_rail: bool,
     /// Whether the *active tab's* document is filling the window. Passed in
     /// rather than read off the config here: `document_layout` in the config is
     /// only what a tab that has never been told starts from, so a tab that was
@@ -493,6 +499,7 @@ impl Item {
     pub fn actions(chrome: ChromeState) -> Vec<Item> {
         use CommandKind::*;
         let right_panel_open = chrome.right_panel_visible;
+        let show_host_rail = chrome.show_host_rail;
         let document_filled = chrome.document_filled;
 
         let tabs = [
@@ -546,6 +553,14 @@ impl Item {
                     L10nKey::CmdShowRightPanel
                 },
                 ToggleRightPanel,
+            ),
+            Item::localized(
+                if show_host_rail {
+                    L10nKey::CmdHideHostRail
+                } else {
+                    L10nKey::CmdShowHostRail
+                },
+                ToggleHostRail,
             ),
             Item::localized(L10nKey::CmdShowCodePanel, ToggleCodePanel),
             Item::localized(L10nKey::CmdGoToFile, QuickOpenFile),
@@ -744,6 +759,7 @@ mod gpui_tests {
             crate::ui::i18n::set_locale("en");
             let chrome = ChromeState {
                 right_panel_visible: false,
+                show_host_rail: false,
                 document_filled: false,
             };
             let mut seen = std::collections::HashSet::new();

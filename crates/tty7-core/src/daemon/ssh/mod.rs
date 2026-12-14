@@ -125,9 +125,9 @@ impl SshManager {
             let runtime = tokio::runtime::Builder::new_multi_thread()
                 .worker_threads(2)
                 .enable_all()
-                .thread_name("tty7-ssh-rt")
+                .thread_name("7shell-ssh-rt")
                 .build()
-                .expect("build tty7 ssh runtime");
+                .expect("build 7shell ssh runtime");
             SshManager {
                 runtime,
                 conns: Mutex::new(HashMap::new()),
@@ -232,7 +232,8 @@ impl SshManager {
                 broker.status(SshPhase::Failed {
                     reason: reason.clone(),
                 });
-                let line = format!("\r\n\x1b[31mtty7: SSH connection failed: {reason}\x1b[0m\r\n");
+                let line =
+                    format!("\r\n\x1b[31m7shell: SSH connection failed: {reason}\x1b[0m\r\n");
                 let _ = data_tx.send(line.into_bytes()).await;
             }
         });
@@ -1026,9 +1027,9 @@ mod tests {
     #[test]
     #[ignore = "requires a live SSH server and local GSSAPI credentials"]
     fn live_gssapi_connects_and_opens_a_channel() {
-        let host = std::env::var("TTY7_LIVE_SSH_HOST").expect("TTY7_LIVE_SSH_HOST");
-        let user = std::env::var("TTY7_LIVE_SSH_USER").expect("TTY7_LIVE_SSH_USER");
-        let port = std::env::var("TTY7_LIVE_SSH_PORT")
+        let host = std::env::var("SHELL7_LIVE_SSH_HOST").expect("SHELL7_LIVE_SSH_HOST");
+        let user = std::env::var("SHELL7_LIVE_SSH_USER").expect("SHELL7_LIVE_SSH_USER");
+        let port = std::env::var("SHELL7_LIVE_SSH_PORT")
             .ok()
             .and_then(|p| p.parse::<u16>().ok())
             .unwrap_or(22);

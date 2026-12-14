@@ -51,11 +51,11 @@ fn default_shell_name(cmd: &CommandBuilder) -> String {
 struct ChosenShell {
     program: String,
     args: Vec<String>,
-    args_are_tty7_defaults: bool,
+    args_are_7shell_defaults: bool,
 }
 
 fn has_custom_args(chosen: Option<&ChosenShell>) -> bool {
-    chosen.is_some_and(|c| !c.args.is_empty() && !c.args_are_tty7_defaults)
+    chosen.is_some_and(|c| !c.args.is_empty() && !c.args_are_7shell_defaults)
 }
 
 fn choose_shell(
@@ -66,13 +66,13 @@ fn choose_shell(
         .map(|s| ChosenShell {
             program: s.program,
             args: s.args,
-            args_are_tty7_defaults: s.args_are_tty7_defaults,
+            args_are_7shell_defaults: s.args_are_7shell_defaults,
         })
         .or_else(|| {
             configured.map(|(program, args)| ChosenShell {
                 program,
                 args,
-                args_are_tty7_defaults: false,
+                args_are_7shell_defaults: false,
             })
         })
 }
@@ -151,7 +151,7 @@ fn build_spawn_config(
     let shell = configured.as_ref().map(|c| ShellSpec {
         program: c.program.clone(),
         args: c.args.clone(),
-        args_are_tty7_defaults: c.args_are_tty7_defaults,
+        args_are_7shell_defaults: c.args_are_7shell_defaults,
     });
     let (cmd, integration_dir) = build_shell_command(configured, &initial_cwd, pane, workspace)?;
     Ok(SpawnConfig {
@@ -348,7 +348,7 @@ fn system_locale_identifier() -> Option<String> {
     }
 }
 
-const TERM_PROGRAM_NAME: &str = "tty7";
+const TERM_PROGRAM_NAME: &str = "7shell";
 
 /// The config dir this server runs on, not a socket path.
 ///
@@ -360,9 +360,13 @@ const TERM_PROGRAM_NAME: &str = "tty7";
 /// second, independent derivation that can and did disagree with the first.
 /// Publishing the directory instead means a CLI in this shell resolves both
 /// endpoints with the very same functions the server used to open them.
-const TTY7_CONFIG_DIR_ENV: &str = "TTY7_CONFIG_DIR";
-pub(crate) const TTY7_PANE_ENV: &str = "TTY7_PANE";
-const TTY7_WS_ENV: &str = "TTY7_WS";
+const CONFIG_DIR_ENV: &str = "7SHELL_CONFIG_DIR";
+/// The config dir under a shell-spellable name: `7SHELL_CONFIG_DIR` is fine
+/// for a binary's `getenv`, but bash, zsh and fish cannot export or expand a
+/// name starting with a digit, and the integration snippet reads it.
+const SCRIPT_CONFIG_DIR_ENV: &str = "SHELL7_CONFIG_DIR";
+pub(crate) const PANE_ENV: &str = "7SHELL_PANE";
+const WS_ENV: &str = "7SHELL_WS";
 
 fn config_dir_env() -> Option<String> {
     crate::core::config::config_dir_path().map(|p| p.display().to_string())
@@ -455,7 +459,7 @@ fn pane_environment(
         // `> file` and `| less` too. `FORCE_HYPERLINK=0` in the `env` config
         // or the shell's rc turns it back off.
         ("FORCE_HYPERLINK".to_string(), "1".to_string()),
-        (TTY7_PANE_ENV.to_string(), pane.to_string()),
+        (PANE_ENV.to_string(), pane.to_string()),
     ];
     #[cfg(windows)]
     if !extra_env
@@ -472,10 +476,11 @@ fn pane_environment(
         env.push(("COLORFGBG".to_string(), colorfgbg.to_string()));
     }
     if let Some(ws) = workspace {
-        env.push((TTY7_WS_ENV.to_string(), ws.to_string()));
+        env.push((WS_ENV.to_string(), ws.to_string()));
     }
     if let Some(dir) = config_dir_env() {
-        env.push((TTY7_CONFIG_DIR_ENV.to_string(), dir));
+        env.push((CONFIG_DIR_ENV.to_string(), dir.clone()));
+        env.push((SCRIPT_CONFIG_DIR_ENV.to_string(), dir));
     }
     // Names the pane's own history file; the integration snippet is what
     // decides to use it, once the user's rc has said where their history was.
@@ -519,7 +524,7 @@ fn pane_environment(
 }
 
 /// zsh integration works by pointing `ZDOTDIR` at tty7's redirector dir, which
-/// then sources the user's own startup files from `TTY7_USER_ZDOTDIR`. A
+/// then sources the user's own startup files from `SHELL7_USER_ZDOTDIR`. A
 /// `ZDOTDIR` in the configured `env` block is applied after that and used to
 /// win outright: zsh read the user's files directly and the pane came up with
 /// no prompt marks, no editor, no suggestions. When the redirector is in
@@ -535,7 +540,7 @@ fn reroute_configured_zdotdir(
     env.into_iter()
         .map(|(k, v)| {
             if k == "ZDOTDIR" {
-                ("TTY7_USER_ZDOTDIR".to_string(), v)
+                ("SHELL7_USER_ZDOTDIR".to_string(), v)
             } else {
                 (k, v)
             }
@@ -1161,7 +1166,7 @@ fn drain_then_report(
     // `ClosePseudoConsole` can block until the reader drains the pipe, so it
     // cannot run on the thread that owns the deadline below.
     std::thread::Builder::new()
-        .name("tty7-daemon-pane-pty-close".to_string())
+        .name("7shell-daemon-pane-pty-close".to_string())
         .spawn(move || close_pty_master(&master))
         .expect("spawn daemon pane pty close thread");
 
@@ -1790,7 +1795,7 @@ impl DaemonPane {
             cwd: foreground_cwd_fn,
         } = probes;
         std::thread::Builder::new()
-            .name("tty7-daemon-pane-reader".to_string())
+            .name("7shell-daemon-pane-reader".to_string())
             .spawn(move || {
                 crate::core::threads::promote_to_user_interactive();
                 let mut sniffer = OscSniffer::new();
@@ -1811,7 +1816,7 @@ impl DaemonPane {
                 let mut graphics = GraphicsSniffer::new_local(starts_local);
                 let mut buf = [0u8; 65536];
 
-                let trace = std::env::var("TTY7_TRACE").is_ok_and(|v| !v.is_empty() && v != "0");
+                let trace = std::env::var("SHELL7_TRACE").is_ok_and(|v| !v.is_empty() && v != "0");
                 let mut tr_last = std::time::Instant::now();
                 let mut tr_bytes: u64 = 0;
                 let mut tr_reads: u32 = 0;
@@ -2335,7 +2340,7 @@ impl DaemonPane {
             // straight to the close-and-report path — off this thread, since
             // pane construction is what calls us.
             std::thread::Builder::new()
-                .name("tty7-daemon-pane-exit-fallback".to_string())
+                .name("7shell-daemon-pane-exit-fallback".to_string())
                 .spawn(move || {
                     drain_then_report(master, state, shutting_down, death, EXIT_DRAIN_WINDOW);
                 })
@@ -2344,7 +2349,7 @@ impl DaemonPane {
         }
         let handle = handle as isize;
         std::thread::Builder::new()
-            .name("tty7-daemon-pane-exit-monitor".to_string())
+            .name("7shell-daemon-pane-exit-monitor".to_string())
             .spawn(move || {
                 let handle = handle as windows_sys::Win32::Foundation::HANDLE;
                 unsafe {
@@ -2456,7 +2461,7 @@ impl Drop for DaemonPane {
 fn join_bounded(handle: JoinHandle<()>, timeout: Duration) -> bool {
     let (tx, rx) = mpsc::channel();
     if std::thread::Builder::new()
-        .name("tty7-daemon-pane-join".to_string())
+        .name("7shell-daemon-pane-join".to_string())
         .spawn(move || {
             let _ = handle.join();
             let _ = tx.send(());
@@ -2990,7 +2995,7 @@ fn run_redraw_nudge(
 ) -> std::io::Result<JoinHandle<()>> {
     resize(transient);
     std::thread::Builder::new()
-        .name("tty7-redraw-nudge".into())
+        .name("7shell-redraw-nudge".into())
         .spawn(move || {
             std::thread::sleep(settle);
             if let Some(size) = settled() {
@@ -3634,7 +3639,7 @@ mod tests {
             Some(ShellSpec {
                 program: "sh".into(),
                 args: vec!["-c".into(), "cd /usr && exec cat".into()],
-                args_are_tty7_defaults: false,
+                args_are_7shell_defaults: false,
             }),
             None,
             None,
@@ -3673,7 +3678,7 @@ mod tests {
         let over = ShellSpec {
             program: "fish".into(),
             args: vec!["-l".into()],
-            args_are_tty7_defaults: true,
+            args_are_7shell_defaults: true,
         };
         let cfg = ("zsh".to_string(), vec!["-i".to_string()]);
 
@@ -3682,7 +3687,7 @@ mod tests {
             Some(ChosenShell {
                 program: "fish".to_string(),
                 args: vec!["-l".to_string()],
-                args_are_tty7_defaults: true,
+                args_are_7shell_defaults: true,
             })
         );
         assert_eq!(
@@ -3690,7 +3695,7 @@ mod tests {
             Some(ChosenShell {
                 program: "zsh".to_string(),
                 args: vec!["-i".to_string()],
-                args_are_tty7_defaults: false,
+                args_are_7shell_defaults: false,
             })
         );
         assert_eq!(choose_shell(None, None), None);
@@ -3701,7 +3706,7 @@ mod tests {
         let chosen = |args: Vec<&str>, tty7: bool| ChosenShell {
             program: r"C:\Program Files\Git\bin\bash.exe".to_string(),
             args: args.into_iter().map(str::to_string).collect(),
-            args_are_tty7_defaults: tty7,
+            args_are_7shell_defaults: tty7,
         };
 
         assert!(!has_custom_args(Some(&chosen(vec!["-i", "-l"], true))));
@@ -3717,7 +3722,7 @@ mod tests {
         let spec = |program: &str, args: Vec<&str>| ChosenShell {
             program: program.to_string(),
             args: args.into_iter().map(str::to_string).collect(),
-            args_are_tty7_defaults: true,
+            args_are_7shell_defaults: true,
         };
 
         let ctx = wsl_remote_context(Some(&spec(
@@ -3797,7 +3802,7 @@ mod tests {
             rerouted,
             vec![
                 (
-                    "TTY7_USER_ZDOTDIR".to_string(),
+                    "SHELL7_USER_ZDOTDIR".to_string(),
                     "/home/a/.config/zsh".to_string()
                 ),
                 ("EDITOR".to_string(), "vi".to_string()),
@@ -6760,7 +6765,7 @@ mod tests {
         .collect();
         let version = env!("CARGO_PKG_VERSION");
 
-        assert_eq!(env.get("TERM_PROGRAM").map(String::as_str), Some("tty7"));
+        assert_eq!(env.get("TERM_PROGRAM").map(String::as_str), Some("7shell"));
         assert_eq!(env.get("FORCE_HYPERLINK").map(String::as_str), Some("1"));
         assert_eq!(
             env.get("TERM_PROGRAM_VERSION").map(String::as_str),
@@ -6786,25 +6791,25 @@ mod tests {
         .collect();
 
         assert_eq!(
-            env.get(TTY7_PANE_ENV).map(String::as_str),
+            env.get(PANE_ENV).map(String::as_str),
             Some("42"),
             "a CLI inside the pane needs its own pane id for address-free verbs"
         );
         assert_eq!(
-            env.get(TTY7_WS_ENV).map(String::as_str),
+            env.get(WS_ENV).map(String::as_str),
             Some("ws-main"),
             "the workspace the spawn was filed under rides into the shell"
         );
         match config_dir_env() {
             Some(dir) => assert_eq!(
-                env.get(TTY7_CONFIG_DIR_ENV),
+                env.get(CONFIG_DIR_ENV),
                 Some(&dir),
                 "the shell is told which config dir this server runs on, so a CLI \
                  there resolves both endpoints the same way the server opened them"
             ),
             None => assert!(
-                !env.contains_key(TTY7_CONFIG_DIR_ENV),
-                "no resolvable config dir must not inject an empty TTY7_CONFIG_DIR"
+                !env.contains_key(CONFIG_DIR_ENV),
+                "no resolvable config dir must not inject an empty 7SHELL_CONFIG_DIR"
             ),
         }
 
@@ -6818,7 +6823,7 @@ mod tests {
         .into_iter()
         .collect();
         assert!(
-            !unfiled.contains_key(TTY7_WS_ENV),
+            !unfiled.contains_key(WS_ENV),
             "a pane outside any workspace must not claim one"
         );
     }
@@ -6872,7 +6877,7 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn a_configured_shell_variable_outranks_the_shell_tty7_launched() {
+    fn a_configured_shell_variable_outranks_the_shell_7shell_launched() {
         // Same precedence contract as TERM_PROGRAM: tty7 describes the pane,
         // the user's own `env` block gets the last word.
         let configured = [("SHELL".to_string(), "/bin/ksh".to_string())]
@@ -7168,23 +7173,23 @@ mod tests {
     }
 
     #[test]
-    fn spawned_shell_carries_the_tty7_pane_and_workspace() {
+    fn spawned_shell_carries_the_7shell_pane_and_workspace() {
         let cmd = build_shell_command(None, &Some(PathBuf::from("/tmp")), 42, Some("ws-main"))
             .expect("build default shell command")
             .0;
         assert_eq!(
-            cmd.get_env(TTY7_PANE_ENV).and_then(|v| v.to_str()),
+            cmd.get_env(PANE_ENV).and_then(|v| v.to_str()),
             Some("42"),
             "the daemon must tell every spawned shell which pane it is"
         );
         assert_eq!(
-            cmd.get_env(TTY7_WS_ENV).and_then(|v| v.to_str()),
+            cmd.get_env(WS_ENV).and_then(|v| v.to_str()),
             Some("ws-main"),
             "the daemon must tell every spawned shell which workspace filed it"
         );
         if let Some(dir) = config_dir_env() {
             assert_eq!(
-                cmd.get_env(TTY7_CONFIG_DIR_ENV).and_then(|v| v.to_str()),
+                cmd.get_env(CONFIG_DIR_ENV).and_then(|v| v.to_str()),
                 Some(dir.as_str()),
                 "the daemon must tell every spawned shell which config dir it serves"
             );

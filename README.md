@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="assets/app-icon.svg" alt="tty7" width="88" height="88" />
+<img src="assets/app-icon.svg" alt="7shell" width="88" height="88" />
 
-### tty7
+### 7shell
 
 **A terminal workbench: persistent sessions and remote work.**
 
@@ -20,7 +20,7 @@
 
 <br />
 
-<a href="assets/tour.mp4"><img src="assets/tour.webp" alt="One-minute tour of tty7: the prompt editor, dragging panes, and sessions that survive quitting the app" width="900" /></a>
+<a href="assets/tour.mp4"><img src="assets/tour.webp" alt="One-minute tour of 7shell: the prompt editor, dragging panes, and sessions that survive quitting the app" width="900" /></a>
 
 <sub>▶ <a href="assets/tour.mp4">Watch in full quality</a></sub>
 
@@ -55,7 +55,7 @@ Native builds for macOS, Windows, and Linux on [**Releases**](https://github.com
 | **Side panel** | <kbd>⌘ J</kbd> · process tree and listening ports · file tree · find in files · built-in editor |
 | **Shell integration** | injected when a pane starts, nothing to install · prompt marks · working directory · exit codes · command-finished notifications · zsh, bash, fish, PowerShell, WSL, remote panes |
 | **Remote workspaces** | remote files, repos, tabs, and panes · reconnect from any client and continue where you left off |
-| **SSH** | native russh stack: profiles with keychain secrets · SFTP panel · port forwarding · jump hosts · one-time, unprivileged `tty7-server` install |
+| **SSH** | native russh stack: profiles with keychain secrets · SFTP panel · port forwarding · jump hosts · one-time, unprivileged `7shell-server` install |
 
 ## Documentation
 
@@ -68,7 +68,7 @@ Full documentation lives in [**`docs/`**](docs/) —
 Same machine, same day, same 155×40 grid — Apple M1 Pro, macOS 26.3.1,
 five-run averages (2026-07-04):
 
-| | **tty7** | Alacritty | Ghostty | Kitty |
+| | **7shell** | Alacritty | Ghostty | Kitty |
 |---|---:|---:|---:|---:|
 | Plaintext I/O — 11 MB `cat` <sub>(lower = better)</sub> | **95 ms** | 239 ms | 179 ms | 185 ms |
 | [DOOM-fire](https://github.com/const-void/DOOM-fire-zig) frame rate <sub>(higher = better)</sub> | **888 fps** | 485 fps | 552 fps | 617 fps |

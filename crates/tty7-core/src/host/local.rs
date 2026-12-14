@@ -322,7 +322,7 @@ fn write_replacing(
         return fs::write(p, bytes);
     };
     // From here on every early return must take the temp file with it, or a
-    // failed save would litter the user's directory with `.tty7-….tmp` files.
+    // failed save would litter the user's directory with `.7shell-….tmp` files.
     let staged = (|| {
         // A new file keeps the umask-derived mode it was created with, which
         // is what `fs::write` would have given it; an existing one keeps its
@@ -393,7 +393,7 @@ fn create_temp_beside(p: &Path) -> Option<(PathBuf, fs::File)> {
     let name = p.file_name()?.to_string_lossy();
     for _ in 0..8 {
         let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let tmp = dir.join(format!(".{name}.tty7-{}-{n}.tmp", std::process::id()));
+        let tmp = dir.join(format!(".{name}.7shell-{}-{n}.tmp", std::process::id()));
         match fs::OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -558,7 +558,7 @@ fn local_watch(dirs: &[PathBuf], gitignore: Arc<Mutex<GitignoreChain>>) -> io::R
     handle.set_dirs(dirs)?;
 
     std::thread::Builder::new()
-        .name("tty7-host-watch".into())
+        .name("7shell-host-watch".into())
         .spawn(move || coalesce(raw_rx, batch_tx, watched, gitignore))
         .map_err(|e| io::Error::other(format!("watch thread: {e}")))?;
 

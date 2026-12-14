@@ -10,12 +10,12 @@ AppImage bundles its own X11/Wayland/font libraries.
 
 <Tabs>
   <Tab title="macOS">
-    Download the DMG that matches your Mac and drag **tty7** into Applications.
+    Download the DMG that matches your Mac and drag **7shell** into Applications.
 
     | Mac | File |
     |---|---|
-    | Apple silicon (M1 and later) | `tty7-<version>-macos-arm64.dmg` |
-    | Intel | `tty7-<version>-macos-x86_64.dmg` |
+    | Apple silicon (M1 and later) | `7shell-<version>-macos-arm64.dmg` |
+    | Intel | `7shell-<version>-macos-x86_64.dmg` |
 
     Builds are signed with a Developer ID certificate and notarized by Apple, so
     Gatekeeper opens them without a right-click dance.
@@ -32,42 +32,42 @@ AppImage bundles its own X11/Wayland/font libraries.
 
     | File | Use it when |
     |---|---|
-    | `tty7-<version>-windows-<arch>-setup.exe` | You want a normal install with Start-menu entries and an uninstaller. |
-    | `tty7-<version>-windows-<arch>.zip` | You want it portable — unzip anywhere and run `tty7-app.exe`. |
+    | `7shell-<version>-windows-<arch>-setup.exe` | You want a normal install with Start-menu entries and an uninstaller. |
+    | `7shell-<version>-windows-<arch>.zip` | You want it portable — unzip anywhere and run `7shell.exe`. |
 
     The x86-64 build also runs on ARM64 Windows under emulation, but the
     `arm64` one is native. Installing either over the other upgrades the same
     install.
 
     The installer offers one optional setup task, off by default: **Add "Open in
-    tty7" to the folder context menu**. It writes shell verbs under `HKCU`, so
+    7shell" to the folder context menu**. It writes shell verbs under `HKCU`, so
     only your own Windows account is affected, and the uninstaller always takes
     them back out.
 
     A portable install can add or remove the same entries itself:
 
     ```powershell
-    tty7-app.exe --register-explorer-menu
-    tty7-app.exe --unregister-explorer-menu
+    7shell.exe --register-explorer-menu
+    7shell.exe --unregister-explorer-menu
     ```
 
     **Portable mode.** Out of the box the ZIP keeps settings, sessions and
-    scrollback in `%APPDATA%\tty7`, like the installer. To keep them beside the
+    scrollback in `%APPDATA%\7shell`, like the installer. To keep them beside the
     program instead — on a USB stick, or a machine you do not want to leave
-    traces on — create an empty folder named `data` next to `tty7-app.exe`:
+    traces on — create an empty folder named `data` next to `7shell.exe`:
 
     ```text
-    tty7\
-      tty7-app.exe
-      .tty7-portable
-      data\          <- everything tty7 writes goes here
+    7shell\
+      7shell.exe
+      .7shell-portable
+      data\          <- everything 7shell writes goes here
     ```
 
-    tty7 uses it from the next launch on; quit tty7 first (**Quit and Stop
+    7shell uses it from the next launch on; quit 7shell first (**Quit and Stop
     Server** from the tray menu) so the background server restarts there too.
-    To bring your existing setup along, copy the contents of `%APPDATA%\tty7`
+    To bring your existing setup along, copy the contents of `%APPDATA%\7shell`
     into `data`. In-app updates replace only the files the ZIP ships, so `data`
-    survives them. `TTY7_CONFIG_DIR` or `--config-dir` still override it — see
+    survives them. `7SHELL_CONFIG_DIR` or `--config-dir` still override it — see
     [config.json](/reference/configuration#where-the-directory-comes-from).
 
     Nothing has to be installed first. The executables link the Visual C++
@@ -76,7 +76,7 @@ AppImage bundles its own X11/Wayland/font libraries.
     to start at all on a machine that had never installed it.
 
     <Note>
-      The Windows package also carries a Linux `tty7-server` binary so a WSL
+      The Windows package also carries a Linux `7shell-server` binary so a WSL
       distro can be served locally instead of downloading one. See
       [Remote workspaces](/remote/workspaces).
     </Note>
@@ -85,19 +85,19 @@ AppImage bundles its own X11/Wayland/font libraries.
   <Tab title="Linux">
     | File | Use it when |
     |---|---|
-    | `tty7-<version>-linux-x86_64.AppImage` | Almost always. `chmod +x` and run — the X11, Wayland, xkb, and font libraries are bundled, so it works on Fedora, Arch, Debian and friends, not just Ubuntu. |
-    | `tty7-<version>-linux-x86_64.tar.gz` | You would rather unpack the plain binary and place it yourself. |
+    | `7shell-<version>-linux-x86_64.AppImage` | Almost always. `chmod +x` and run — the X11, Wayland, xkb, and font libraries are bundled, so it works on Fedora, Arch, Debian and friends, not just Ubuntu. |
+    | `7shell-<version>-linux-x86_64.tar.gz` | You would rather unpack the plain binary and place it yourself. |
 
     ```bash
-    chmod +x tty7-*-linux-x86_64.AppImage
-    ./tty7-*-linux-x86_64.AppImage
+    chmod +x 7shell-*-linux-x86_64.AppImage
+    ./7shell-*-linux-x86_64.AppImage
     ```
   </Tab>
 </Tabs>
 
 ## Updating
 
-tty7 checks for updates every six hours and can update itself: **Settings →
+7shell checks for updates every six hours and can update itself: **Settings →
 About → Check now**, then **Update and relaunch**. Releases are downloaded and
 verified in the background so applying one is just a restart.
 
@@ -108,13 +108,13 @@ switching behaves.
 ## Building from source
 
 You need a stable Rust toolchain. The build is a plain `cargo build`; the app
-binary is `tty7-app`.
+binary is `7shell`.
 
 <Tabs>
   <Tab title="macOS / Windows">
     ```bash
     git clone https://github.com/l0ng-ai/tty7
-    cd tty7
+    cd 7shell
     cargo build --release
     ```
   </Tab>
@@ -143,18 +143,18 @@ binary is `tty7-app`.
 
 <AccordionGroup>
   <Accordion title="macOS">
-    Quit tty7 (use **Quit and Stop Server** from the tray menu so the background
+    Quit 7shell (use **Quit and Stop Server** from the tray menu so the background
     server stops too), then drag the app to the Trash. Your settings live in
-    `~/.config/tty7` and are left alone; delete that folder to remove them.
+    `~/.config/7shell` and are left alone; delete that folder to remove them.
   </Accordion>
   <Accordion title="Windows">
     Use **Add or remove programs**. The uninstaller removes the PATH entry and
     any Explorer context-menu keys it added. Settings live in
-    `%APPDATA%\tty7`. For the ZIP, delete the unzipped folder — in portable mode
+    `%APPDATA%\7shell`. For the ZIP, delete the unzipped folder — in portable mode
     its `data` folder is all there is.
   </Accordion>
   <Accordion title="Linux">
     Delete the AppImage or the unpacked directory. Settings live in
-    `~/.config/tty7`.
+    `~/.config/7shell`.
   </Accordion>
 </AccordionGroup>

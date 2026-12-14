@@ -1059,7 +1059,7 @@ impl ControlClient {
 
         let reader_inner = Arc::clone(&inner);
         let reader = std::thread::Builder::new()
-            .name("tty7-control-reader".into())
+            .name("7shell-control-reader".into())
             .spawn(move || reader_loop(reader_inner, r, events))?;
 
         Ok(ControlClient {
@@ -2766,7 +2766,7 @@ mod tests {
         for other in [
             "Connection refused (os error 61)",
             "ssh: handshake failed: no matching key exchange method",
-            "the remote tty7-server did not start: exit status 127",
+            "the remote 7shell-server did not start: exit status 127",
             "could not resolve the remote home directory: Permission denied",
             "control peer answered the handshake with Bye instead of HELLO_OK",
         ] {

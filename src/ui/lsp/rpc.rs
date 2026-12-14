@@ -50,7 +50,7 @@ impl ResponseError {
     pub(crate) fn method_not_found(method: &str) -> Self {
         Self {
             code: Self::METHOD_NOT_FOUND,
-            message: format!("tty7 does not handle {method}"),
+            message: format!("7shell does not handle {method}"),
         }
     }
 }

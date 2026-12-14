@@ -70,6 +70,7 @@ actions!(
         ToggleMaximizePane,
         ToggleFullscreen,
         ToggleRightPanel,
+        ToggleHostRail,
         ShowRightPanelInfo,
         ShowRightPanelFiles,
         ShowRightPanelSearch,

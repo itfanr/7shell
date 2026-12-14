@@ -36,7 +36,7 @@ pub(crate) fn start() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         let spawned = std::thread::Builder::new()
-            .name("tty7-toast-activator".into())
+            .name("7shell-toast-activator".into())
             .spawn(|| {
                 // SAFETY: plain COM initialization of this new thread.
                 let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };

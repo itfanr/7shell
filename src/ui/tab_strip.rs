@@ -44,7 +44,7 @@ fn shell_spec(shell: &DetectedShell) -> ShellSpec {
     ShellSpec {
         program: shell.program.clone(),
         args: shell.args.clone(),
-        args_are_tty7_defaults: shell.args_are_tty7_defaults,
+        args_are_7shell_defaults: shell.args_are_7shell_defaults,
     }
 }
 
@@ -429,15 +429,19 @@ pub(crate) const TAB_OUTER_PAD: f32 = 2.;
 /// A label's hover target reaches this far past its word.
 const TAB_INNER_PAD: f32 = 4.;
 
-/// The panel toggle and its trailing inset. The open panel uses this same
-/// reservation so the title bar never budgets for a second, absent control.
+/// Space between the chrome tiles in the strip's trailing cluster.
+pub(crate) const CHROME_TILE_GAP: f32 = 4.;
+
+/// The three chrome tiles — host rail, settings, panel toggle — and their
+/// trailing inset. The open panel uses this same reservation so the title bar
+/// never budgets for a second, absent control.
 pub(crate) fn trailing_chrome_tiles_w() -> f32 {
     let trailing_pad = if cfg!(target_os = "macos") {
         tile_trailing_inset()
     } else {
         4.
     };
-    trailing_pad + crate::ui::app::TILE_SIZE
+    trailing_pad + 3. * crate::ui::app::TILE_SIZE + 2. * CHROME_TILE_GAP
 }
 
 /// The whole trailing cluster: those tiles and the OS window buttons beyond
@@ -847,10 +851,64 @@ impl Tty7App {
         // macOS. Reuse the same tile and inset there: a different hit target
         // moves the centred glyph even when the icon itself keeps its size.
         let panel_open = self.right_panel_open(cx);
+        let rail_open = cx.global::<Config>().show_host_rail;
         h_flex()
             .flex_shrink_0()
             .items_center()
+            .gap(px(CHROME_TILE_GAP))
             .pr(px(trailing))
+            .child(
+                div().occlude().flex_shrink_0().child(
+                    chrome_tile(
+                        Button::new("titlebar-host-rail")
+                            // Same trick as the panel toggle: the outline is
+                            // fixed, only the glyph swaps to say what a click
+                            // would do.
+                            .icon(Icon::empty().path(match rail_open {
+                                true => "icons/panel-left.svg",
+                                false => "icons/panel-left-collapsed.svg",
+                            })),
+                        false,
+                        cx,
+                    )
+                    .rounded_lg()
+                    .accessible_label(match rail_open {
+                        true => t(L10nKey::TabTooltipHideHostRail),
+                        false => t(L10nKey::TabTooltipShowHostRail),
+                    })
+                    .tooltip_element(chord_tooltip(
+                        match rail_open {
+                            true => t(L10nKey::TabTooltipHideHostRail),
+                            false => t(L10nKey::TabTooltipShowHostRail),
+                        },
+                        "ToggleHostRail",
+                        cx,
+                    ))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.toggle_host_rail(cx);
+                    })),
+                ),
+            )
+            .child(
+                div().occlude().flex_shrink_0().child(
+                    chrome_tile(
+                        Button::new("titlebar-settings")
+                            .icon(Icon::empty().path("icons/settings/general.svg")),
+                        false,
+                        cx,
+                    )
+                    .rounded_lg()
+                    .accessible_label(t(L10nKey::AppMenuSettings))
+                    .tooltip_element(chord_tooltip(
+                        t(L10nKey::AppMenuSettings),
+                        "OpenSettings",
+                        cx,
+                    ))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.toggle_settings(window, cx);
+                    })),
+                ),
+            )
             .child(
                 div().occlude().flex_shrink_0().child(
                     chrome_tile(
@@ -1378,10 +1436,22 @@ impl Tty7App {
                 160.,
             )
         } else {
+            // With neither the detail panel nor a docked document open, the
+            // bar stands inside the terminal column and the host rail at its
+            // left: reserve the rail here too, or the strip runs the rail's
+            // width past the window's right edge and the trailing chrome
+            // tiles and the window buttons are clipped off it. Once a panel
+            // or a document pulls the bar up to span the workspace, the rail
+            // sits below it rather than beside it and stops charging width.
+            let rail_w = if self.right_panel_open(cx) || document_w > 0. {
+                0.
+            } else {
+                self.sidebar_floor(cx)
+            };
             strip_width(
                 window.viewport_size().width,
                 pad,
-                crate::ui::app::TITLE_BAR_LEAD + controls_w,
+                crate::ui::app::TITLE_BAR_LEAD + controls_w + rail_w,
                 140.,
             )
         };
@@ -2003,6 +2073,22 @@ mod tests {
         assert_eq!(bare, px(1200. - lead - controls));
     }
 
+    /// The host rail stands beside the strip while nothing has pulled the
+    /// title bar up to span the workspace. Sizing the strip without it ran
+    /// the rail's width past the right edge, clipping the trailing chrome
+    /// tiles and the window buttons off the window (s10, seen live at 200%
+    /// DPI with the rail on and no panel or document open).
+    #[test]
+    fn the_strip_leaves_room_for_the_host_rail_it_stands_beside() {
+        let (lead, controls) = (12., 102.);
+        let rail = crate::ui::host_rail::HOST_RAIL_W;
+        let strip = strip_width(px(1200.), Edges::all(px(0.)), lead + controls + rail, 140.);
+        assert!(
+            px(rail) + px(lead) + strip + px(controls) <= px(1200.),
+            "strip {strip:?} leaves the trailing chrome outside the rail's edge"
+        );
+    }
+
     /// Most of these tests are about where a title is *cut*, not about what
     /// `~` means: the paths they pass either already start with `~` or are
     /// nowhere near anybody's home. Naming no home keeps the assertions off
@@ -2232,14 +2318,14 @@ mod tests {
             label: "custom".into(),
             program: "custom-shell".into(),
             args: vec!["--login".into()],
-            args_are_tty7_defaults: false,
+            args_are_7shell_defaults: false,
             user_authored: false,
         };
         let spec = shell_spec(&shell);
 
         assert_eq!(spec.program, "custom-shell");
         assert_eq!(spec.args, ["--login"]);
-        assert!(!spec.args_are_tty7_defaults);
+        assert!(!spec.args_are_7shell_defaults);
     }
 
     /// A tab of this window as the strip reads it: `tab_label` is nothing but
@@ -2423,7 +2509,7 @@ mod tests {
     fn a_pane_with_nothing_to_say_falls_back_the_way_it_always_did() {
         // No title and no directory: the placeholder, exactly as before.
         let tab = strip_tab();
-        assert_eq!(label_of(&tab, 0, Some(home())), "tty7");
+        assert_eq!(label_of(&tab, 0, Some(home())), "7shell");
 
         // And a tab holding no live pane at all is still numbered.
         let mut empty = strip_tab();
@@ -2505,7 +2591,7 @@ mod tests {
                 label: l.to_string(),
                 program: format!("/bin/{l}"),
                 args: Vec::new(),
-                args_are_tty7_defaults: true,
+                args_are_7shell_defaults: true,
                 user_authored: false,
             })
             .collect()

@@ -12,6 +12,7 @@ pub mod hints;
 pub mod home;
 #[allow(dead_code)]
 pub mod host_ops;
+pub mod host_rail;
 #[allow(dead_code)]
 pub mod host_registry;
 pub mod i18n;

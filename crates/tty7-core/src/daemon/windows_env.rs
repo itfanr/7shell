@@ -664,13 +664,13 @@ mod tests {
             &proc(&[
                 ("SystemRoot", r"C:\Windows"),
                 ("NUMBER_OF_PROCESSORS", "16"),
-                ("TTY7_PANE", "7"),
+                ("7SHELL_PANE", "7"),
             ]),
             &HashMap::new(),
         );
         assert_eq!(lookup(&env, "SystemRoot").as_deref(), Some(r"C:\Windows"));
         assert_eq!(lookup(&env, "NUMBER_OF_PROCESSORS").as_deref(), Some("16"));
-        assert_eq!(lookup(&env, "TTY7_PANE").as_deref(), Some("7"));
+        assert_eq!(lookup(&env, "7SHELL_PANE").as_deref(), Some("7"));
     }
 
     #[test]
@@ -752,7 +752,7 @@ mod tests {
             RegOpenKeyExW, RegSetValueExW,
         };
 
-        const PROBE_NAME: &str = "TTY7_ISSUE333_PROBE";
+        const PROBE_NAME: &str = "7SHELL_ISSUE333_PROBE";
         const PROBE_VALUE: &str = "refreshed-at-spawn";
 
         /// Writes one scratch value into `HKCU\Environment` and removes it on
@@ -899,7 +899,7 @@ mod tests {
                 })
                 .expect("openpty");
             let mut cmd = CommandBuilder::new("cmd.exe");
-            cmd.args(["/d", "/c", "echo probe=%TTY7_ISSUE333_PROBE%"]);
+            cmd.args(["/d", "/c", "echo probe=%7SHELL_ISSUE333_PROBE%"]);
             for (k, v) in refreshed_pane_environment(&HashMap::new()) {
                 cmd.env(k, v);
             }

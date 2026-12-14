@@ -960,7 +960,7 @@ fn spawn_layout_forwarder(
     lagged: Arc<std::sync::atomic::AtomicBool>,
 ) {
     let spawned = std::thread::Builder::new()
-        .name("tty7-control-layout".into())
+        .name("7shell-control-layout".into())
         .spawn(move || {
             while let Ok((workspace, delta)) = rx.recv_blocking() {
                 if lagged.swap(false, Ordering::AcqRel) {
@@ -996,7 +996,7 @@ fn spawn_layout_forwarder(
 
 fn spawn_watch_forwarder(id: u64, rx: smol::channel::Receiver<Vec<PathBuf>>, sink: Arc<Sink>) {
     let spawned = std::thread::Builder::new()
-        .name("tty7-control-watch".into())
+        .name("7shell-control-watch".into())
         .spawn(move || {
             while let Ok(batch) = rx.recv_blocking() {
                 let event = if batch.len() > WATCH_BURST_CAP {
@@ -1099,7 +1099,7 @@ impl Pool {
             st.workers += 1;
             let inner = Arc::clone(&self.inner);
             match std::thread::Builder::new()
-                .name("tty7-control-worker".into())
+                .name("7shell-control-worker".into())
                 .spawn(move || worker(inner))
             {
                 Ok(_) => return true,
@@ -1163,7 +1163,7 @@ fn worker(inner: Arc<PoolInner>) {
     }
 }
 
-pub const CONTROL_SOCK_ENV: &str = "TTY7_CONTROL_SOCK";
+pub const CONTROL_SOCK_ENV: &str = "7SHELL_CONTROL_SOCK";
 
 #[cfg(unix)]
 mod sock {
@@ -1213,7 +1213,7 @@ mod sock {
         // `-control` keeps this clear of the pane socket's fallback name, which
         // hashes the same directory and would otherwise land on the same file.
         let name = format!(
-            "tty7-{:016x}-control.sock",
+            "7shell-{:016x}-control.sock",
             crate::host::fnv1a64(dir.as_os_str().as_bytes())
         );
         for base in fallbacks {
@@ -1307,7 +1307,7 @@ mod sock {
                     let host = Arc::clone(&host);
                     let services = services.clone();
                     let spawned = std::thread::Builder::new()
-                        .name("tty7-control-conn".into())
+                        .name("7shell-control-conn".into())
                         .spawn(move || {
                             if let Err(e) = serve_with(stream, host, services) {
                                 log::warn!("control connection failed: {e}");
@@ -1338,7 +1338,7 @@ mod sock {
         let path = control_socket_path()?;
         let listener = bind_control_socket(&path)?;
         std::thread::Builder::new()
-            .name("tty7-control-listener".into())
+            .name("7shell-control-listener".into())
             .spawn(move || serve_listener_with(listener, host, services))?;
         Ok(path)
     }
@@ -1394,7 +1394,7 @@ mod wsock {
         let (listener, token) =
             transport::bind_endpoint(CONTROL_PORT_FILE).map_err(io::Error::other)?;
         std::thread::Builder::new()
-            .name("tty7-control-listener".into())
+            .name("7shell-control-listener".into())
             .spawn(move || serve_listener_with(listener, token, host, services))?;
         Ok(path)
     }
@@ -1429,7 +1429,7 @@ mod wsock {
                     let host = Arc::clone(&host);
                     let services = services.clone();
                     let spawned = std::thread::Builder::new()
-                        .name("tty7-control-conn".into())
+                        .name("7shell-control-conn".into())
                         .spawn(move || {
                             if let Err(e) = transport::check_endpoint_token(&mut stream, &token) {
                                 log::warn!("control connection rejected: {e}");

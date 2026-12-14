@@ -100,7 +100,7 @@ pub struct ShellSpec {
     #[serde(default)]
     pub args: Vec<String>,
     #[serde(default)]
-    pub args_are_tty7_defaults: bool,
+    pub args_are_7shell_defaults: bool,
 }
 
 pub fn ssh_option_takes_value(flag: char) -> bool {
@@ -1712,7 +1712,7 @@ mod tests {
                 shell: Some(ShellSpec {
                     program: "wsl.exe".into(),
                     args: vec!["--distribution".into(), "Ubuntu".into()],
-                    args_are_tty7_defaults: true,
+                    args_are_7shell_defaults: true,
                 }),
                 owner: None,
                 workspace: None,
@@ -2084,7 +2084,7 @@ mod tests {
         let shell = ShellSpec {
             program: "fish".to_string(),
             args: vec!["-l".to_string()],
-            args_are_tty7_defaults: true,
+            args_are_7shell_defaults: true,
         };
         let msg = ClientMsg::Spawn {
             cwd: Some(PathBuf::from("/work")),
@@ -2122,7 +2122,7 @@ mod tests {
             shell: Some(ShellSpec {
                 program: "fish".into(),
                 args: vec!["-l".into()],
-                args_are_tty7_defaults: false,
+                args_are_7shell_defaults: false,
             }),
             owner: Some("bda10e44-02de-44a0-8412-ec1cda2b5f5b".into()),
             workspace: Some("ws-7".into()),

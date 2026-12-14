@@ -109,7 +109,9 @@ pub fn install(role: &'static str) {
 }
 
 fn level_from_env() -> LevelFilter {
-    let raw = std::env::var("TTY7_LOG")
+    let raw = std::env::var("7SHELL_LOG")
+        // The pre-rename name, until environments catch up with the rename.
+        .or_else(|_| std::env::var("TTY7_LOG"))
         .or_else(|_| std::env::var("RUST_LOG"))
         .unwrap_or_default();
     parse_level(&raw)
@@ -209,7 +211,7 @@ pub fn capture_stderr() -> std::io::Result<()> {
     // Start the reader before redirecting. A thread creation failure must not
     // leave stderr connected to a pipe with no reader.
     std::thread::Builder::new()
-        .name("tty7-stderr-log".into())
+        .name("7shell-stderr-log".into())
         .spawn(move || {
             #[cfg(unix)]
             unsafe {
@@ -295,7 +297,7 @@ pub fn capture_stderr() -> std::io::Result<()> {
 }
 
 fn log_path() -> Option<PathBuf> {
-    crate::core::config::config_path("tty7.log")
+    crate::core::config::config_path("7shell.log")
 }
 
 fn timestamp() -> String {
@@ -407,7 +409,7 @@ mod tests {
     // with just FileLogger's in-process mutex protecting rotation.
     #[test]
     fn concurrent_processes_rotate_without_losing_records() {
-        const VAR: &str = "TTY7_TEST_ROTATION_DIR";
+        const VAR: &str = "7SHELL_TEST_ROTATION_DIR";
         if let Some(dir) = std::env::var_os(VAR) {
             let path = PathBuf::from(dir).join("runtime.log");
             for n in 0..40 {
@@ -455,7 +457,7 @@ mod tests {
     #[test]
     fn stderr_capture_rotates_in_the_writing_process() {
         use std::io::Write;
-        const VAR: &str = "TTY7_TEST_STDERR_DIR";
+        const VAR: &str = "7SHELL_TEST_STDERR_DIR";
         if let Some(dir) = std::env::var_os(VAR) {
             let dir = PathBuf::from(dir);
             crate::core::config::set_config_dir(dir.clone());
@@ -491,7 +493,7 @@ mod tests {
                 "--nocapture",
             ])
             .env(VAR, dir.path())
-            .env("TTY7_LOG", "info")
+            .env("7SHELL_LOG", "info")
             .output()
             .unwrap();
         assert!(output.status.success(), "{output:?}");

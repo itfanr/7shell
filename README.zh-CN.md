@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="assets/app-icon.svg" alt="tty7" width="88" height="88" />
+<img src="assets/app-icon.svg" alt="7shell" width="88" height="88" />
 
-### tty7
+### 7shell
 
 **终端工作台：会话常驻、远程开发。**
 
@@ -20,7 +20,7 @@
 
 <br />
 
-<a href="assets/tour.mp4"><img src="assets/tour.webp" alt="tty7 一分钟演示：提示符编辑器、拖动 pane、退出应用后会话仍在运行" width="900" /></a>
+<a href="assets/tour.mp4"><img src="assets/tour.webp" alt="7shell 一分钟演示：提示符编辑器、拖动 pane、退出应用后会话仍在运行" width="900" /></a>
 
 <sub>▶ <a href="assets/tour.mp4">观看高清版</a></sub>
 
@@ -54,7 +54,7 @@ macOS、Windows、Linux 的原生构建都在 [**Releases**](https://github.com/
 | **侧边面板** | <kbd>⌘ J</kbd> · 进程树与监听端口 · 文件树 · 在文件中查找 · 内置编辑器 |
 | **Shell 集成** | pane 启动时自动注入，不用你装什么 · 提示符边界 · 工作目录 · 退出码 · 命令跑完发通知 · 覆盖 zsh、bash、fish、PowerShell、WSL 和远程 pane |
 | **远程工作区** | 远端的文件、仓库、标签页和 pane · 从任意客户端重连，接着离开时的位置继续 |
-| **SSH** | 自带 russh 实现，不依赖外部 ssh：profile 凭据存入 keychain · SFTP 面板 · 端口转发 · 跳板机 · `tty7-server` 只需安装一次，无需 root |
+| **SSH** | 自带 russh 实现，不依赖外部 ssh：profile 凭据存入 keychain · SFTP 面板 · 端口转发 · 跳板机 · `7shell-server` 只需安装一次，无需 root |
 
 ## 文档
 
@@ -66,7 +66,7 @@ macOS、Windows、Linux 的原生构建都在 [**Releases**](https://github.com/
 
 同一台机器、同一天、同样的 155×40 网格：Apple M1 Pro，macOS 26.3.1，每项运行五次取平均（2026-07-04）。
 
-| | **tty7** | Alacritty | Ghostty | Kitty |
+| | **7shell** | Alacritty | Ghostty | Kitty |
 |---|---:|---:|---:|---:|
 | 纯文本 I/O：`cat` 一个 11 MB 文件 <sub>（越低越好）</sub> | **95 ms** | 239 ms | 179 ms | 185 ms |
 | [DOOM-fire](https://github.com/const-void/DOOM-fire-zig) 帧率 <sub>（越高越好）</sub> | **888 fps** | 485 fps | 552 fps | 617 fps |

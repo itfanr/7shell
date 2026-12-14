@@ -9,14 +9,14 @@
 //! it on every terminal path it can still reach, and the next GUI launch
 //! merges it into the on-disk update state and deletes it.
 //!
-//! Both sides live in different binaries (`tty7-app` reads, `tty7-updater`
+//! Both sides live in different binaries (`7shell` reads, `7shell-updater`
 //! writes), so the schema lives here where neither can drift from the other.
 
 use std::path::Path;
 
 /// The filename under the config directory. The full path crosses to the
 /// updater as a command-line argument — an elevated child does not inherit
-/// the caller's `TTY7_CONFIG_DIR` — so this constant is only for the side
+/// the caller's `7SHELL_CONFIG_DIR` — so this constant is only for the side
 /// that reads and deletes the file.
 pub const OUTCOME_FILE_NAME: &str = "update-outcome.json";
 
