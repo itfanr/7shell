@@ -173,11 +173,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::RememberKeychain => "Remember (keychain)",
         L10nKey::Cancel => "Cancel",
         L10nKey::Close => "Close",
-        L10nKey::QuitStopServerTitle => "Quit and stop 7shell server?",
-        L10nKey::QuitStopServerBody => {
-            "This quits 7shell and stops 7shell server; anything running in your shells is terminated. Your tabs and layout reopen with fresh shells next launch. (Closing the window only retires 7shell to the tray — the shells keep running.)"
-        }
-        L10nKey::QuitAndStop => "Quit and Stop",
         L10nKey::CloseSshConnectionTitle => "Close this SSH connection?",
         L10nKey::CloseSshConnectionBody => "The connection is live. Closing will end it.",
         L10nKey::ClosePaneBusyTitle => "Close this pane?",

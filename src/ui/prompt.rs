@@ -336,22 +336,20 @@ mod tests {
         });
     }
 
-    /// #920. The quit-and-stop question is asked through `window.prompt`, and
-    /// with the builder installed it must never reach the platform — on Linux
-    /// that meant gpui's fallback, a white box that clipped the text to one
-    /// line and ignored the theme. Return still answers it.
+    /// #920. Questions asked through `window.prompt` must never reach the
+    /// platform — on Linux that meant gpui's fallback, a white box that
+    /// clipped the text to one line and ignored the theme. Return still
+    /// answers the first answer.
     #[gpui::test]
     fn the_quit_prompt_is_drawn_by_the_app_not_the_platform(cx: &mut TestAppContext) {
-        use crate::ui::i18n::{L10nKey, t};
-
         let (_app, mut vcx) = crate::ui::app::test_window::harness(cx);
         let mut answer = vcx.update(|window, cx| {
             super::install(cx);
             window.prompt(
                 gpui::PromptLevel::Warning,
-                t(L10nKey::QuitStopServerTitle),
-                Some(t(L10nKey::QuitStopServerBody)),
-                &crate::ui::confirm_answers(t(L10nKey::QuitAndStop), t(L10nKey::Cancel)),
+                "Quit and stop everything this app is running?",
+                Some("a body long enough to need more than one line to wrap"),
+                &crate::ui::confirm_answers("Quit and Stop", "Cancel"),
                 cx,
             )
         });

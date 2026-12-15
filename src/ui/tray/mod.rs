@@ -190,21 +190,20 @@ fn dispatch(action: TrayAction, cx: &mut App) {
         //
         // Quit especially: retiring to the tray leaves every shell running, so
         // by the time the tray menu is the only way in there can be a whole
-        // session behind it. `quit_stop_sessions` — "anything still running in
-        // your shells is terminated" — is the one thing standing between this
-        // menu item and all of it, and a confirmation needs a window to appear
-        // in. Stopping the server here instead would take the shells with no
-        // way to say no.
+        // session behind it. Quitting stops them all — that is the menu
+        // item's meaning — and the window it is delivered through is where an
+        // unsaved editor buffer still gets its question asked. Stopping the
+        // server here instead would take the shells with no such question.
         let restore = crate::ui::windows::restore_target(cx, None);
         crate::ui::windows::open_at(cx, restore.map(|(id, _)| id), None);
         match WindowRegistry::most_recent(cx) {
             Some(restored) => deliver(action, restored, cx),
-            // The window would not open, so nothing can be confirmed in it.
-            // Quit still has to work — a tray whose only exit is inert strands
-            // the app — but every other action wanted the window it failed to
-            // get.
+            // The window would not open, so an unsaved buffer could get no
+            // question. Quit still has to work — a tray whose only exit is
+            // inert strands the app — but every other action wanted the
+            // window it failed to get.
             None if matches!(action, TrayAction::Quit) => {
-                log::warn!("no window to confirm the quit in; stopping the server anyway");
+                log::warn!("no window to quit through; stopping the server anyway");
                 cx.spawn(async move |cx| {
                     cx.background_spawn(async { crate::daemon::spawn::stop() })
                         .await;
