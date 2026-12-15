@@ -2527,7 +2527,7 @@ impl Tty7App {
         }
     }
 
-    fn delete_profile_confirmed(&mut self, id: Uuid, cx: &mut Context<Self>) {
+    pub(crate) fn delete_profile_confirmed(&mut self, id: Uuid, cx: &mut Context<Self>) {
         // "Forget password" lives on the menu that is about to stop existing,
         // so deleting the profile used to strand its keychain entry with no UI
         // left to remove it. Only let go of the secret when nothing else on the

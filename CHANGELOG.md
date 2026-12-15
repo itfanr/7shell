@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Right-click a host in the left rail to edit or remove it.** The rail's
+  rows carried no actions of their own, so fixing a typo in a saved host or
+  clearing one out meant walking to Settings → SSH and finding it there
+  again. A row's right-click menu now offers **Edit**, which opens the
+  settings form on that host, and **Remove**, which asks once and then runs
+  the settings list's own delete — keychain entries included.
+
 - **Refresh in the Files header** — The Files tab's heading has a Refresh
   button, like the SFTP browser's, that re-reads every folder the tree is
   showing (#1244).
@@ -230,6 +237,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (#1234).
 
 ### Changed
+
+- **A click on a saved host opens it.** The left rail's rows needed a
+  double-click; the rail is a list of things to open, so one click now dials
+  the host in a new tab. The second click of a double-click is swallowed, so
+  a hurried press still lands one connection.
 
 - **Quitting no longer asks.** Quit in the tray menu or the app menu stops
   the 7shell server and ends the app straight away; the shells running in it
