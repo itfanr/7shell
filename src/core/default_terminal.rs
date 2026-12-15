@@ -2,7 +2,7 @@
 //!
 //! LaunchServices has no system-wide "default terminal" switch. Instead it
 //! remembers a handler per document type and URL scheme, which is exactly the
-//! narrow promise tty7 can make: folders, runnable local files, SSH links, and
+//! narrow promise 7shell can make: folders, runnable local files, SSH links, and
 //! man-page links.
 
 use std::path::PathBuf;

@@ -1,6 +1,6 @@
 //! Optional Windows Explorer context-menu integration.
 //!
-//! The registry is user-visible system state, so tty7 never writes these verbs
+//! The registry is user-visible system state, so 7shell never writes these verbs
 //! on its own: the Windows installer offers a task checkbox and invokes
 //! [`register`], and its uninstaller always invokes [`unregister`]. There is no
 //! runtime setting — the same install-time-only treatment VS Code and Git for
@@ -49,7 +49,7 @@ impl Location {
 
     /// The wording Explorer shows, in the language the app is set to.
     ///
-    /// Explorer reads this string from the registry, not from tty7, so what is
+    /// Explorer reads this string from the registry, not from 7shell, so what is
     /// written here is what a user sees until something writes it again — an
     /// install-time snapshot of the locale. Two things keep that snapshot
     /// honest: `register` sets the locale from the config before building the
@@ -86,7 +86,7 @@ fn replace_entry_with(
     delete: impl FnOnce(&str) -> Result<()>,
     write: impl FnOnce(&Registration) -> Result<()>,
 ) -> Result<()> {
-    // The verb root belongs exclusively to tty7. Replacing it at the operation
+    // The verb root belongs exclusively to 7shell. Replacing it at the operation
     // boundary prevents stale shell values or handler subkeys from surviving
     // an update and changing visibility or execution semantics.
     delete(registration.location.key())?;
@@ -109,7 +109,7 @@ pub fn register() -> Result<()> {
     platform_register()
 }
 
-/// Remove only the two Explorer verb trees owned by tty7.
+/// Remove only the two Explorer verb trees owned by 7shell.
 pub fn unregister() -> Result<()> {
     platform_unregister()
 }
@@ -117,7 +117,7 @@ pub fn unregister() -> Result<()> {
 /// Restate the verb labels in the language the UI now runs in.
 ///
 /// The registry holds whatever wording was current when the installer ran, so
-/// without this a user who switches tty7 to Chinese keeps English entries in
+/// without this a user who switches 7shell to Chinese keeps English entries in
 /// Explorer for the life of the install — the one place in the product where
 /// the language setting would not reach.
 ///
@@ -255,7 +255,7 @@ mod windows {
 
     fn delete_tree(path: &str) -> Result<()> {
         let path = wide(OsStr::new(path));
-        // SAFETY: `path` is a live, NUL-terminated UTF-16 string. Only tty7's
+        // SAFETY: `path` is a live, NUL-terminated UTF-16 string. Only 7shell's
         // own verb key is named, never a shared parent such as `shell`.
         let code = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, path.as_ptr()) };
         match code {
@@ -297,7 +297,7 @@ mod windows {
         Ok(())
     }
 
-    /// The verb key, or `None` when tty7's menu is not installed.
+    /// The verb key, or `None` when 7shell's menu is not installed.
     ///
     /// Deliberately open rather than create: this is the call that makes
     /// [`refresh_labels`] unable to resurrect a menu the user removed.
@@ -382,7 +382,7 @@ mod tests {
     #[test]
     fn registration_targets_both_directory_surfaces() {
         crate::ui::i18n::set_locale("en");
-        let app = Path::new(r"C:\Program Files\tty7\7shell.exe");
+        let app = Path::new(r"C:\Program Files\7shell\7shell.exe");
         let [directory, background] = registrations(app);
 
         assert_eq!(directory.location.key(), DIRECTORY_KEY);
@@ -390,7 +390,7 @@ mod tests {
         assert_eq!(directory.icon, app.as_os_str());
         assert_eq!(
             directory.command,
-            r#""C:\Program Files\tty7\7shell.exe" --open-path "%1""#
+            r#""C:\Program Files\7shell\7shell.exe" --open-path "%1""#
         );
 
         assert_eq!(background.location.key(), BACKGROUND_KEY);
@@ -398,11 +398,11 @@ mod tests {
         assert_eq!(background.icon, app.as_os_str());
         assert_eq!(
             background.command,
-            r#""C:\Program Files\tty7\7shell.exe" --open-path "%V""#
+            r#""C:\Program Files\7shell\7shell.exe" --open-path "%V""#
         );
     }
 
-    /// The entries Explorer shows were English whatever language tty7 ran in,
+    /// The entries Explorer shows were English whatever language 7shell ran in,
     /// because the labels were string literals. They are the only wording in
     /// the product that outlives the process that wrote it, so the guard is on
     /// the label rather than on the registry write it feeds.
@@ -424,8 +424,8 @@ mod tests {
     #[test]
     fn commands_quote_even_paths_without_spaces() {
         assert_eq!(
-            quoted_open_command(Path::new(r"C:\tty7\7shell.exe"), "%1"),
-            r#""C:\tty7\7shell.exe" --open-path "%1""#
+            quoted_open_command(Path::new(r"C:\7shell\7shell.exe"), "%1"),
+            r#""C:\7shell\7shell.exe" --open-path "%1""#
         );
     }
 
@@ -433,7 +433,7 @@ mod tests {
     fn registration_replaces_the_owned_tree_before_writing() {
         let registration = Registration::new(
             Location::Directory,
-            Path::new(r"C:\Program Files\tty7\7shell.exe"),
+            Path::new(r"C:\Program Files\7shell\7shell.exe"),
         );
         let operations = std::cell::RefCell::new(Vec::new());
 

@@ -582,7 +582,7 @@ mod tests {
     }
 
     /// A shell that re-titles itself in `precmd` writes its OSC 0/2 after the
-    /// `D` and before the `A` (tty7's own zsh helper prepends the `D` emitter
+    /// `D` and before the `A` (7shell's own zsh helper prepends the `D` emitter
     /// for exactly that reason, and the PowerShell one titles between them).
     /// Reading the stream in order is what keeps that title.
     #[test]

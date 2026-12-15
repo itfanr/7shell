@@ -703,7 +703,7 @@ impl Tab {
     ///
     /// [`TabView`](tty7_core::core::tab_view::TabView) is how a tab looks to
     /// someone who is *not* the window showing it — the switcher listing
-    /// another window's workspace, `tty7 tab ls` on the far side of a socket.
+    /// another window's workspace, `7shell tab ls` on the far side of a socket.
     /// Building one here from the live pane is what stops this window having a
     /// second opinion: both sides then rank a given name, a title and
     /// a directory through
@@ -752,7 +752,7 @@ impl Tab {
             // back on once a pane has said nothing about itself. A live pane's
             // equivalent is the placeholder it answers to unprompted: any
             // *other* default it was given (an SSH host, a workspace name) is a
-            // name tty7 chose for it deliberately, and `stated_title` hands
+            // name 7shell chose for it deliberately, and `stated_title` hands
             // those up as the title the pane is showing.
             title: crate::terminal::view::DEFAULT_TITLE.to_string(),
             osc_title: leaf.stated_title().map(str::to_string),
@@ -1312,7 +1312,7 @@ impl Tty7App {
                 Err(e) => {
                     log::error!("first terminal failed to start: {e}");
                     // The home screen is what a user sees when they have closed
-                    // everything, and it used to be what they saw when tty7
+                    // everything, and it used to be what they saw when 7shell
                     // could not open anything — silently, on the very first
                     // launch, with the cause only in a log file.
                     startup_error = Some(gpui::SharedString::from(t_fmt(
@@ -1453,7 +1453,7 @@ impl Tty7App {
         // With focus on nothing, or on a handle whose element is gone (a panel
         // closed under it, a context menu that dismissed), gpui dispatches keys
         // on the window root alone, one level above every listener on
-        // `tty7-root`, and ⌘P, ⌘T, ⌘W and the rest go dead.
+        // `7shell-root`, and ⌘P, ⌘T, ⌘W and the rest go dead.
         cx.on_focus_lost(window, |this, window, cx| this.focus_active(window, cx))
             .detach();
 
@@ -5036,7 +5036,7 @@ impl Tty7App {
     }
 
     /// "%42" — the CLI's own spelling of the pane's address, so what lands on
-    /// the clipboard pastes straight into `tty7 send %42 …` / `capture %42`.
+    /// the clipboard pastes straight into `7shell send %42 …` / `capture %42`.
     /// The pane is the tab's focused one (falling back to its first), the same
     /// pane "Copy Working Directory" speaks for; in a split, focus the pane
     /// you mean before copying. Ids are stable for a pane's whole life, so
@@ -6746,7 +6746,7 @@ impl Tty7App {
         };
         // A typo here is not a directory, and the daemon then silently falls
         // back to its own cwd for every new pane — "new shells don't start in
-        // my project" reads as a tty7 bug rather than a typo (#601). Refuse
+        // my project" reads as a 7shell bug rather than a typo (#601). Refuse
         // to save, the proxy row's pattern (#551): the field keeps the text,
         // the settings row explains in red, and the last good value stays in
         // config.json.
@@ -8415,8 +8415,8 @@ fn pane_free_for(
         Some(None) => true,
         Some(Some(recorded)) => {
             // Only a workspace id is a claim. Anything else is a client
-            // stamping its own name — `tty7` before this release wrote a
-            // literal "tty7-cli" — and refusing on it strands every pane the
+            // stamping its own name — `7shell` before this release wrote a
+            // literal "7shell-cli" — and refusing on it strands every pane the
             // CLI ever made, respawning over a live shell the tree just told
             // us belongs here.
             let Ok(recorded) = recorded.parse::<crate::core::session::WorkspaceId>() else {
@@ -9603,7 +9603,7 @@ mod tests {
         );
         assert!(!wd_path_saveable("/definitely/not/a/real/dir"));
         // A file is not a directory the shell can start in.
-        let file = std::env::temp_dir().join("tty7-wd-saveable-probe");
+        let file = std::env::temp_dir().join("7shell-wd-saveable-probe");
         std::fs::write(&file, b"x").expect("write probe file");
         assert!(!wd_path_saveable(file.to_str().expect("utf-8")));
         let _ = std::fs::remove_file(&file);
@@ -9633,7 +9633,7 @@ mod tests {
         assert!(!ssh_body.is_empty());
     }
 
-    /// `WhenBusy` is the question tty7 always asked; `Always` adds one for an
+    /// `WhenBusy` is the question 7shell always asked; `Always` adds one for an
     /// idle shell without hiding what a busy one is doing; `Never` drops the
     /// busy question — and none of them touches the SSH warning, which the
     /// user turned on separately.
@@ -9831,7 +9831,7 @@ mod tests {
             (1, Some(ours.to_string())),
             (2, Some(theirs.to_string())),
             (3, None),
-            (5, Some("tty7-cli".to_string())),
+            (5, Some("7shell-cli".to_string())),
         ]
         .into_iter()
         .collect();
@@ -9890,7 +9890,7 @@ mod tests {
 
     #[test]
     fn a_saved_host_opened_from_a_local_pane_does_not_start_in_its_local_directory() {
-        let local = Some(std::path::PathBuf::from("/Users/alice/dev/tty7"));
+        let local = Some(std::path::PathBuf::from("/Users/alice/dev/7shell"));
         assert_eq!(
             inherited_start_dir(OpenedFrom::FreshSshHost, local.clone(), false),
             None
@@ -10021,13 +10021,13 @@ mod tests {
             // Backslashes are how a path is spelled on Windows, and the field
             // has to be able to carry one either bare or inside quotes.
             &[r"--dir", r"C:\Users\me"],
-            &[r"--dir", r"C:\Program Files\tty7"],
+            &[r"--dir", r"C:\Program Files\7shell"],
             &["--tag", "#1"],
         ] {
             let argv = argv(case);
             let field_text = join_shell_args(&argv);
             assert_eq!(
-                split_shell_args(&field_text).expect("tty7's own refill must parse"),
+                split_shell_args(&field_text).expect("7shell's own refill must parse"),
                 argv,
                 "round trip through {field_text:?}"
             );
@@ -10084,7 +10084,7 @@ mod tests {
     #[test]
     fn unbalanced_quotes_are_refused_not_shredded() {
         assert!(split_shell_args("-c \"echo hi").is_err());
-        assert!(split_shell_args("--name 'tty7").is_err());
+        assert!(split_shell_args("--name '7shell").is_err());
         assert!(split_shell_args("\"a\\\"").is_err());
     }
 }
@@ -11419,8 +11419,8 @@ mod new_window_action_tests {
     /// The windowless state is the one `NewWindow` exists for.
     ///
     /// `show_tray_icon` is on by default, so closing the last window retires
-    /// tty7 to the tray rather than quitting it: the process is alive, the
-    /// menu bar is still tty7's, and there is nothing on screen. A listener
+    /// 7shell to the tray rather than quitting it: the process is alive, the
+    /// menu bar is still 7shell's, and there is nothing on screen. A listener
     /// that lives only on `Tty7App`'s render root reaches nothing there, and
     /// the chord that means "give me a window" is the one chord that has to
     /// answer. `App::dispatch_action` falls through to the global listeners

@@ -139,7 +139,7 @@ pub struct Config {
     /// more the lighter the text, which is why light-on-dark looks bolder.
     /// On by default, because it is what every macOS app draws with.
     ///
-    /// Off tells gpui's rasterizer not to dilate, so tty7's glyphs are drawn
+    /// Off tells gpui's rasterizer not to dilate, so 7shell's glyphs are drawn
     /// at the face's own weight. `AppleFontSmoothing` is left alone, so menus
     /// and other natively drawn text keep the system's look (#1119). Applied
     /// at launch, so a change takes hold at the next one. Ignored elsewhere,
@@ -302,15 +302,15 @@ pub struct Config {
     pub show_tray_icon: bool,
     #[serde(default, deserialize_with = "de_lenient")]
     pub bell: BellMode,
-    /// Whether tty7 edits the shell prompt itself. On by default: the inline
+    /// Whether 7shell edits the shell prompt itself. On by default: the inline
     /// editor is what gives a prompt selection, undo, a completion menu and the
     /// fuzzy history — none of which a shell's own line editor offers.
     ///
     /// Off hands every keystroke at the prompt straight to the PTY, so zsh's
     /// ZLE / readline / fish own editing again and the keybindings written in a
-    /// dotfile work exactly as they do outside tty7. Shell integration itself
+    /// dotfile work exactly as they do outside 7shell. Shell integration itself
     /// stays on: prompt boundaries, cwd, exit status and notifications are
-    /// unaffected. `tab_completion` and `history_search` are tty7's own menus,
+    /// unaffected. `tab_completion` and `history_search` are 7shell's own menus,
     /// so both are moot while this is off.
     #[serde(default = "default_true")]
     pub prompt_editor: bool,
@@ -321,7 +321,7 @@ pub struct Config {
 
     #[serde(default, deserialize_with = "de_lenient")]
     pub cursor_style: CursorStyle,
-    /// The caret's shape while the shell waits at a prompt, whether tty7's
+    /// The caret's shape while the shell waits at a prompt, whether 7shell's
     /// inline editor or the shell's own line editor draws it. `follow` keeps
     /// `cursor_style` everywhere; any other value leaves `cursor_style` to the
     /// programs the shell runs, which is how kitty and ghostty put a bar at
@@ -354,7 +354,7 @@ pub struct Config {
     #[serde(default)]
     pub copy_join_wrapped: bool,
     pub copy_on_select: bool,
-    /// Optional HTTP/SOCKS proxy for tty7's *own* update checks and release
+    /// Optional HTTP/SOCKS proxy for 7shell's *own* update checks and release
     /// downloads, and (HTTP only) the mobile gateway's relay; when set it is
     /// tried before the system proxy and the environment.
     /// Programs running in a pane are unaffected — they inherit their proxy
@@ -630,7 +630,7 @@ pub enum MouseZoomModifier {
 
 /// When closing a tab or a pane asks first (#1021).
 ///
-/// `WhenBusy` is the question tty7 has always asked, and the default: only
+/// `WhenBusy` is the question 7shell has always asked, and the default: only
 /// when something would be cut off — a program still running in the
 /// foreground, an agent mid-turn. `Always` also asks about an idle shell, for
 /// people who would rather confirm every close than ever lose one; `Never`
@@ -670,7 +670,7 @@ pub struct ShellConfig {
 /// `shell` names the one command that stands in for the platform default;
 /// these are the rest — a distro, a container, a REPL, the same shell against a
 /// different profile. They are launched exactly as written, which is why `args`
-/// crosses as user-authored: tty7 has no defaults to contribute to a command it
+/// crosses as user-authored: 7shell has no defaults to contribute to a command it
 /// did not choose.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(default)]
@@ -968,7 +968,7 @@ impl Config {
     /// two keys taken out, not from `self` the way a save writes it. Nobody
     /// asked for this write, so it should change nothing else: a hand-kept
     /// file stays the handful of keys it was rather than growing every
-    /// default, and a key this build does not know — one a newer tty7 on a
+    /// default, and a key this build does not know — one a newer 7shell on a
     /// synced machine wrote — survives.
     fn move_servers_out(&self, text: &str, config: &Path, servers: &Path) {
         if let Err(e) = self.write_servers(servers) {
@@ -1179,7 +1179,7 @@ fn env_config_dir() -> Option<PathBuf> {
 }
 
 /// The first set, non-empty member of `names`. The old pre-rename names stay
-/// readable so an environment a user pointed at tty7's layout keeps working
+/// readable so an environment a user pointed at 7shell's layout keeps working
 /// until they get around to renaming it.
 fn env_var_first(names: &[&str]) -> Option<PathBuf> {
     names
@@ -1212,7 +1212,7 @@ pub const PORTABLE_DATA_DIR: &str = "data";
 /// opted in to keeping its data there. Windows only; `None` everywhere else.
 ///
 /// Resolved once per process: the executable does not move, and a folder
-/// created while tty7 runs must not move the config directory under a live
+/// created while 7shell runs must not move the config directory under a live
 /// daemon.
 fn portable_config_dir() -> Option<PathBuf> {
     // `cfg!` rather than `#[cfg]`, so every platform's build type-checks it.
@@ -1252,13 +1252,13 @@ pub fn portable_data_dir(exe_dir: &Path) -> Option<PathBuf> {
 /// `$HOME` otherwise.
 ///
 /// [`config_dir`] with the `--config-dir` override left off, which is the
-/// question "is this the machine's tty7 or a second one somebody pointed
+/// question "is this the machine's 7shell or a second one somebody pointed
 /// elsewhere" (see `machine::adopt_legacy_data_dir`). It cannot be answered by
 /// whether the override is set: `daemon::spawn` passes `--config-dir` to every
 /// daemon it starts, the ordinary install's included.
 ///
 /// A portable install's data folder is deliberately not part of it: that copy
-/// is a second tty7 beside whatever the machine has installed, and must not
+/// is a second 7shell beside whatever the machine has installed, and must not
 /// inherit the installed one's legacy tree.
 pub fn machine_config_dir() -> Option<PathBuf> {
     env_config_dir().or_else(default_config_dir)
@@ -1499,7 +1499,7 @@ pub enum RightPanelTab {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LinkFileOpen {
-    /// tty7's own editor. The default, and the only one of the three that can
+    /// 7shell's own editor. The default, and the only one of the three that can
     /// honour a `:line:column` suffix or open a file on a remote host.
     #[default]
     Internal,
@@ -1906,7 +1906,7 @@ mod tests {
 
     #[test]
     fn font_thicken_defaults_on_and_reads_an_explicit_off() {
-        // On is what tty7 drew before the key existed, so a config that never
+        // On is what 7shell drew before the key existed, so a config that never
         // names it must keep rendering exactly as it did.
         let cfg: Config = serde_json::from_str("{}").unwrap();
         assert!(cfg.font_thicken);
@@ -2094,7 +2094,8 @@ mod tests {
 
     impl TestDir {
         fn new(name: &str) -> Self {
-            let dir = std::env::temp_dir().join(format!("tty7-test-{name}-{}", std::process::id()));
+            let dir =
+                std::env::temp_dir().join(format!("7shell-test-{name}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&dir);
             std::fs::create_dir_all(&dir).unwrap();
             Self(dir)
@@ -2539,7 +2540,7 @@ mod tests {
     }
 
     fn pin_config_dir() {
-        let dir = std::env::temp_dir().join(format!("tty7-covtest-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("7shell-covtest-{}", std::process::id()));
         std::fs::create_dir_all(&dir).ok();
         set_config_dir(dir);
     }

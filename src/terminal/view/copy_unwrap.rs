@@ -272,7 +272,7 @@ mod tests {
     }
 
     /// `text` printed into a `cols`-wide pane and copied whole. A line longer
-    /// than the pane soft-wraps, as `tty7 capture --plain` saw it.
+    /// than the pane soft-wraps, as `7shell capture --plain` saw it.
     fn unwrap(text: &str, cols: usize) -> String {
         let lines: usize = text
             .split('\n')
@@ -372,10 +372,10 @@ mod tests {
     #[test]
     fn a_narrow_pane_joins_the_same() {
         // The reported paragraph and a list item, as Ink wraps them at 52 columns.
-        let rows = "⏺ If the Theme field won't change or the popup comes\n  back after they pick it, send me a screenshot.\n  That would be a bug.\n\n  1. Close every workspace except the hotkey one,\n     then quit tty7 and open it again.\n  2. Quit tty7.";
+        let rows = "⏺ If the Theme field won't change or the popup comes\n  back after they pick it, send me a screenshot.\n  That would be a bug.\n\n  1. Close every workspace except the hotkey one,\n     then quit 7shell and open it again.\n  2. Quit 7shell.";
         assert_eq!(
             unwrap(rows, 52),
-            "⏺ If the Theme field won't change or the popup comes back after they pick it, send me a screenshot. That would be a bug.\n\n  1. Close every workspace except the hotkey one, then quit tty7 and open it again.\n  2. Quit tty7."
+            "⏺ If the Theme field won't change or the popup comes back after they pick it, send me a screenshot. That would be a bug.\n\n  1. Close every workspace except the hotkey one, then quit 7shell and open it again.\n  2. Quit 7shell."
         );
     }
 

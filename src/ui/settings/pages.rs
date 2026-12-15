@@ -727,9 +727,9 @@ impl Tty7App {
             t(L10nKey::SettingsShellDefaultLoginShell)
         };
 
-        // tty7 already knows which shells are installed — it lists them on the
+        // 7shell already knows which shells are installed — it lists them on the
         // new-tab button — so the field carries a menu of them. The field
-        // stays: a shell tty7 did not find still has to be reachable by path.
+        // stays: a shell 7shell did not find still has to be reachable by path.
         // Detected shells only: a `custom_shells` row carries arguments this
         // picker would silently drop.
         let shells: Vec<_> = self
@@ -1130,7 +1130,7 @@ impl Tty7App {
         let tab_completion = cfg.tab_completion;
         let history_search = cfg.history_search;
         let per_pane_history = cfg.per_pane_history;
-        // Tab completion and history search are menus tty7 opens *inside* its
+        // Tab completion and history search are menus 7shell opens *inside* its
         // own prompt editor. With the editor off both keys belong to the
         // shell, so the switches grey out and say why; their stored values
         // are untouched and come back with it.

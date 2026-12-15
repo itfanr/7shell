@@ -1,4 +1,4 @@
-//! Release-download plumbing for tty7's own auto-updater.
+//! Release-download plumbing for 7shell's own auto-updater.
 //!
 //! `outcome` is the record the updater helper leaves for the next GUI launch,
 //! `checksums` verifies a downloaded release asset against the release's

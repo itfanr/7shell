@@ -345,7 +345,7 @@ mod tests {
     /// caller decides for all of them and agreeing on the path is what keeps
     /// that harmless.
     fn pin_config_dir() {
-        let dir = std::env::temp_dir().join(format!("tty7-covtest-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("7shell-covtest-{}", std::process::id()));
         std::fs::create_dir_all(&dir).ok();
         crate::core::config::set_config_dir(dir);
     }
@@ -386,7 +386,7 @@ mod tests {
     /// other test's snapshot mid-test, which is how `saving_twice_…` flaked.
     #[test]
     fn the_sweep_keeps_only_panes_something_can_still_ask_for() {
-        let dir = std::env::temp_dir().join(format!("tty7-sweep-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("7shell-sweep-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let (kept, dropped) = (90_003, 90_004);
         for id in [kept, dropped] {

@@ -1034,7 +1034,7 @@ mod linux {
         }
         // The replacement wears the current image's own mode: a rename keeps
         // the staged file's permissions, which are the download's, and the
-        // user's choice of who may run their tty7 is not this program's to
+        // user's choice of who may run their 7shell is not this program's to
         // revise. Owner execute is guaranteed on top — without it nothing can
         // relaunch — and grants nobody else anything.
         if let Err(error) = carry_mode(current, replacement) {
@@ -1337,8 +1337,8 @@ mod linux {
 
         #[test]
         fn the_desktop_entry_states_the_version() {
-            let text = "[Desktop Entry]\nType=Application\nName=tty7\nExec=7shell\n\
-                        Icon=tty7\nX-AppImage-Version=26.8.4\n";
+            let text = "[Desktop Entry]\nType=Application\nName=7shell\nExec=7shell\n\
+                        Icon=7shell\nX-AppImage-Version=26.8.4\n";
             assert_eq!(version_from_desktop_entry(text).as_deref(), Some("26.8.4"));
             // The nightly stamp survives whole — the identity the GUI
             // compares against carries the prerelease tail.
@@ -1348,7 +1348,7 @@ mod linux {
                 Some("26.8.4-nightly.202608140200")
             );
             assert_eq!(
-                version_from_desktop_entry("[Desktop Entry]\nName=tty7\n"),
+                version_from_desktop_entry("[Desktop Entry]\nName=7shell\n"),
                 None
             );
             // A stated nothing is not a version.
@@ -1419,7 +1419,7 @@ mod windows {
         "LICENSE.txt",
         "README.md",
         // The bundled ConPTY pair and its notice. Deliberately absent from
-        // `verify_portable_payload`: tty7 runs without them, falling back to
+        // `verify_portable_payload`: 7shell runs without them, falling back to
         // the in-box conhost, so a package that forgot them is a release bug
         // to catch in CI (verify-windows-package.ps1) rather than a reason to
         // abort a user's update after the download.
@@ -3733,7 +3733,7 @@ mod windows {
             ));
             assert!(!same_directory(
                 Path::new(r"C:\Program Files\7shell"),
-                Path::new(r"C:\Users\mallory\tty7")
+                Path::new(r"C:\Users\mallory\7shell")
             ));
         }
 

@@ -1,7 +1,7 @@
 //! What a paste puts on the wire.
 //!
 //! Lives here rather than beside the GUI's clipboard handling because the GUI
-//! is not its only sender: `tty7 send --paste` has to frame a payload exactly
+//! is not its only sender: `7shell send --paste` has to frame a payload exactly
 //! the way a paste into the window does, and a second copy of the framing is
 //! how the two would come to disagree about what sending multi-line text means.
 

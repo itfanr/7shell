@@ -163,7 +163,7 @@ pub struct ImportedProfile {
     pub proxy_jump: Option<String>,
 }
 
-/// A keyword the file sets for a host tty7 is importing, that no `SshProfile`
+/// A keyword the file sets for a host 7shell is importing, that no `SshProfile`
 /// field can hold — `IdentityAgent`, `CertificateFile`, `AddKeysToAgent` and
 /// the rest of what `resolve_alias` walks past.
 ///
@@ -174,7 +174,7 @@ pub struct ImportedProfile {
 pub struct IgnoredOption {
     /// Spelled as the file spells it. A report that says `identityagent` when
     /// the file says `IdentityAgent` sends the reader hunting for a typo that
-    /// is tty7's, not theirs.
+    /// is 7shell's, not theirs.
     pub option: String,
     pub hosts: Vec<String>,
 }
@@ -198,7 +198,7 @@ pub struct ImportReport {
     pub source_read: bool,
     /// `source` plus every `Include` that resolved to a file that was read,
     /// for the log line. Someone who edited the wrong `conf.d` fragment finds
-    /// out here that tty7 never opened it.
+    /// out here that 7shell never opened it.
     pub files_read: usize,
 }
 
@@ -576,7 +576,7 @@ fn parse_config_file(
 }
 
 /// Group the keywords no `SshProfile` field can hold, by keyword, over the
-/// blocks that name at least one host tty7 is actually importing.
+/// blocks that name at least one host 7shell is actually importing.
 ///
 /// Grouping happens here rather than in `resolve_alias` because `resolve_alias`
 /// runs once per alias: an option set under a pattern that matches ten hosts
@@ -585,7 +585,7 @@ fn parse_config_file(
 ///
 /// `Host *` and `Match` blocks are left out for the same reason. A shared
 /// config's `SendEnv LANG` at the top is not something the import dropped from
-/// anyone's host; it is a line about hosts tty7 was never asked to import.
+/// anyone's host; it is a line about hosts 7shell was never asked to import.
 fn ignored_options(blocks: &[HostBlock]) -> Vec<IgnoredOption> {
     let mut by_keyword: BTreeMap<&str, IgnoredOption> = BTreeMap::new();
     for block in blocks {

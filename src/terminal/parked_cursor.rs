@@ -6,7 +6,7 @@
 //! cursor*. On the other frames the show commits wherever the last erase or
 //! write happened to leave it — the tail of the status line, the head of a row
 //! — and the cursor blinks there until conhost's next frame moves it back,
-//! 7-15 ms later. A terminal that repaints when the frame lands (tty7 does,
+//! 7-15 ms later. A terminal that repaints when the frame lands (7shell does,
 //! on every batch of pty output) draws that stray cursor for a frame, and a
 //! TUI that repaints on a spinner — Codex while it works — produces one every
 //! spinner tick, which reads as a second cursor blinking in the wrong place.

@@ -1982,8 +1982,8 @@ pub(crate) fn hydrate_window_with_tabs(cx: &mut App, client_ws: WorkspaceId, sho
 
 /// Pulls this window's layout, then opens `path` as one more tab in it.
 ///
-/// This is what a launch carrying a directory does — Explorer's "Open in tty7",
-/// or `tty7 <PATH>` with no window up. Both halves are wanted: the layout the
+/// This is what a launch carrying a directory does — Explorer's "Open in 7shell",
+/// or `7shell <PATH>` with no window up. Both halves are wanted: the layout the
 /// user left, and the folder they just double-clicked.
 pub(crate) fn hydrate_window_then_open(
     cx: &mut App,
@@ -2254,7 +2254,7 @@ fn hydrate_with(cx: &mut App, client_ws: WorkspaceId, adopt: Adopt, showing: Vec
 ///
 /// An empty window is also what a window with no tabs looks like, and the retry
 /// that would fill it in is as quiet as the failure was — so a server one
-/// dialect behind reads as "tty7 lost my tabs" with nothing anywhere to say
+/// dialect behind reads as "7shell lost my tabs" with nothing anywhere to say
 /// otherwise. This is that "otherwise", said in the window it happened to.
 fn say_why_the_window_is_empty(cx: &mut App, client_ws: WorkspaceId) {
     match cx.default_global::<TreeSync>().windows.get_mut(&client_ws) {
@@ -2284,7 +2284,7 @@ fn say_why_the_window_is_empty(cx: &mut App, client_ws: WorkspaceId) {
 /// link, or a create that lost its race with `start_prime` — and then no link
 /// ever comes back up to notice, and an empty window has nothing to edit. The
 /// window sat empty until the app was restarted, with every tab and every
-/// shell still on the machine: "tty7 lost my session" for a request that
+/// shell still on the machine: "7shell lost my session" for a request that
 /// needed asking twice.
 ///
 /// Returns whether the debt was taken on. A superseded attempt gets `false`:
@@ -2709,7 +2709,7 @@ fn settle_rebuild(
     }
 }
 
-/// Someone else removed this workspace from its machine — `tty7 ws rm`, or
+/// Someone else removed this workspace from its machine — `7shell ws rm`, or
 /// another client.
 ///
 /// With no window on it, it stops existing here too. Left in the store it
@@ -3557,7 +3557,7 @@ mod tests {
         chosen: Option<&str>,
     ) -> (WorkspaceId, crate::core::session::WindowView) {
         tty7_core::core::config::set_config_dir(
-            std::env::temp_dir().join(format!("tty7-chosen-name-{}", std::process::id())),
+            std::env::temp_dir().join(format!("7shell-chosen-name-{}", std::process::id())),
         );
         let view = crate::core::session::WindowView::default();
         let ws = view.id;
@@ -3614,7 +3614,7 @@ mod tests {
             TreeLink::Unserved
         ));
 
-        let dir = std::env::temp_dir().join(format!("tty7-treelink-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("7shell-treelink-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let store = tty7_core::core::machine::MachineStore::open(
             dir.join(tty7_core::core::machine::MACHINE_FILE),
@@ -3715,7 +3715,7 @@ mod tests {
             // Removing a workspace saves the views, and a test has no business
             // writing the real ones.
             tty7_core::core::config::set_config_dir(
-                std::env::temp_dir().join(format!("tty7-deleted-test-{}", std::process::id())),
+                std::env::temp_dir().join(format!("7shell-deleted-test-{}", std::process::id())),
             );
             crate::ui::windows::WindowRegistry::init(cx);
 
@@ -4081,7 +4081,7 @@ mod tests {
     ) {
         cx.update(|cx| {
             tty7_core::core::config::set_config_dir(
-                std::env::temp_dir().join(format!("tty7-prime-name-{}", std::process::id())),
+                std::env::temp_dir().join(format!("7shell-prime-name-{}", std::process::id())),
             );
             let view = crate::core::session::WindowView::default();
             let ws = view.id;
@@ -4135,7 +4135,7 @@ mod tests {
     fn the_backoff_count_ends_with_the_run_of_failures(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
             tty7_core::core::config::set_config_dir(
-                std::env::temp_dir().join(format!("tty7-backoff-count-{}", std::process::id())),
+                std::env::temp_dir().join(format!("7shell-backoff-count-{}", std::process::id())),
             );
             let view = crate::core::session::WindowView::default();
             let ws = view.id;

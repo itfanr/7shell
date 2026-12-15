@@ -15,7 +15,7 @@ const CASCADE_STEP: f32 = 28.0;
 
 const DEFAULT_SIZE: (f32, f32) = (1440.0, 900.0);
 
-/// The smallest window tty7 still holds its shape in.
+/// The smallest window 7shell still holds its shape in.
 ///
 /// Below this the chrome stops being chrome: the sidebar is at its 180px floor
 /// with barely forty columns beside it, and the overlays the app drops on top —
@@ -266,7 +266,7 @@ pub fn open_at(
 }
 
 /// A named workspace is the one that gets the window: the CLI made it, knows
-/// its id, and no other window would do. Everything else is `tty7 [PATH]`,
+/// its id, and no other window would do. Everything else is `7shell [PATH]`,
 /// where the CLI has no opinion and this process picks.
 pub fn open_named_workspace_from_cli(cx: &mut App, workspace: WorkspaceId) {
     cx.activate(true);
@@ -382,7 +382,7 @@ fn run_local_command_in(
 
 /// Opens an `ssh://` link in the most recently active window, restoring or
 /// creating one if none is up. Goes through the same restore as every other
-/// windowless entry point, so a tray-resident tty7 comes back to the workspace
+/// windowless entry point, so a tray-resident 7shell comes back to the workspace
 /// it retired with instead of claiming a fresh one.
 pub fn quick_connect_from_url(cx: &mut App, ssh: tty7_core::core::ssh_profile::QuickConnect) {
     // An SSH link opens a tab, which any window can hold.
@@ -423,7 +423,7 @@ pub type RestoreTarget = (WorkspaceId, usize);
 ///
 /// A launch that carries a directory restores the last layout exactly like a
 /// pathless one does, and the directory becomes another tab in it. The two used
-/// to disagree: "Open in 7shell" from Explorer, or `tty7 <PATH>`, skipped the
+/// to disagree: "Open in 7shell" from Explorer, or `7shell <PATH>`, skipped the
 /// restore outright whenever no window was already up, so a folder opened that
 /// way came back as one blank terminal with the previous tabs nowhere — still
 /// live on the machine, but reachable only through the switcher.
@@ -471,10 +471,10 @@ fn open_missing_cli_window_with(
     announce_detached_at_launch(cx, restore);
 }
 
-/// Brings the UI back when macOS relaunches a tty7 that is already running.
+/// Brings the UI back when macOS relaunches a 7shell that is already running.
 ///
 /// AppKit only asks when it found no visible window, and that is a state
-/// tty7 lives in on purpose: closing the last window with the tray icon on
+/// 7shell lives in on purpose: closing the last window with the tray icon on
 /// retires to the tray, process alive and Dock icon up. A window that is
 /// still there is activated rather than doubled — `activate_window` is
 /// `makeKeyAndOrderFront:`, which is what orders a window AppKit left behind
@@ -746,7 +746,7 @@ fn window_options(cx: &mut App, workspace: Option<WorkspaceId>) -> WindowOptions
             traffic_light_position: Some(crate::ui::theme::traffic_light_position()),
             ..TitleBar::title_bar_options()
         }),
-        // The title bar above is tty7's own, so the compositor must not add a
+        // The title bar above is 7shell's own, so the compositor must not add a
         // second one: left unset, gpui asks Wayland for server-side
         // decorations (#679). Only the Linux backends read this — macOS and
         // Windows ignore the request — and X11 falls back to the window
@@ -860,7 +860,7 @@ mod tests {
 
     #[gpui::test]
     fn a_window_asks_the_compositor_for_client_side_decorations(cx: &mut gpui::TestAppContext) {
-        // #679: tty7 draws its own title bar, so the request must say so —
+        // #679: 7shell draws its own title bar, so the request must say so —
         // gpui's default asks Wayland for a server-side frame on top of it.
         cx.update(|cx| {
             WindowRegistry::init(cx);

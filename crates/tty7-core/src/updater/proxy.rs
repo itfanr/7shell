@@ -1,4 +1,4 @@
-//! Resolve an effective HTTP(S)/SOCKS proxy for tty7's *own* downloads.
+//! Resolve an effective HTTP(S)/SOCKS proxy for 7shell's *own* downloads.
 //!
 //! Scope: the update check and the release / remote-server asset downloads,
 //! and the mobile gateway's connection to its relay (which takes the URLs from

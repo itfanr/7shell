@@ -879,7 +879,7 @@ mod tests {
     fn a_tilde_and_an_absolute_identity_path_resolve_the_same_stored_passphrase() {
         let home = crate::core::ssh_profile::expand_tilde("~");
         let dir = tempfile::Builder::new()
-            .prefix("tty7-key-test")
+            .prefix("7shell-key-test")
             .tempdir_in(&home)
             .expect("the home directory is writable");
         let key = dir.path().join("id_ed25519");

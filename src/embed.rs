@@ -1,7 +1,7 @@
 //! The terminal server, hosted inside the GUI process.
 //!
 //! Panes are ConPTY/pty sessions owned by a server loop that used to be a
-//! separate process (`tty7 --daemon`). It now runs on a background thread of
+//! separate process (`7shell --daemon`). It now runs on a background thread of
 //! this process: the loop is unchanged — same endpoints, same protocol, same
 //! singleton seat — only the process around it is gone. Clients in
 //! `src/terminal` connect over the same loopback transport as before and

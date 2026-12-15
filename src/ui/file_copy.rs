@@ -370,7 +370,7 @@ mod tests {
     use tty7_core::host::local::LocalHost;
 
     fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("tty7-drop-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("7shell-drop-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::canonicalize(&dir).unwrap()

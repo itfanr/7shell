@@ -214,7 +214,7 @@ impl MachineMirrors {
     /// learns the name of the workspace it is showing, and without it the chip
     /// read the directory until some later full pull produced the name and
     /// looked like a rename (#604). `None` is an answer too: a workspace made
-    /// by `tty7 new` really has no name, and reads its directory on purpose.
+    /// by `7shell new` really has no name, and reads its directory on purpose.
     pub fn note_workspace_name(
         cx: &mut App,
         host: HostId,
@@ -470,7 +470,7 @@ pub fn display_name_for(cx: &App, client_ws: WorkspaceId) -> Option<String> {
 /// One tab of some workspace, flattened down to what a list row needs. The
 /// mirror is the only place that knows about workspaces this window does not
 /// own, so the switcher's tab column reads them from here — and so does
-/// `tty7 tab ls`, which is why the reading itself lives in the core.
+/// `7shell tab ls`, which is why the reading itself lives in the core.
 pub use tty7_core::core::tab_view::{TabLabel, TabView, tab_views_of};
 
 pub fn tab_views_for(cx: &App, client_ws: WorkspaceId) -> Option<(Vec<TabView>, Option<TabId>)> {
@@ -508,7 +508,7 @@ pub struct UnclaimedWorkspace {
 
 /// Workspaces made by the CLI, or by another client — as real as any other,
 /// the only thing they lack is a window here. The switcher lists them so that
-/// `tty7 new` does not look like it did nothing.
+/// `7shell new` does not look like it did nothing.
 pub fn unclaimed_local_workspaces(cx: &App) -> Vec<UnclaimedWorkspace> {
     let Some(machine) = MachineMirrors::machine(cx, HostId::LOCAL) else {
         return Vec::new();
@@ -718,7 +718,7 @@ mod tests {
             assert_eq!(display_name(cx, &entry).as_deref(), Some("deploy"));
 
             // And "the machine has no name for it" is an answer too — that is
-            // what `tty7 new` leaves behind, and it reads as its directory.
+            // what `7shell new` leaves behind, and it reads as its directory.
             MachineMirrors::install(cx, HostId::LOCAL, pulled(None));
             assert_eq!(display_name(cx, &entry).as_deref(), Some("verify-main"));
             MachineMirrors::note_workspace_name(cx, HostId::LOCAL, id, None);
@@ -948,7 +948,7 @@ mod tests {
                 },
             );
 
-            // What `tty7 new` leaves behind: on the machine, named, with a
+            // What `7shell new` leaves behind: on the machine, named, with a
             // tab — and no window here has ever heard of it.
             let theirs = Workspace {
                 name: Some("demo".into()),

@@ -39,7 +39,7 @@ const KEEP_SEGMENTS: usize = 3;
 
 /// Builds a launch specification without recomputing argument ownership locally.
 /// The inventory may originate from a remote host, so only its transported
-/// metadata can distinguish tty7 launch defaults from user-authored arguments.
+/// metadata can distinguish 7shell launch defaults from user-authored arguments.
 fn shell_spec(shell: &DetectedShell) -> ShellSpec {
     ShellSpec {
         program: shell.program.clone(),
@@ -154,8 +154,8 @@ pub(crate) fn short_title(raw: &str, home: Option<&std::path::Path>) -> String {
 ///
 /// They used to rank their own evidence, and disagreed where it mattered most:
 /// a pane with a working directory and no title — every non-PowerShell shell
-/// tty7 ships integration for reports OSC 7 and no OSC 0 — was listed by the
-/// switcher as `~/repo/tty7` and by the strip that owned it as "tty7", the
+/// 7shell ships integration for reports OSC 7 and no OSC 0 — was listed by the
+/// switcher as `~/repo/7shell` and by the strip that owned it as "tty7", the
 /// app's own name (#740).
 pub(crate) fn label_of(
     view: &crate::ui::machine_mirror::TabView,
@@ -2214,13 +2214,16 @@ mod tests {
         assert_eq!(short_title("root@prod"), "root@prod");
         assert_eq!(short_title("prod-web"), "prod-web");
         // Only a port stops the cut: a drive letter is still a path, and this
-        // is the title tty7's own pwsh integration writes on Windows.
+        // is the title 7shell's own pwsh integration writes on Windows.
         assert_eq!(short_title(r"ann@BOX:C:/Users/app"), r"C:/Users/app");
     }
 
     #[test]
     fn short_title_truncates_deep_paths_to_trailing_segments() {
-        assert_eq!(short_title("user@host:~/repo/025/tty7"), "…/repo/025/tty7");
+        assert_eq!(
+            short_title("user@host:~/repo/025/7shell"),
+            "…/repo/025/7shell"
+        );
         assert_eq!(short_title("/usr/local/share/man"), "…/local/share/man");
         assert_eq!(short_title("a/b/c/d"), "…/b/c/d");
     }
@@ -2371,7 +2374,7 @@ mod tests {
         let mut tab = strip_tab();
         tab.name = Some("  build  ".into());
         tab.osc_title = Some("vim — main.rs".into());
-        tab.cwd = Some("/Users/x/repo/tty7".into());
+        tab.cwd = Some("/Users/x/repo/7shell".into());
 
         assert_eq!(label_of(&tab, 0, Some(home())), "build");
     }
@@ -2380,7 +2383,7 @@ mod tests {
     fn a_pane_showing_a_title_is_named_by_it_and_not_by_its_directory() {
         let mut tab = strip_tab();
         tab.osc_title = Some("vim — main.rs".into());
-        tab.cwd = Some("/Users/x/repo/tty7".into());
+        tab.cwd = Some("/Users/x/repo/7shell".into());
 
         assert_eq!(label_of(&tab, 0, Some(home())), "vim — main.rs");
 
@@ -2391,22 +2394,22 @@ mod tests {
         assert_eq!(label_of(&tab, 0, Some(home())), "prod-web");
     }
 
-    /// #740: every shell tty7 ships integration for except PowerShell reports
+    /// #740: every shell 7shell ships integration for except PowerShell reports
     /// its directory over OSC 7 and never sets a title, which left the tab
     /// reading "tty7" — the app's own name — while the switcher listing the
     /// very same tab showed the directory.
     #[test]
     fn a_pane_that_has_only_said_where_it_is_is_named_after_that() {
         let mut tab = strip_tab();
-        tab.cwd = Some("/Users/x/repo/tty7".into());
+        tab.cwd = Some("/Users/x/repo/7shell".into());
 
-        assert_eq!(label_of(&tab, 0, Some(home())), "~/repo/tty7");
+        assert_eq!(label_of(&tab, 0, Some(home())), "~/repo/7shell");
         // Through the same shortener as a title, so a deep directory is cut
         // where a deep path in a title would be.
-        tab.cwd = Some("/Users/x/repo/tty7/crates/tty7-core/src".into());
+        tab.cwd = Some("/Users/x/repo/7shell/crates/tty7-core/src".into());
         assert_eq!(
             label_of(&tab, 0, Some(home())),
-            super::short_title("/Users/x/repo/tty7/crates/tty7-core/src", Some(home())),
+            super::short_title("/Users/x/repo/7shell/crates/tty7-core/src", Some(home())),
         );
     }
 
@@ -2464,7 +2467,7 @@ mod tests {
         let _stream = app.update_in(&mut vcx, |app, window, cx| {
             let (view, stream) = crate::terminal::view::quiet_test_pane(1, window, cx);
             // A pane that has reported where it is over OSC 7 and has never
-            // titled itself — every shell tty7 ships integration for except
+            // titled itself — every shell 7shell ships integration for except
             // PowerShell.
             view.read(cx)
                 .terminal
@@ -2560,7 +2563,7 @@ mod tests {
     }
 
     /// A path is spelled the way the machine it is on spells it, and which
-    /// machine that is has nothing to do with which one tty7 is running on: a
+    /// machine that is has nothing to do with which one 7shell is running on: a
     /// remote pane reports POSIX to a Windows client, and a Windows pane
     /// reports backslashes to a client that has never seen one (#580).
     #[test]

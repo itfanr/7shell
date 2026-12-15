@@ -1,4 +1,4 @@
-//! The one spelling tty7 stores a path on **this** machine in.
+//! The one spelling 7shell stores a path on **this** machine in.
 //!
 //! The same directory reaches this process under three names on Windows and
 //! only two of them compare equal:
@@ -88,7 +88,7 @@ const SLASH: u16 = b'/' as u16;
 #[cfg(windows)]
 const BACKSLASH: u16 = b'\\' as u16;
 
-/// The spelling tty7 stores a local path in, so that two of them naming one
+/// The spelling 7shell stores a local path in, so that two of them naming one
 /// directory are one key.
 ///
 /// Native separators (see [`native_separators`]) *and* no extended-length
@@ -331,7 +331,11 @@ mod tests {
     fn a_device_namespace_has_no_plain_form_and_is_left_whole() {
         // `\\?\pipe\…` and `\\.\…` are not filesystem paths with a drive to
         // fall back to; rewriting either would name nothing.
-        for p in [r"\\?\pipe\tty7", r"\\.\PhysicalDrive0", r"\\?\Volume{0}\x"] {
+        for p in [
+            r"\\?\pipe\7shell",
+            r"\\.\PhysicalDrive0",
+            r"\\?\Volume{0}\x",
+        ] {
             assert_eq!(local_spelling(Path::new(p)).as_ref(), Path::new(p), "{p:?}");
         }
     }
@@ -400,7 +404,7 @@ mod tests {
     fn off_windows_both_are_the_identity() {
         // A backslash in a Unix path is an ordinary filename character, and a
         // remote host's paths pass through this same code on a Windows client.
-        for p in ["/home/u/tty7", r"C:\Users\dev", r"mixed/path\here"] {
+        for p in ["/home/u/7shell", r"C:\Users\dev", r"mixed/path\here"] {
             let got = local_spelling(Path::new(p));
             assert_eq!(got.as_ref(), Path::new(p), "{p:?}");
             assert!(matches!(got, Cow::Borrowed(_)));

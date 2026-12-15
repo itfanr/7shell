@@ -122,7 +122,7 @@ pub(crate) struct OpenFile {
     pub(crate) wrap: bool,
     /// The rendered-Markdown pane's own scroll. Per file, so switching away
     /// and back lands where you were reading — and so the pane can carry the
-    /// scrollbar every other scrolling surface in tty7 has. The editor itself
+    /// scrollbar every other scrolling surface in 7shell has. The editor itself
     /// gets one from `Input`.
     pub(crate) preview_scroll: gpui::ScrollHandle,
     _sub: Subscription,
@@ -2350,7 +2350,7 @@ impl Tty7App {
         this.editor_file_menu_items(menu, id, app, cx)
     }
 
-    /// What both menus offer for the file as a whole: open it outside tty7,
+    /// What both menus offer for the file as a whole: open it outside 7shell,
     /// show it in its folder, copy where it is. Nothing for a file that has
     /// never been saved, since it is not anywhere yet.
     fn editor_file_menu_items(
@@ -2633,7 +2633,7 @@ impl Tty7App {
 
     // ---- The file tree moving files out from under their buffers ----
 
-    /// A file or folder was renamed through tty7: buffers at or under the old
+    /// A file or folder was renamed through 7shell: buffers at or under the old
     /// path follow it. Without this the buffer kept the old name, and the next
     /// save wrote a second copy there.
     pub(crate) fn editor_path_moved(
@@ -2667,7 +2667,7 @@ impl Tty7App {
         }
     }
 
-    /// A file or folder was deleted through tty7: its buffers say so rather
+    /// A file or folder was deleted through 7shell: its buffers say so rather
     /// than waiting for the watcher, which a remote host may not have.
     pub(crate) fn editor_path_removed(
         &mut self,
@@ -3802,7 +3802,7 @@ mod tests {
     fn a_file_the_desktop_would_run_is_not_handed_to_it() {
         use std::os::unix::fs::PermissionsExt;
 
-        let dir = std::env::temp_dir().join(format!("tty7-program-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("7shell-program-{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("create dir");
         let image = dir.join("shot.png");
         let program = dir.join("built");

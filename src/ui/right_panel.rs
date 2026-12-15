@@ -945,7 +945,7 @@ impl Tty7App {
             let view = leaf.read(cx);
             pane_id = Some(view.pane_id);
             // The pane's CLI address, "%42": stable for the pane's whole
-            // life, and what `tty7 send/capture/exec` take. A split pane
+            // life, and what `7shell send/capture/exec` take. A split pane
             // has no id on screen anywhere else — the row makes it visible
             // the moment the pane is focused, and the copy tile hands it
             // to a driving agent without touching the pane itself.
@@ -1348,7 +1348,7 @@ impl Tty7App {
         // look. Then the heading and one muted line under it are the only
         // place the panel can admit it does not know, and a silently absent
         // section is the bug (#731): someone whose server is plainly up reads
-        // the missing section as tty7 saying there is no server.
+        // the missing section as 7shell saying there is no server.
         if ports.is_empty() && forwards.is_empty() && ctx.route.is_none() && probe.is_ok() {
             return None;
         }

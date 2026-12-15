@@ -480,7 +480,7 @@ mod tests {
 
     #[test]
     fn an_unbounded_time_budget_is_not_a_panic() {
-        let dir = std::env::temp_dir().join(format!("tty7-cs-budget-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("7shell-cs-budget-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("a.txt"), "needle\n").unwrap();
         let limits = ContentLimits {

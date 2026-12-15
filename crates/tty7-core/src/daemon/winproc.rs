@@ -194,8 +194,8 @@ pub(crate) fn processes_running_from(dir: &std::path::Path) -> Vec<u32> {
 }
 
 /// Whether `path` names a file inside `dir`, the way the filesystem sees it:
-/// case-insensitive, and only at a component boundary so `...\tty7-two` is not
-/// inside `...\tty7`.
+/// case-insensitive, and only at a component boundary so `...\7shell-two` is not
+/// inside `...\7shell`.
 pub(crate) fn path_is_under(path: &std::path::Path, dir: &std::path::Path) -> bool {
     let (Some(path), Some(dir)) = (path.to_str(), dir.to_str()) else {
         return false;
@@ -250,7 +250,7 @@ mod ctrl_c_tests {
     const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-    /// The reported bug (#451, #314): nothing in a tty7 pane could be
+    /// The reported bug (#451, #314): nothing in a 7shell pane could be
     /// interrupted, so `go run` and `npm install` ran on after Ctrl+C.
     ///
     /// The keystroke path was never at fault — the pane does write 0x03 into the
@@ -276,7 +276,7 @@ mod ctrl_c_tests {
         }
 
         let result =
-            std::env::temp_dir().join(format!("tty7-pane-ctrl-c-{}.txt", std::process::id()));
+            std::env::temp_dir().join(format!("7shell-pane-ctrl-c-{}.txt", std::process::id()));
         let _ = std::fs::remove_file(&result);
         let status = Command::new(std::env::current_exe().expect("locate the test executable"))
             .args(["--exact", TEST_NAME, "--nocapture"])
@@ -473,23 +473,23 @@ mod tests {
     #[test]
     fn path_is_under_respects_component_boundaries_and_case() {
         use std::path::Path;
-        let dir = Path::new(r"C:\Users\me\Apps\tty7");
+        let dir = Path::new(r"C:\Users\me\Apps\7shell");
         assert!(path_is_under(
-            Path::new(r"C:\Users\me\Apps\tty7\OpenConsole.exe"),
+            Path::new(r"C:\Users\me\Apps\7shell\OpenConsole.exe"),
             dir
         ));
         assert!(path_is_under(
-            Path::new(r"c:\users\me\apps\TTY7\server\tty7-server"),
+            Path::new(r"c:\users\me\apps\7SHELL\server\7shell-server"),
             dir
         ));
         assert!(!path_is_under(
-            Path::new(r"C:\Users\me\Apps\tty7-two\a.exe"),
+            Path::new(r"C:\Users\me\Apps\7shell-two\a.exe"),
             dir
         ));
-        assert!(!path_is_under(Path::new(r"C:\Users\me\Apps\tty7"), dir));
+        assert!(!path_is_under(Path::new(r"C:\Users\me\Apps\7shell"), dir));
         assert!(path_is_under(
-            Path::new(r"C:\Users\me\Apps\tty7\x.exe"),
-            Path::new(r"C:\Users\me\Apps\tty7\"),
+            Path::new(r"C:\Users\me\Apps\7shell\x.exe"),
+            Path::new(r"C:\Users\me\Apps\7shell\"),
         ));
         assert!(!path_is_under(Path::new(r"C:\anything"), Path::new("")));
     }

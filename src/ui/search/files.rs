@@ -693,7 +693,7 @@ mod tests {
     #[test]
     fn the_walk_indexes_the_repository_without_what_git_ignores() {
         let host = tty7_core::host::local::LocalHost::new();
-        let tmp = std::env::temp_dir().join(format!("tty7-quick-open-{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("7shell-quick-open-{}", std::process::id()));
         let _ = host.remove(&tmp, true);
         host.create_dir(&tmp.join(".git"), true).unwrap();
         host.create_dir(&tmp.join("src/ui"), true).unwrap();

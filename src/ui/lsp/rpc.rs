@@ -6,7 +6,7 @@
 
 use serde_json::{Value, json};
 
-/// The id tty7 gives its own requests. A server's requests to us may carry a
+/// The id 7shell gives its own requests. A server's requests to us may carry a
 /// string id instead; those are echoed back as the raw [`Value`].
 pub(crate) type RequestId = i64;
 

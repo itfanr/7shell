@@ -546,7 +546,7 @@ fn set_dock_icon_for_bare_binary() {
     }
 }
 
-/// Turns gpui's stroke thickening off for tty7's text when `font_thicken` is
+/// Turns gpui's stroke thickening off for 7shell's text when `font_thicken` is
 /// off; with it on, whatever the system (or a hand-written `defaults write`)
 /// says stands.
 ///
@@ -624,7 +624,7 @@ fn main() {
             // The verb labels are localized, and this process stops at the
             // `return` below — it never reaches the `set_locale` on the GUI
             // path. Without this read every install would write English
-            // entries, whatever language the user runs tty7 in.
+            // entries, whatever language the user runs 7shell in.
             crate::ui::i18n::set_locale(&Config::load().gui_language);
             crate::core::explorer_context_menu::register()
         } else {
@@ -690,7 +690,7 @@ fn main() {
     #[cfg(target_os = "macos")]
     apply_font_thicken(config.font_thicken);
 
-    // Give desktop toasts the tty7 icon and name instead of notify-rust's
+    // Give desktop toasts the 7shell icon and name instead of notify-rust's
     // PowerShell fallback. Best-effort; no-op off Windows.
     #[cfg(target_os = "windows")]
     crate::core::aumid::init();
@@ -732,10 +732,10 @@ fn main() {
         let _ = external_open_tx.try_send(urls);
     });
     // macOS relaunching an app that is already running — the Dock icon, a
-    // double-click on the bundle, `open -a tty7` — only reaches this process
+    // double-click on the bundle, `open -a 7shell` — only reaches this process
     // as `applicationShouldHandleReopen:`, and gpui's delegate does nothing
     // with it unless a handler is registered. That is the one entrance a
-    // tray-resident tty7 has: with `show_tray_icon` on, closing the last
+    // tray-resident 7shell has: with `show_tray_icon` on, closing the last
     // window keeps the process and its Dock icon alive with nothing on
     // screen, and without this the icon's click was a no-op (the only ways
     // back in were ⌘N, the tray's "Show 7shell", or quitting and relaunching).
@@ -844,7 +844,7 @@ mod config_reload_tests {
     /// An app running on `config`, as far as the config watcher can tell:
     /// the globals its tick reads, and a keymap built from that config.
     fn running_on(cx: &mut App, config: Config) {
-        let dir = std::env::temp_dir().join(format!("tty7-reload-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("7shell-reload-{}", std::process::id()));
         std::fs::create_dir_all(&dir).ok();
         crate::core::config::set_config_dir(dir);
 
@@ -1213,7 +1213,7 @@ mod argument_tests {
         use std::ffi::OsString;
         use std::os::unix::ffi::OsStringExt as _;
 
-        let path = std::env::temp_dir().join(OsString::from_vec(b"tty7-\xff".to_vec()));
+        let path = std::env::temp_dir().join(OsString::from_vec(b"7shell-\xff".to_vec()));
         let delivered = forward_open_path_with(
             Some(&path),
             || false,

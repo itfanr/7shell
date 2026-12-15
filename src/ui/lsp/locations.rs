@@ -347,7 +347,7 @@ impl Tty7App {
 const MAX_WORKSPACE_SYMBOLS: usize = 200;
 
 /// One project symbol, before its column is measured. "Workspace" is the
-/// protocol's word for the server's project root — not a tty7 workspace.
+/// protocol's word for the server's project root — not a 7shell workspace.
 pub(crate) struct WorkspaceHit {
     pub(crate) name: String,
     pub(crate) kind: lsp_types::SymbolKind,

@@ -137,7 +137,7 @@ impl Host for LocalHost {
         fs::read(p)
     }
 
-    /// The real path behind `p`, in the spelling the rest of tty7 keys by.
+    /// The real path behind `p`, in the spelling the rest of 7shell keys by.
     ///
     /// `fs::canonicalize` answers with the extended-length form on Windows —
     /// `\\?\C:\Users\x\repo` — which is a different `Prefix` component from

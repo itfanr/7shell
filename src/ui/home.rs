@@ -467,7 +467,7 @@ mod tests {
         let home = Some(std::path::Path::new("/Users/tester"));
         let shown = |p: &str| display_path(std::path::Path::new(p), home);
 
-        assert_eq!(shown("/Users/tester/repo/tty7"), "~/repo/tty7");
+        assert_eq!(shown("/Users/tester/repo/7shell"), "~/repo/7shell");
         assert_eq!(shown("/opt/work"), "/opt/work");
 
         let long = shown("/Users/tester/very/deeply/nested/projects/area/thing");

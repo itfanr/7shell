@@ -738,7 +738,7 @@ mod tests {
     /// the seam and however many rows it takes.
     #[test]
     fn a_soft_wrapped_file_path_is_one_link() {
-        let dir = std::env::temp_dir().join(format!("tty7-wrap-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("7shell-wrap-{}", std::process::id()));
         let make = |rel: &str| {
             let path = dir.join(rel);
             std::fs::create_dir_all(path.parent().expect("a parent")).expect("create dirs");
@@ -802,7 +802,7 @@ mod tests {
     /// output.
     #[test]
     fn a_newline_short_of_the_right_edge_is_not_a_wrap() {
-        let dir = std::env::temp_dir().join(format!("tty7-nowrap-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("7shell-nowrap-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("a/bb/ccc/dddd")).expect("create dirs");
         std::fs::write(dir.join("a/bb/ccc/dddd/notes.md"), b"x").expect("create file");
         let roots = crate::terminal::search::LinkRoots::local(vec![dir.clone()]);
@@ -1197,7 +1197,7 @@ mod tests {
         for (text, want) in [
             ("let v: Vec<String> = x", "<String>"),
             ("<div class=\"row\">hi", "<div class=\"row\">"),
-            ("usage: tty7 <command> [opts]", "<command>"),
+            ("usage: 7shell <command> [opts]", "<command>"),
             ("From: Jo <j@example.com> ok", "<j@example.com>"),
             ("map: HashMap<K, V> here", "<K, V>"),
         ] {

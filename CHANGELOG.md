@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to tty7 are documented in this file.
+All notable changes to 7shell are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
@@ -52,7 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   hidden appears instead of staying missing until something else changed the
   folder (#1236, #1244).
 
-- **`tty7 agents --json` says what a waiting agent asks.** While Claude Code
+- **`7shell agents --json` says what a waiting agent asks.** While Claude Code
   or Codex waits on a question (`AskUserQuestion`, `request_user_input`) or a
   permission dialog, the agent's state carries a `prompt`: the questions and
   their options, or the tool with its command or file, under an `id` that
@@ -175,7 +175,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **bash marks the first command of a new pane on systemd 258 distributions** —
   On Ubuntu 26.04 and other systems whose `/etc/profile.d` ships systemd's
   `80-systemd-osc-context.sh`, the first line run in a new bash pane reported
-  no command-start or command-end mark, so `tty7 exec` said the shell never ran
+  no command-start or command-end mark, so `7shell exec` said the shell never ran
   it and an agent launched as the pane's first command went undetected. Every
   command is marked again.
 
@@ -212,6 +212,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The app is named 7shell, consistently.** Docs, the changelog, in-app copy
+  and every user-facing string now say 7shell in one voice. The pre-rename
+  `tty7` spellings stay only where they are load-bearing: the legacy config
+  directory and `.tty7-portable` marker an upgrade still migrates from, the
+  `TTY7_CONFIG_DIR` / `TTY7_DATA_DIR` environment fallbacks, the pre-rename
+  binary names the updater and installer clear out, the keychain service names
+  that would otherwise orphan saved SSH secrets, and the Rust crate
+  identifiers, which cannot start with a digit.
+
 - **A folder group's pin is a marker, not a button** — The pin on a pinned
   folder group's header used to unpin the group on a single click, with no
   undo, scattering its tabs back into auto groups. It now only marks the group
@@ -246,9 +255,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A message composer for agent CLIs.** A multiline composer covers supported agents’ input areas, with command and file completion, attachments and agent-specific controls. It steps aside for the agent’s own dialogs and can be toggled with Cmd+I. (#1066)
 
-- **Worktrees can start ready for an agent.** New Worktree Tab supports ignored files selected by .worktreeinclude, trusted .tty7/setup scripts, an agent and initial task, and stable per-worktree port ranges. Removal snapshots dirty work before discarding it; the tty7 worktree CLI exposes the workflow too. (#1009)
+- **Worktrees can start ready for an agent.** New Worktree Tab supports ignored files selected by .worktreeinclude, trusted .tty7/setup scripts, an agent and initial task, and stable per-worktree port ranges. Removal snapshots dirty work before discarding it; the 7shell worktree CLI exposes the workflow too. (#1009)
 
-- **Windows remote workspaces.** Remote workspaces can install and run tty7-server on Windows OpenSSH hosts. PowerShell shell integration supplies the remote working-directory and prompt information used by the desktop. (#1041, #1040)
+- **Windows remote workspaces.** Remote workspaces can install and run 7shell-server on Windows OpenSSH hosts. PowerShell shell integration supplies the remote working-directory and prompt information used by the desktop. (#1041, #1040)
 
 - **Native Windows ARM64 packages.** The release includes a native installer and portable archive for Windows ARM64, alongside the ARM64 remote server. (#1043)
 
@@ -332,9 +341,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Volta shims, and anything else that reads its own argv[0], work again in
   the Linux AppImage** (#1100). The AppImage runtime exports `ARGV0` into
-  tty7's environment and every pane inherited it. zsh gives an exported
+  7shell's environment and every pane inherited it. zsh gives an exported
   `ARGV0` to every external command as its argv[0], so `node` started up as
-  `tty7-….AppImage` and Volta answered `Could not find executable`. Panes now
+  `7shell-….AppImage` and Volta answered `Could not find executable`. Panes now
   start without `ARGV0`. An `env` entry in the config can still set it.
 
 - **Sidebar controls keep their size and alignment when toggled** — New Tab
@@ -426,7 +435,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `.gitignore` with or without a repository, skips dot-directories, binary
   files and files over 1 MB, and says so when a cap (2,000 lines, 100 per
   file, 20,000 files, ten seconds) cut it short. In a remote workspace the
-  search runs on the remote machine through `tty7-server`; a server that
+  search runs on the remote machine through `7shell-server`; a server that
   predates it is never sent the request — the tab asks for the server to be
   updated instead of showing an empty result.
 
@@ -454,7 +463,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Settings → Keyboard shortcuts ("Move Tab Left" / "Move Tab Right"), in
   `config.json`, or run it from the palette.
 
-- **Quick launch for the coding agents on your PATH** (#955). Every agent tty7
+- **Quick launch for the coding agents on your PATH** (#955). Every agent 7shell
   recognises whose binary is on `PATH` is a palette command — "Agent: Claude
   Code", "Agent: Codex", … — ordered by how often and how recently it was
   launched or seen running, and each is bindable as `LaunchAgent:<slug>`. "New
@@ -482,7 +491,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   opens on the screen it left, and a supported agent with a captured session
   is resumed. A sleeping tab stays asleep across app and daemon restarts; the
   tab on screen is always awake, so the last awake tab cannot be put to sleep.
-  `tty7 pane ls` shows a sleeping tab's panes as `asleep`, and `tab ls`/`pane
+  `7shell pane ls` shows a sleeping tab's panes as `asleep`, and `tab ls`/`pane
   ls --json` carry a `hibernated` flag. Offered only where the machine's server
   can do it (this build or newer).
 
@@ -612,8 +621,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   status** (by @kalpakprod in #975). Prime Agent (`prime-agent`) resumes and
   forks its sessions and reports status through the same extension bridge as
   Pi. Empryo (`empryo`) is detected and resumed with `--session`; it gets no
-  status hooks yet, because it strips tty7's variables from hook processes.
-  Antigravity CLI (`agy`) gets a `tty7` hook set in
+  status hooks yet, because it strips 7shell's variables from hook processes.
+  Antigravity CLI (`agy`) gets a `7shell` hook set in
   `~/.gemini/config/hooks.json`, beside the user's own, so its tab shows
   working and done.
 
@@ -724,18 +733,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is repaired, the same rule `config.json` has. Hand edits to `servers.json`
   hot-reload. Passwords and passphrases stay in the OS keychain.
 
-- **`tty7 exec` runs a command in a pane that already exists and hands back its
+- **`7shell exec` runs a command in a pane that already exists and hands back its
   result** (#839). `run` makes a new pane and `send` does not wait, so every
   script that wanted a command's exit code from a shell it already had ended up
   as `send`, a sleep, a `capture` and a guess, or an `echo $? > /tmp/rc` side
-  channel. `tty7 exec %3 -- cargo test` types the line at the pane's prompt,
+  channel. `7shell exec %3 -- cargo test` types the line at the pane's prompt,
   follows the shell integration's marks to the command's end, prints what it
   printed — as text, the way `capture --plain` reads it, or escapes intact with
   `--raw` — and exits with its exit code. `--timeout` gives up with 124 and
   leaves the command running; a pane with no prompt marks, or one that is not
   at a prompt, is refused before anything is typed instead of waited on.
 
-- **`tty7 send` takes its text from stdin or a file, and can paste it**
+- **`7shell send` takes its text from stdin or a file, and can paste it**
   (#838). A token passed as `send %1 "$TOKEN"` sits in the CLI's command line,
   where any local user reads it in `ps`, and in the caller's shell history;
   `--stdin` and `--from-file` send the bytes exactly as read and never echo
@@ -744,7 +753,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   text arrives as text instead of running line by line, with any ESC stripped
   so the text cannot close the paste itself. A pane without the mode gets the
   same unframed paste the GUI would send it, and `--json` says which one went.
-  The server now reports each pane's bracketed-paste mode in `tty7 procs`.
+  The server now reports each pane's bracketed-paste mode in `7shell procs`.
 
 - **The source control panel's changed files can be filtered and shown as a
   tree** (#473). A filter field sits above the list: every word typed has to
@@ -762,7 +771,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `prompt_cursor_style` setting (Settings → Appearance → Cursor) takes
   `follow`, `block`, `bar` or `underline`. `follow`, the default, keeps
   `cursor_style` everywhere, exactly as before. Any other value is used at the
-  prompt, drawn by tty7's inline editor or by the shell's own line editor, and
+  prompt, drawn by 7shell's inline editor or by the shell's own line editor, and
   leaves `cursor_style` to the programs the shell runs — so `bar` with
   `cursor_style: "block"` gives kitty and ghostty's bar-at-the-prompt, block in
   a TUI that never sets a shape itself, such as Claude Code. A shell prompt in
@@ -813,9 +822,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   menu, which held only Search Everywhere and Settings, is gone: both keep
   their shortcuts and the macOS menu bar entries.
 
-- **Every confirmation is tty7's own dialog, and failures say what failed**
+- **Every confirmation is 7shell's own dialog, and failures say what failed**
   (#985). Closing a busy tab fell through to a system alert (NSAlert on
-  macOS, TaskDialog on Windows) while every other question was one of tty7's
+  macOS, TaskDialog on Windows) while every other question was one of 7shell's
   cards; all confirmations are that card now, on every platform, with Return
   and Escape keeping their meaning and a destructive answer painted red.
   About twenty failure notices were one plain line such as `push: fatal: …`;
@@ -830,7 +839,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   navigation, *Close saved* and *Close others*. A Dock / Fill switch replaces
   the header's right-click menu, and a filled editor leads with a pill naming
   the terminal it covers that docks it back. The text's right-click menu,
-  which was the OS's own menu, is drawn like tty7's other menus and offers
+  which was the OS's own menu, is drawn like 7shell's other menus and offers
   Attach to Agent (the selected lines ride along as `#L3-9`), Find, Go to Line
   and the file's own items; file tabs get Close, Close Others and Close to the
   Right. The find bar is one filled pill with the match count and a clear
@@ -897,7 +906,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the most literal translations (file errors, update and version-mismatch
   dialogs, SSH prompts) are rewritten. The fork error that pointed to
   "Settings → Agents" — a page that is called Integrations — now names it
-  correctly in every language and in the `tty7` CLI.
+  correctly in every language and in the `7shell` CLI.
 - **Return runs the top row after a search that found nothing.** Backspacing
   from a query with no results to one with some — or opening the search already
   filtered, as the New Tab menu's *Other Shells…* row does — left no row
@@ -930,7 +939,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   than its ink.
 
 - **A host with `Compression yes` prints again** (reported by @RedwindA in
-  #997). It negotiated `zlib@openssh.com`, and the SSH library tty7 used cut
+  #997). It negotiated `zlib@openssh.com`, and the SSH library 7shell used cut
   every packet that inflated past twice its compressed size, so the zlib
   stream desynced right after authentication: the session showed as
   connected and never printed a byte. The library is now pinned to a build
@@ -939,7 +948,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The OpenCode plugin loads on OpenCode 2.x** (reported by @ArnoChenFx in
   #999). 2.x only loads a plugin's default export shaped `{ id, setup }` and
-  rejected tty7's with a load error. The generated plugin now serves 1.x and
+  rejected 7shell's with a load error. The generated plugin now serves 1.x and
   2.x, follows 2.x's event API, and starts its helper without `sh`, which
   Windows does not have.
 
@@ -1012,17 +1021,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **A tty7 server can be updated from the command palette, here or on the remote
+- **A 7shell server can be updated from the command palette, here or on the remote
   host** (#931). Between dialect bumps a remote host kept whatever binary
   already sat at `tty7-server-c{control}p{protocol}` — `replace` re-uploaded
   only on a dialect mismatch — so a daemon-side fix never reached it, and
-  "Update Server" restarted the same old file. "Update tty7 server on
+  "Update Server" restarted the same old file. "Update 7shell server on
   "{machine}"…" is listed when the workspace is on an SSH or WSL host whose
-  server tty7 installs (not a `--stdio` program) and forces the upload: the new
+  server 7shell installs (not a `--stdio` program) and forces the upload: the new
   binary lands under a temporary name, must answer our dialect, and only then is
   renamed over the published path and the daemon cycled. An upload that fails
   that probe leaves the old file and the running server alone. The confirmation
-  says every session on that machine ends. "Update tty7 server on this
+  says every session on that machine ends. "Update 7shell server on this
   computer…" restarts the local daemon onto the build the app already ships,
   through the same handoff-or-restart choice, and says "already running this
   build" instead when the last probe reported our protocol and build. The build
@@ -1061,7 +1070,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fork drop the stale session and worktree flags from the replayed launch, and
   `--no-session-persistence` disables both. `cursor-agent` gets hooks in
   `~/.cursor/hooks.json`. Cursor ignores a hooks file without `"version": 1`,
-  so tty7 writes it when it creates the file or finds the key missing, and never
+  so 7shell writes it when it creates the file or finds the key missing, and never
   overwrites a version the user set; a versionless file holding our hooks
   reports Outdated so a refresh repairs it. Its payloads call the session
   `conversation_id` and carry `workspace_roots` instead of `cwd`, and both are
@@ -1075,7 +1084,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The Info panel says how far away a remote pane's shell is** (#862). The
   Session table named the machine but never the distance to it, so a remote
   workspace gone slow looked exactly like one that had not. A `latency` row now
-  shows the round trip of a `Ping` on tty7's control link. Only `Ping` is timed:
+  shows the round trip of a `Ping` on 7shell's control link. Only `Ping` is timed:
   every other request does work on the far side, and timing a large `ReadFile`
   would read as a network gone seconds slow. The row takes a ping of its own
   every two seconds while the panel is open, rather than the keepalive's, which
@@ -1099,12 +1108,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   contains both the `.tty7-portable` marker and a `data\` folder, `data\` is
   the config directory — settings, themes, sessions, scrollback, history, and
   the daemon's socket and lock — and the `tty7.exe` beside it resolves the same
-  directory from outside tty7. The marker alone is not enough because every
+  directory from outside 7shell. The marker alone is not enough because every
   portable ZIP has shipped it since #330 as the updater's cue: switching on it
   would land every existing ZIP user on an empty directory with their settings
   still in `%APPDATA%\tty7`. Creating `data\` is the opt-in. `--config-dir` and
   `$TTY7_CONFIG_DIR` still win over it, a portable copy is never handed the
-  installed tty7's legacy tree, and an in-place update leaves `data\` alone.
+  installed 7shell's legacy tree, and an in-place update leaves `data\` alone.
 
 - **Next Tab and Previous Tab step to the neighbouring tab without the
   switcher** (#934, requested by @rrpolanco in #867). `NextTab` (Ctrl+Tab) goes
@@ -1149,7 +1158,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   no workspace named, the pane goes back to its recorded owner. `pane ls --all`
   now names this way back before the two ways to kill.
 
-- **`tty7 capture --tail N` keeps the last N lines of the answer** (#855,
+- **`7shell capture --tail N` keeps the last N lines of the answer** (#855,
   reported by @rrpolanco in #841). It composes with `--scrollback` and
   `--plain`. The daemon still replays the whole ring, so it saves the pipe, not
   the wire.
@@ -1168,7 +1177,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Settings is organised around what is being configured, and search results
   can be edited** (#915). The groups are now General, Appearance, Terminal,
   Keyboard & Mouse, Window & Tabs, SSH, Integrations and About; About keeps app
-  information and update status, and update preferences, proxy and tty7 server
+  information and update status, and update preferences, proxy and 7shell server
   controls move to General. Search matches configuration keys and localized
   aliases, edits an ordinary setting in place, filters to modified settings,
   resets a setting on its own, and is navigable from the keyboard; shortcuts and
@@ -1242,7 +1251,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The Windows binaries no longer need the Visual C++ redistributable** (#907,
   reported by @ra9fael in #902). A default MSVC build links `VCRUNTIME140.dll`,
   which is not part of Windows, so on a machine that had never installed the
-  redistributable tty7 failed before `main`. Every machine that builds tty7 has
+  redistributable 7shell failed before `main`. Every machine that builds 7shell has
   it, so nobody positioned to notice could. The CRT is now linked statically,
   set in the repository's cargo config so CI builds under the same flag a
   release does. A check that reads the PE import tables directly, without
@@ -1250,7 +1259,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The control dialect is v10, so remote hosts pick up the daemon fixes**
   (#930). No message changed. A remote server's filename carries the dialect
-  number and tty7 keeps whatever binary already sits at it, so without a new
+  number and 7shell keeps whatever binary already sits at it, so without a new
   number the daemon-side fixes in this release would never reach a remote host.
   Each remote host shows the Update Server prompt once, and accepting it ends
   every session there. Locally, the first launch after the update shows the
@@ -1339,12 +1348,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`:wq` on a remote pane lands where it was typed** (#828, reported by
   @shihuaidexianyu in #774). The repair that puts back a cursor ConPTY parked
   during a repaint was decided at compile time, so a Windows client applied it
-  to panes on a remote `tty7-server` and to native-SSH panes, neither of which
+  to panes on a remote `7shell-server` and to native-SSH panes, neither of which
   has a conhost in the way — and `wq` went two rows above the `:`. It is now
   decided per pane from the route it was opened on, with the remote context
   answering what the route cannot.
 
-- **Panes opened after tty7 restarts or updates keep Local Network access on
+- **Panes opened after 7shell restarts or updates keep Local Network access on
   macOS** (#917, reported by @jgrund in #909). macOS attributes Local Network,
   camera, microphone and similar decisions to a process's responsible process,
   inherited at spawn — and the pane daemon was spawned by the GUI and outlives
@@ -1417,11 +1426,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unrecorded row now writes the empty list, the row shows `—` and gains the
   **Reset** button, and the capture hint says so.
 
-- **A tty7 retired to the tray comes back from the Dock** (by @fish2lab in
+- **A 7shell retired to the tray comes back from the Dock** (by @fish2lab in
   #880). With its last window closed the process stays up with its Dock icon,
-  but a click on the icon went to a reopen handler tty7 never registered. The
+  but a click on the icon went to a reopen handler 7shell never registered. The
   reopen now activates a window if one exists, and otherwise restores the
-  workspace that retired, the same way the tray's **Show tty7** does. Why a
+  workspace that retired, the same way the tray's **Show 7shell** does. Why a
   window can vanish across display sleep is not explained by this.
 
 - **Reaching for ⌘ mid-flick no longer zooms the font to its minimum** (by
@@ -1503,10 +1512,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   3:1 on every light builtin. A dim cell on a light background is now held at
   4.5:1, never darker than its undimmed ink; dark backgrounds keep the old fade
   byte for byte, and the legible-palette switch turns it off. The unreadable
-  Claude Code text in the report was its dark theme's truecolor, which tty7
+  Claude Code text in the report was its dark theme's truecolor, which 7shell
   renders as sent — `/theme auto` there picks the light one.
 
-- **`tty7 wait --until free` answers on remote and SSH panes** (#856, reported
+- **`7shell wait --until free` answers on remote and SSH panes** (#856, reported
   by @rrpolanco in #840). A pane routed to a remote daemon had no local tree to
   walk, and a pane running `ssh` has one that never empties, so both read busy
   forever. The far shell's prompt marks now answer freeness there, and a remote
@@ -1515,7 +1524,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only turn busy into free, so `free` now means "will take input", a nested
   shell's prompt included.
 
-- **`tty7 capture` no longer answers a live pane with nothing after a resize**
+- **`7shell capture` no longer answers a live pane with nothing after a resize**
   (#855, reported by @rrpolanco in #841). A resize opens an empty segment in the
   replay ring, and the default form returned the newest segment — that empty
   placeholder. Empty segments are skipped now. That is all it fixes: on Unix
@@ -1531,7 +1540,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   trimmed. A missing `lsof` (it lives in `/usr/sbin`, which a hand-written
   `PATH` drops), one wedged past three seconds, a Windows table that would not
   answer, or a tree holding another user's process each used to read as
-  "nothing is listening". The panel and `tty7 procs` now say which, and say
+  "nothing is listening". The panel and `7shell procs` now say which, and say
   nothing extra when the probe worked.
 
 - **Walking into a workspace the machine already has keeps its name, and the
@@ -1626,7 +1635,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   longer drags a hand-placed tab home on the next frame. Dragging a tab onto a
   custom group moves it there as well; a lifted tab fades every block that
   cannot take it, since a repo group's membership is decided by its tabs' cwds
-  and "put this tab in tty7" is not a request the sidebar can honour honestly.
+  and "put this tab in 7shell" is not a request the sidebar can honour honestly.
   Custom headers carry an asterisk, renaming rewrites every tab in the group in
   one pass, and "Group Automatically" gives a tab back to the probe.
 
@@ -1648,8 +1657,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   mentioned each other; a row is now a port, and the forward is where that row
   says it comes out.
 
-- **tty7 can be the system's default terminal on macOS** (by @ayamir in #818).
-  LaunchServices hands `ssh:`, `x-man-page:` and script opens to tty7. The URL's
+- **7shell can be the system's default terminal on macOS** (by @ayamir in #818).
+  LaunchServices hands `ssh:`, `x-man-page:` and script opens to 7shell. The URL's
   authority is read off the parsed URL rather than through Quick Connect's
   `user@host:port` reader, so a port, a path and percent escapes all survive;
   `x-man-page://3/printf` carries its section; and an external open that arrives
@@ -1913,7 +1922,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   revisited the file, so a dead pid stayed in it for good.
 
 - **The Ports panel names the right machine.** Its fallback said "This machine's
-  tty7-server is too old", which reads as the local one; the server that cannot
+  7shell-server is too old", which reads as the local one; the server that cannot
   answer is the far side's.
 
 - **Turning off mouse reporting says what it costs** (#780).
@@ -2004,15 +2013,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Give the prompt back to the shell** — a new **Settings → Input → Prompt →
   Prompt editor** switch (`prompt_editor` in `config.json`, on by default).
-  Turned off, tty7 stops editing the shell prompt: every keystroke there —
+  Turned off, 7shell stops editing the shell prompt: every keystroke there —
   printable keys, arrows, IME commits, paste, <kbd>⇥</kbd> and <kbd>⌃ R</kbd> —
   goes straight to the PTY, so zsh's ZLE, bash's readline and fish's reader own
   the line and the keys bound in a dotfile behave exactly as they do outside
-  tty7, history traversal included. Previously the only way to get there was to
-  hide the shell's own name from tty7 so integration never armed. Shell
+  7shell, history traversal included. Previously the only way to get there was to
+  hide the shell's own name from 7shell so integration never armed. Shell
   integration is untouched by the switch: prompt boundaries, working directory,
-  exit codes, notifications and `tty7 procs` keep working. Tab completion and
-  history search are menus tty7 opens inside that editor, so both grey out
+  exit codes, notifications and `7shell procs` keep working. Tab completion and
+  history search are menus 7shell opens inside that editor, so both grey out
   while it is off rather than sitting there doing nothing. It reaches open
   panes immediately, and a half-typed line is handed to the shell rather than
   dropped on the way over.
@@ -2078,10 +2087,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the sidebar follows a Nushell pane's directory and command marks work the way
   they do under the other supported shells.
 
-- **The shell's own line editor owns the prompt** (#633). tty7 stops
+- **The shell's own line editor owns the prompt** (#633). 7shell stops
   second-guessing the line being edited and hands the row to zsh, fish, bash or
   Nushell, which is what makes their completion, history search and multi-line
-  editing behave the way they do outside tty7.
+  editing behave the way they do outside 7shell.
 
 - **A tab whose cwd is not a repository groups by its folder** (#631) instead of
   falling into an unsorted pile at the bottom of the sidebar.
@@ -2089,18 +2098,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The wheel-zoom modifier is configurable** (#676) — for anyone whose mouse or
   trackpad already spends Ctrl+wheel on something else.
 
-- **`tty7 server restart` replaces the server in place, keeping every session**
+- **`7shell server restart` replaces the server in place, keeping every session**
   (#669). The old stop-and-start is still there behind `--hard` for when the
   process really does have to go.
 
 - **Linux updates install in app** (#306, #652). A verified AppImage release is
-  downloaded, checked and swapped in without leaving tty7, the way macOS and
+  downloaded, checked and swapped in without leaving 7shell, the way macOS and
   Windows already worked.
 
 - **An all-users Windows install updates through a single UAC prompt** (#562)
   rather than one per file it has to replace.
 
-- **A file path printed by a program opens in tty7**, resolved on the host the
+- **A file path printed by a program opens in 7shell**, resolved on the host the
   pane is actually on (#568) — a path from an SSH pane opens the remote file,
   not a local one that happens to share its name.
 
@@ -2116,10 +2125,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Four dark themes** (#663).
 
-- **Closing the last window retires tty7 to the tray** rather than quitting it,
+- **Closing the last window retires 7shell to the tray** rather than quitting it,
   so the shells keep running and the next launch is instant (#639).
 
-- **A `tty7-server` build is published for macOS** (#605), so a Mac can host a
+- **A `7shell-server` build is published for macOS** (#605), so a Mac can host a
   remote workspace and not only connect to one.
 
 - **↑ and Ctrl+P recall the last command that matches what is already typed**
@@ -2133,7 +2142,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   CONVERSATION section below now says what that agent is doing in a form the
   row never could, and the dot stays where it was learned.
 - **A zsh or fish you gave your own arguments to is no longer injected into.**
-  Custom arguments have always been the line where tty7 backs off — the bash,
+  Custom arguments have always been the line where 7shell backs off — the bash,
   PowerShell and WSL setups checked for them — but the zsh and fish setups did
   not, so a `fish` started with your flags had `-C <script>` appended to them
   and a `zsh` had its `ZDOTDIR` swapped out from under its startup files. Both
@@ -2146,7 +2155,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   raises when integration never engaged now names this as a cause (#624, #629).
 - **An SSH pane is named after its host.** A fresh SSH tab reads the host's
   name, or its address when the host has none — every host imported from
-  `~/.ssh/config` arrives nameless, and a window full of them all read `tty7`
+  `~/.ssh/config` arrives nameless, and a window full of them all read `7shell`
   until the far shell happened to title itself. The name survives a title
   reset and a dropped link (`prod-web — disconnected`), and a tab titled
   `deploy@10.0.0.5:2222` is shown whole rather than cut down to `2222`: the
@@ -2159,7 +2168,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A workspace reads its own name from the first frame, and stops changing
   under you.** Every workspace a window creates is given a generated name —
-  `keen-marten` — and that is the name `tty7 ws ls` prints and `tty7 ws rename
+  `keen-marten` — and that is the name `7shell ws ls` prints and `7shell ws rename
   keen-marten …` addresses. The window that created it was never told: a client
   is left out of the deltas its own edits raise, and both create paths threw
   away the name the machine sent back, so the chip showed the directory its
@@ -2168,21 +2177,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   first daemon restart, rebuild or relaunch — looking like the workspace had
   renamed itself. A window now learns the name along with the layout, so the
   chip agrees with `ws ls` from the start. A workspace with no name, which is
-  what `tty7 new` leaves behind, still reads the directory it is working in, and
+  what `7shell new` leaves behind, still reads the directory it is working in, and
   a name you chose yourself still wins (#604).
-- **File links open in tty7 instead of leaving it.** A ⌘/Ctrl-clicked file path
+- **File links open in 7shell instead of leaving it.** A ⌘/Ctrl-clicked file path
   now opens in the built-in editor, on the line and column the link named, and
   the Files panel selects it and scrolls it into view; a directory link opens
   the panel on that directory. **Settings → Terminal → Links → Open files with**
   picks between the built-in editor, the OS file association and a command of
   your own — anyone who had already set `link_file_command` keeps it.
-- **A pane address may now be written without its `%`** — `tty7 pane ls
+- **A pane address may now be written without its `%`** — `7shell pane ls
   --json` prints bare ids, so `83` addresses the same pane as `%83`
-  everywhere an address is taken. One behaviour goes with it: a lone `tty7
+  everywhere an address is taken. One behaviour goes with it: a lone `7shell
   send 83` used to type "83" into the caller's own pane and now reports that
   it has nothing to send, the same as a lone `send %83` always did. It fails
   loudly and never presses anything anywhere; to type a number as text, name
-  the pane too (`tty7 send %5 83 --enter`) (#538).
+  the pane too (`7shell send %5 83 --enter`) (#538).
 
 
 - **The seam between panes is lighter than the outline around a menu** (#771).
@@ -2195,7 +2204,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The app's copy is shorter** (#663). Settings descriptions, prompts and
   notifications lost the sentences that were restating their own titles.
 
-- **`tty7 send` takes the bare pane id that `--json` prints** (#699), so an id
+- **`7shell send` takes the bare pane id that `--json` prints** (#699), so an id
   read out of one command can be pasted into the next without editing it.
 
 - **The control dialect is v6** (#605). A daemon left behind by an older build
@@ -2246,8 +2255,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   installer now runs `/SILENT`: still unattended, but Inno's own progress
   window stays on screen for the gap (#600).
 - **Orphan panes are visible in the GUI, and closable from it.** A shell
-  left running after its workspace went away — what an interrupted `tty7
-  run` leaves behind — showed up nowhere in the GUI; only the CLI's `tty7
+  left running after its workspace went away — what an interrupted `7shell
+  run` leaves behind — showed up nowhere in the GUI; only the CLI's `7shell
   pane ls --all` could see it, and only `pane close --orphans` could stop
   it. The workspace switcher's local machine group now lists those
   background panes with their owner and working directory, each with a
@@ -2258,7 +2267,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   screen, the only trace a log line. The restored window now shows a
   notification naming how many workspaces are still running in the
   background and where to reopen them (#597).
-- **`tty7 pane close %99` fails when no pane 99 exists.** The orphan path
+- **`7shell pane close %99` fails when no pane 99 exists.** The orphan path
   hangs the pane up directly, and that kill is fire-and-forget — the daemon
   never says whether it knew the pane — so a typo'd id printed
   `{"closed":[99]}` and exited 0, telling a reaper script the leak it was
@@ -2318,26 +2327,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rerouting every new pane.** The custom path used to be stored unchecked,
   and the daemon's picker then skipped it — not a directory — and started
   each new shell in its own fallback directory, so "new shells don't start
-  in my project" read as a tty7 bug rather than a typo. Settings now marks a
+  in my project" read as a 7shell bug rather than a typo. Settings now marks a
   non-existent directory in red and does not save it, and a hand-edited
   `config.json` holding one gets a `log::warn!` naming the path at the
   moment the fallback engages (#601).
-- **`tty7 doctor` exits 1 when the server is unreachable.** Doctor is the
+- **`7shell doctor` exits 1 when the server is unreachable.** Doctor is the
   verb people run when something is not working, so an unreachable server is
-  *the* finding — not a row to exit 0 over while `tty7 doctor || alert`
+  *the* finding — not a row to exit 0 over while `7shell doctor || alert`
   never fires. The full table and JSON still go out, and stderr carries the
   headline under `-q` (#592).
 - **The `owner` field of `pane ls --all` is documented the same way in both
   references** — the bundled skill reference still claimed the CLI stamps a
-  literal `"tty7-cli"` owner, the behaviour that was removed because an owner
+  literal `"7shell-cli"` owner, the behaviour that was removed because an owner
   names the workspace allowed to attach. Both now describe the workspace id,
   or its absence while a pane is unfiled (#591).
-- **A failed `tty7 wait` now says so on stderr even under `-q`.** Timeout and
+- **A failed `7shell wait` now says so on stderr even under `-q`.** Timeout and
   "pane exited first" are structured exits, so they bypassed the anyhow path
   that prints under quiet mode and left the exit code as the only evidence —
   against the documented "errors still go to stderr". Both now print a
   one-line headline to stderr, the discipline `pane close` already set (#590).
-- **A timed-out `tty7 wait` now answers in the same JSON shape as a finished
+- **A timed-out `7shell wait` now answers in the same JSON shape as a finished
   one** — `matched`, `stale` and the agent session fields, plus
   `"timed_out": true` — instead of a bare object missing the fields a
   consumer's error branch was written against. The schema, including
@@ -2392,8 +2401,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reload path say what happened and where the copy is. A file that simply
   cannot be *read* logs a warning now too — it used to fall to defaults with
   no trace at all. (#537)
-- **A mistyped `tty7 send` address no longer types itself into your own
-  pane** — `tty7 send %3x --key C-c` used to degrade the unparseable `%3x`
+- **A mistyped `7shell send` address no longer types itself into your own
+  pane** — `7shell send %3x --key C-c` used to degrade the unparseable `%3x`
   into text aimed at the pane the caller was sitting in, then deliver the
   Ctrl-C there too, interrupting whatever was in front of them. A `%`
   followed by a digit that still fails to parse is now the address error it
@@ -2468,12 +2477,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the arguments that need it, and a value whose quotes do not close is refused
   with an explanation under the input rather than saved as fragments. A path
   spelled with backslashes still means itself. (#551)
-- **`tty7 send --enter` now presses Enter when there is nothing to type** —
+- **`7shell send --enter` now presses Enter when there is nothing to type** —
   `--enter` is shorthand for `--key enter`, but it was never counted as a key,
-  so `tty7 send %42 --enter` answered "needs TEXT … or a --key to press"
+  so `7shell send %42 --enter` answered "needs TEXT … or a --key to press"
   instead of running what pane 42 already had typed. It counts now, with an
-  address or without one (`tty7 send --enter` presses Enter in your own pane).
-  An *unmarked* id is deliberately left out: `tty7 send 83 --enter` reads as
+  address or without one (`7shell send --enter` presses Enter in your own pane).
+  An *unmarked* id is deliberately left out: `7shell send 83 --enter` reads as
   much like typing "83" where you are sitting as like pressing Enter in pane
   83, so it stays a loud error that names both spellings (`send %83 --enter`,
   `send %PANE 83 --enter`) rather than quietly retargeting the keystroke
@@ -2539,7 +2548,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   not read** (#716, #728) — the state that let a fresh window prune tabs it
   knew nothing about.
 
-- **Every SSH channel tty7 abandons is closed before the server does it**
+- **Every SSH channel 7shell abandons is closed before the server does it**
   (#715, #727). Leaked channels accumulated over a long session until the
   server's per-connection limit refused the next pane.
 
@@ -2568,7 +2577,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Reveal and copy normalize path separators on Windows** (#680).
 
-- **The PTY gets back the Ctrl chords tty7 was eating** (#684), and Ctrl+V
+- **The PTY gets back the Ctrl chords 7shell was eating** (#684), and Ctrl+V
   reaches a full-screen program on the alternate screen instead of pasting over
   it (#677, #682).
 
@@ -2601,7 +2610,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The SSH menu keeps a menu's shape** (#649), the password prompt's scrim
   covers the whole window, and a failed reconnect names the machine (#645).
 
-- **The in-app notification is restyled to tty7's own visual language** (#646).
+- **The in-app notification is restyled to 7shell's own visual language** (#646).
 
 - **A command that is over in a blink no longer flashes across the tab.**
 
@@ -2643,7 +2652,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The tab strip's status dot is ringed in white on dark themes.**
 
-- **`tty7 send --enter` presses the key it is shorthand for** (#581, #606).
+- **`7shell send --enter` presses the key it is shorthand for** (#581, #606).
 
 - **In-app updates check a Mach-O's signature by codesign's exit status**
   (#696), and CI asserts every Mach-O in the macOS bundle is the architecture
@@ -2844,7 +2853,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A pane's shell is recorded alongside, so a git bash pane no longer comes
   back as PowerShell.
 
-- **`tty7 wait` can wait for a command, not just an agent** — a new `free`
+- **`7shell wait` can wait for a command, not just an agent** — a new `free`
   state ends the wait when the pane's foreground command has exited and the
   pane is back to its bare shell, which is what a `cargo test` running in a
   pane has instead of an agent status. With `--changed` it means "something ran
@@ -2853,23 +2862,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   when none of the agent states you named answered first, so `waiting,done,free`
   on a pane of unknown kind cannot lose you a `waiting`.
 
-- **`tty7 send --key` presses keys instead of typing characters** — `C-c` to
+- **`7shell send --key` presses keys instead of typing characters** — `C-c` to
   stop a runaway build, `escape` to close a TUI, `up`/`down`/`enter` to answer
   a permission prompt that takes no text. Repeatable for a sequence, composable
   with `TEXT`, and delivered as separate events 200 ms apart so a raw-mode TUI
   reads a sequence as a sequence rather than as a paste. An unknown key name is
   a usage error raised before anything is written.
 
-- **`tty7 pane close` takes several panes, and `--orphans` clears the lot** —
+- **`7shell pane close` takes several panes, and `--orphans` clears the lot** —
   `pane ls --all` has been able to *show* the panes an interrupted `run` leaves
   behind; there was no way to act on that except by reading ids off the table
   one at a time. A pane that cannot be closed no longer abandons the rest of
   the batch.
 
-- **`tty7 doctor` reports where the agent status hooks stand** — it has claimed
+- **`7shell doctor` reports where the agent status hooks stand** — it has claimed
   to check hooks in its own `--help` for a while without doing so. Missing or
-  outdated hooks are why an agent can look frozen in `tty7 agents` and why
-  `tty7 wait` on it only ever times out, so the check belongs in the verb
+  outdated hooks are why an agent can look frozen in `7shell agents` and why
+  `7shell wait` on it only ever times out, so the check belongs in the verb
   people run when something is not working.
 
 - **SSH probes the `~/.ssh` default identity keys** — a connection with no
@@ -2906,9 +2915,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Put your own entries in the new-tab menu** — `custom_shells` in
   `config.json` takes a list of `{label, program, args}`, and each one becomes a
-  row in the menu behind the sidebar's **+**, after the shells tty7 detected. A
+  row in the menu behind the sidebar's **+**, after the shells 7shell detected. A
   distro, a container, a REPL, the same shell against a different profile: they
-  are launched exactly as written, since tty7 chose none of the command and has
+  are launched exactly as written, since 7shell chose none of the command and has
   no defaults to add to it — including its shell integration, so a custom entry
   opens without prompt marks or working-directory tracking even where the
   detected row beside it has both. `shell` still names the one command that
@@ -2927,7 +2936,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   temporary directory). The update now runs as one announced UAC prompt that
   covers both privileged stages, and the app itself never runs elevated: a
   helper running as the signed-in user waits the install out and relaunches
-  tty7 with the user's own token. The update dialog says the prompt is coming
+  7shell with the user's own token. The update dialog says the prompt is coming
   before the app quits, and "Install on Next Launch" is not offered — nobody
   would be there to answer. Declining the prompt is not an error: the staged
   package simply waits in Settings. Everything the elevated half needs crosses
@@ -3001,7 +3010,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tab, down to 440 ms — and on the machine in #454, where a round trip takes
   3.3 s, the duplicate alone was costing 15 s a tab.
 
-- **`tty7 pane close --json` now reports `{"closed": [ids]}`** rather than a
+- **`7shell pane close --json` now reports `{"closed": [ids]}`** rather than a
   single `{"closed": id}`, because the verb takes more than one pane. A batch
   that could not close everything exits 1 with `{"closed": […], "failed": […]}`
   and the complaint on stderr, so a retry knows what is left.
@@ -3019,10 +3028,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   event to arrive on, so the group flag bought nothing to begin with; both
   daemon spawn paths and the headless CLI server now share one constant
   without it, and a pane clears any inherited ignore before it opens the pty,
-  so a tty7 launched from a shell that already had the bit set is covered too.
+  so a 7shell launched from a shell that already had the bit set is covered too.
   (#459, #451, #314)
 
-- **Two tty7s on different config directories no longer erase each other's
+- **Two 7shells on different config directories no longer erase each other's
   workspaces** — the machine tree resolved from `$HOME` while everything else
   an instance owns resolved from the config directory, so `--config-dir` moved
   every part of an instance except the one that says which workspaces exist.
@@ -3078,13 +3087,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   opening one keeps its id instead of claiming a fresh one; opening a workspace
   hydrates from the machine's tabs rather than saving an empty session over
   them; a workspace removed with `ws rm` stays removed instead of being written
-  back under the same id and haunting the switcher until a restart; `tty7 ls`
+  back under the same id and haunting the switcher until a restart; `7shell ls`
   can name the host holding a workspace; and `tab ls` / `ws tree` fall back
   through name, agent, cwd leaf and process name rather than showing a blank.
   (#423)
 
 - **A pane the CLI created can be attached to** — a pane's owner names the
-  workspace allowed to attach to it, and the CLI wrote a literal `tty7-cli`
+  workspace allowed to attach to it, and the CLI wrote a literal `7shell-cli`
   there for every pane it made. A window opening on a CLI-built workspace found
   none of them attachable: it spawned a fresh shell per tab, orphaned the live
   ones, and — because the tree still carried each pane's agent session — greeted
@@ -3100,7 +3109,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Every invocation carrying an argv goes out under `--exec` now. Those panes
   then came up with no shell integration, because the bootstrap only had a bash
   arm: no OSC 133 and no OSC 7, so no prompt marks, no exit status, no cwd, and
-  `tty7 wait` and busy/idle status dead in the pane. There is a fish arm now,
+  `7shell wait` and busy/idle status dead in the pane. There is a fish arm now,
   POSIX-quoted since `sh` parses the script rather than the user's own shell.
   (#422)
 
@@ -3110,7 +3119,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   server path that no longer exists inside the distro. The exec failure arrives
   later as an EOF on the bridge, so a distro that was reinstalled or had its
   bin directory cleaned out failed every WSL tab from then on with no way out
-  but restarting tty7. A bridge that closed without ever sending a byte never
+  but restarting 7shell. A bridge that closed without ever sending a byte never
   ran, and after one of those the next pane proves the distro again. The note
   is also read under the install lock now, so a window restoring panes can no
   longer spawn the binary that a server update is in the middle of replacing.
@@ -3176,7 +3185,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Overlay scrollbars fade out again** — macOS reports that scrollbars should
   not auto-hide for anyone with a mouse plugged in, and that was turned into
   "always show" for every list in the app. The preference is about legacy
-  scrollbars, which take a gutter out of the layout; tty7's are overlay bars
+  scrollbars, which take a gutter out of the layout; 7shell's are overlay bars
   painted on top of the content, so "always" parked an opaque bar over the
   switcher's tab column for as long as the panel stayed open, with nothing to
   fade it. (#471)
@@ -3358,23 +3367,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tree beside its cwd, and the switcher shows it, put through the same
   abbreviation the tab strip uses so a shell's `user@host:~/dir` reads `…/dir`
   in both places. In a split, the pane running an agent names the tab rather
-  than whichever shell happens to be first. `tty7 tab ls` and workspaces listed
+  than whichever shell happens to be first. `7shell tab ls` and workspaces listed
   on a remote machine were reading the same missing field, and are named the
   same way now.
 
 - **A WSL distro that cannot reach `/mnt` keeps its own `.bashrc`** — the
   bootstrap handed bash a `--rcfile` living on the Windows side without
   checking the distro could read it. bash ignores an unreadable `--rcfile`
-  without a word, and tty7 starts it non-login precisely so that `--rcfile` is
+  without a word, and 7shell starts it non-login precisely so that `--rcfile` is
   honoured at all — so a distro with automount off, or a root moved by
   `wsl.conf`, opened a shell that had read no startup file the user wrote: not
-  tty7's, and not their `.bashrc` or `.bash_profile` either. The arm now checks
+  7shell's, and not their `.bashrc` or `.bash_profile` either. The arm now checks
   first and falls back to a plain login shell, which reads the same startup
   files a pane without shell integration reads and only gives up the
   integration.
 
 - **An idle window stops re-reading the repository on Linux** — with a
-  repository open, tty7 ran `git status -uall` about two and a half times a
+  repository open, 7shell ran `git status -uall` about two and a half times a
   second, forever, with nothing on screen changing and nobody touching the
   machine. The filesystem watch was feeding itself: Linux reports opening a
   file as a watch event, every read of `.git` is an open, and reading `.git`
@@ -3489,9 +3498,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   over: a missing or unreadable file did nothing, a file naming no importable
   hosts did nothing, and a clean import of six hosts also did nothing visible.
   It now reports each of those, with counts of the hosts added, updated and
-  already current, and names the options tty7 has no field for — `IdentityAgent`,
+  already current, and names the options 7shell has no field for — `IdentityAgent`,
   `CertificateFile`, `IdentitiesOnly` and the rest — grouped with the hosts that
-  set them, so a host that behaves differently under tty7 than under `ssh` has
+  set them, so a host that behaves differently under 7shell than under `ssh` has
   something to point at.
 
 - **"Forget Password" asks first, and says who else it signs out** — one click
@@ -3510,8 +3519,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `claude` entering `.claude/worktrees/feature` left the tree rooted in the
   main checkout, disagreeing with the path printed directly above it.
 
-- **`tty7 wait` no longer calls a busy shell `idle`** — a pane with nothing
-  reporting agent status was reported as `idle`, so `tty7 wait %3 --until idle`
+- **`7shell wait` no longer calls a busy shell `idle`** — a pane with nothing
+  reporting agent status was reported as `idle`, so `7shell wait %3 --until idle`
   returned success immediately, `matched: true`, about a pane that was midway
   through a build. Those panes now report `no-agent`, which is both true and
   the signal to use `--until free` instead; a wait that times out there says so.
@@ -3530,7 +3539,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   finds the session again.
 
 - **Opening a folder from Explorer no longer costs you your layout** — "Open in
-  tty7", "Open tty7 here", and `tty7 <PATH>` restore the last window's tabs and
+  7shell", "Open 7shell here", and `7shell <PATH>` restore the last window's tabs and
   splits before opening the folder as one more tab in it. A launch naming a
   directory used to skip the restore outright whenever no window was already
   up — whatever "Restore last layout" said — so the folder arrived as a lone
@@ -3542,7 +3551,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the directory it names is a path on this computer.
 
 - **An SFTP upload no longer sits in the browser under its temporary name** —
-  an upload is written as `<name>.tty7-upload-<hex>` and renamed into place at
+  an upload is written as `<name>.7shell-upload-<hex>` and renamed into place at
   the end, and the browser listed the directory the moment the transfer
   started, catching exactly that name. Nothing listed again afterwards, so a
   finished upload read as a file with a hash glued to its name until the
@@ -3579,7 +3588,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Update tty7 without leaving the app** — the launch check and
+- **Update 7shell without leaving the app** — the launch check and
   **Settings → About → Check Now** now offer **Update and Relaunch** instead of
   sending the user to GitHub Releases. A dedicated `tty7-updater` helper
   verifies the release checksum, the bundle version, and — on macOS — the
@@ -3618,7 +3627,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in flight. Skipping a version is retired along with its state and its Settings
   row. (#386)
 
-- **A proxy for tty7's own network traffic** — update checks, release downloads
+- **A proxy for 7shell's own network traffic** — update checks, release downloads
   and remote-server installs now resolve an HTTP/SOCKS proxy from, in order, a
   new `http_proxy` config field, the platform system proxy (Windows registry,
   macOS `SCDynamicStore`), and `HTTP_PROXY` / `HTTPS_PROXY` / `ALL_PROXY`.
@@ -3626,9 +3635,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   proxy from their own environment, as in any other terminal.
   (by @shihuaidexianyu in #367, reported in #365)
 
-- **`tty7 wait` — the primitive an agent team was missing** — block until a
+- **`7shell wait` — the primitive an agent team was missing** — block until a
   pane's agent needs input, finishes its turn, or dies:
-  `tty7 wait %3 --until waiting,done --changed --timeout 600`. The daemon
+  `7shell wait %3 --until waiting,done --changed --timeout 600`. The daemon
   already tracked, per pane, which coding agent runs there and its status
   (idle / working / **waiting on the user** / done, plus the agent's native
   session id), but the only consumer was the GUI's status dots. This hands
@@ -3650,17 +3659,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is directly actionable.
 
   Polling `AgentStates` rather than subscribing to events, on purpose: a
-  stateless question composes into scripts (`tty7 wait %3 && tty7 capture %3
+  stateless question composes into scripts (`7shell wait %3 && 7shell capture %3
   --plain`), survives a server restart mid-wait, and needs no cursor. The
-  cost is one aggregate request per tick — the same one `tty7 agents` makes
+  cost is one aggregate request per tick — the same one `7shell agents` makes
   once. (by @yetone in #248)
 
 - **An agent-facing skill for the CLI** — the repo carries
-  [`skills/tty7`](skills/tty7/SKILL.md), which teaches a coding agent the
+  [`skills/7shell`](skills/7shell/SKILL.md), which teaches a coding agent the
   verbs above: work out which pane it is sitting in, split one, send a task
   into another, capture what came back, run a command in a real PTY and pass
   its exit code through. You install it yourself, with
-  `npx skills add l0ng-ai/tty7` — tty7 writes nothing into `~/.claude` for
+  `npx skills add l0ng-ai/tty7` — 7shell writes nothing into `~/.claude` for
   it, and there is no switch in Settings that does.
 
   A skill rather than a global instruction, on purpose: an earlier cut
@@ -3739,7 +3748,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   简体中文 / 日本語) in every locale.
   (by @shihuaidexianyu in #303, by @cwatanab in #372)
 
-- **Oh My Pi (`omp`) is a first-class agent** — the eighteenth CLI tty7
+- **Oh My Pi (`omp`) is a first-class agent** — the eighteenth CLI 7shell
   recognizes in a pane, with the full set: brand avatar, status dot, session
   resume (`omp --resume <id>`), and **Fork Session** (`omp --fork <id>`).
   **Settings → Agents** installs its hooks like the others.
@@ -3751,7 +3760,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pi --session <id>` to a binary that spells it `--resume`. The status
   bridge is the Pi extension the fork inherited (same default-exported
   factory, same four lifecycle events), so one template now serves both,
-  landing at `~/.omp/agent/extensions/tty7/index.ts`.
+  landing at `~/.omp/agent/extensions/7shell/index.ts`.
   (#405, reported by @Hanser0521 in #376)
 
 - **The switcher is two columns, and Ctrl+Tab raises it** — it listed
@@ -3766,12 +3775,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ("amber-yak") instead of inheriting whatever directory their first shell
   started in. (#380)
 
-- **Every shell tty7 can find is in the new-terminal menu, plus one you name** —
+- **Every shell 7shell can find is in the new-terminal menu, plus one you name** —
   the menu lists the shells detected on this machine (Nushell included, on every
   platform) and a configurable custom entry with its own arguments, which
   survive across shell-inventory rescans. (by @ArnoChenFx in #311)
 
-- **Windows Explorer context menus** — an optional **Open in tty7** verb for a
+- **Windows Explorer context menus** — an optional **Open in 7shell** verb for a
   directory background and for a folder, registered from the installer rather
   than from Settings: writing shell verbs is an install-time decision, which is
   where VS Code and Git for Windows put theirs. A task checkbox drives new
@@ -3781,7 +3790,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   registered once and was later upgraded without the box ticked does not leave
   keys pointing at a deleted exe. (by @ArnoChenFx in #310, #350)
 
-- **`tty7` opens directories in new tabs** — the CLI accepts one or more
+- **`7shell` opens directories in new tabs** — the CLI accepts one or more
   directories and opens a tab per directory in the running GUI, restoring a
   window if none is open. Paths that do not round-trip through UTF-8 are
   rejected rather than opened somewhere else. (by @ArnoChenFx in #308)
@@ -3811,8 +3820,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The About page is about the app again** — it had grown three sections that
   change system state and that nobody looks for under "About": a PATH install, a
-  registry write, and a daemon restart. The `tty7` CLI toggle moves to
-  **Agents**, which already describes tty7 ↔ agent integration in the other
+  registry write, and a daemon restart. The `7shell` CLI toggle moves to
+  **Agents**, which already describes 7shell ↔ agent integration in the other
   direction (hooks reporting session status). The Windows Explorer context menu
   moves to the installer. Server restart stays — it is about the app itself.
 
@@ -3832,14 +3841,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   than breaking the keymap. (#375, requested by @shihuaidexianyu in #374)
 
 - **Chinese terminology, corrected throughout** — the worst one collided two
-  concepts: a git worktree was translated as 工作区, the same word tty7 uses for
+  concepts: a git worktree was translated as 工作区, the same word 7shell uses for
   a workspace, so "Remove Worktree" read as "delete this workspace" inside a
   destructive confirmation. Worktree is 工作树 now and workspace keeps 工作区 to
   itself. Also: Forget password means "clear the stored password", not password
   recovery; the SSH auth mode **Agent** was 代理, the same word as the proxy
   fields beside it; an SSH profile is a saved host (主机配置), not a file on
   disk; scrollback was 回滚, which means rollback — the opposite direction; and
-  tty7's own server is now written `server`, the way `shell`, `pane` and `agent`
+  7shell's own server is now written `server`, the way `shell`, `pane` and `agent`
   already were, while 服务器 stays where it means the SSH host being connected
   to. (#334, #350, #417)
 
@@ -3856,7 +3865,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   half-circle caps read as circles at large font sizes.
   (by @cwatanab in #335, by @ArnoChenFx in #341)
 
-- **macOS declares its privacy intents** — tty7 shipped no
+- **macOS declares its privacy intents** — 7shell shipped no
   `NS*UsageDescription` keys, so macOS denied a pane's child process access to a
   protected folder (Containers, Mail, Messages, Calendar) with a repeated prompt
   instead of a single clear grant. The bundle now declares the folder, volume
@@ -3961,7 +3970,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Three smaller holes closed with it: the macOS updater waits for its parent by
   watching `getppid()` reparent to launchd rather than polling `kill(pid, 0)`,
   which a recycled pid could satisfy forever; a Windows update guard makes
-  `ensure_running` refuse to spawn a daemon mid-install, so a `tty7` CLI call
+  `ensure_running` refuse to spawn a daemon mid-install, so a `7shell` CLI call
   cannot relock the images Setup is replacing; and a Windows portable backup
   carries an incomplete marker from the first file move until the replacement
   lands, so an interrupted update is reported at the next launch instead of
@@ -3971,7 +3980,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   process a private copy of the environment block at `CreateProcess` time and
   never updates it, so a daemon that had been up since before an installer
   edited `HKCU\Environment` gave a brand-new pane its startup `PATH` and the
-  freshly installed command was unresolvable until tty7 restarted. Windows
+  freshly installed command was unresolvable until 7shell restarted. Windows
   Terminal launched from Explorer found it, because Explorer rebuilds its own
   block when it sees `WM_SETTINGCHANGE`.
 
@@ -3990,9 +3999,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only ever add resolvable commands. (#349, reported by @yhzhu99 in #333)
 
 - **Windows panes can answer a background-color query** — the in-box conhost
-  swallows a pane process's OSC 11 query, so it never reached tty7's emulator
+  swallows a pane process's OSC 11 query, so it never reached 7shell's emulator
   and no reply was written back: applications that pick a light or dark UI from
-  the terminal background rendered a dark UI under a light theme. tty7 already
+  the terminal background rendered a dark UI under a light theme. 7shell already
   answers OSC 10/11/12 from the live theme, so nothing was missing but a
   pseudoconsole that forwards the question. Microsoft ships one as a
   redistributable and `portable-pty` already prefers a sideloaded `conpty.dll`
@@ -4013,7 +4022,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the cursor does not flicker across the repaint, and it moves the cursor
   explicitly just before the show only on the frames where it painted the
   cursor. On the others the show commits wherever the last erase or write left
-  it, and the cursor blinks there until conhost's next frame moves it back. tty7
+  it, and the cursor blinks there until conhost's next frame moves it back. 7shell
   repaints when a batch of pty output lands, so it draws that cursor for a frame
   — and a TUI that repaints on a spinner produces one every tick.
 
@@ -4030,20 +4039,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bundled ConPTY redistributable is in play; it earns its keep on hosts without
   it, notably a remote Windows server. (#362)
 
-- **Windows toasts are tty7's, not PowerShell's** — notifications showed the
-  PowerShell icon and name because tty7 had no AUMID of its own registered. It
-  now brands the process and refreshes the single per-user `tty7.lnk` Inno's
+- **Windows toasts are 7shell's, not PowerShell's** — notifications showed the
+  PowerShell icon and name because 7shell had no AUMID of its own registered. It
+  now brands the process and refreshes the single per-user `7shell.lnk` Inno's
   default install owns — but only when that shortcut is not already ours, never
   from a cargo build directory, and never as a second per-user copy beside an
   all-users install, all three of which the first cut got wrong on a real
   machine. The shell indexes a new `.lnk` asynchronously and `Toast::show()`
   reports success while dropping the toast for an AUMID it has not seen yet, so
-  toasts keep the PowerShell identity for half a minute after tty7 writes one:
+  toasts keep the PowerShell identity for half a minute after 7shell writes one:
   ugly beats invisible. (by @shihuaidexianyu in #340, reported in #339)
 
 - **Windows panes are told whether the window is light or dark** — the daemon
   needs to know when it spawns a pane, because ConPTY drops the child's OSC 11
-  query before tty7's emulator can answer it. It was reading that from a dead
+  query before 7shell's emulator can answer it. It was reading that from a dead
   `Config::theme` field, which meant the GUI had to rewrite the user's
   `config.json` every time the effective preset changed sides. The hint moves to
   its own `appearance.json` in the data dir: derived state, written by the
@@ -4052,7 +4061,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is — so a daemon that starts before the GUI has ever applied a theme describes
   the default window instead of guessing. (by @yhzhu99 in #332)
 
-- **Scoop shims work again when tty7 is launched from a hardened Windows
+- **Scoop shims work again when 7shell is launched from a hardened Windows
   shell broker** — some brokers enforce `ProcessRedirectionTrustPolicy` on
   what they start. The daemon inherited it, every ConPTY shell under the
   daemon inherited it in turn, and PowerShell could then no longer traverse
@@ -4062,14 +4071,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   never picked the policy up in the first place.
 
   The policy cannot be relaxed once it is on, so the fix is to not inherit
-  it: when tty7 detects the enforcing bit, it creates the daemon with
+  it: when 7shell detects the enforcing bit, it creates the daemon with
   `PROC_THREAD_ATTRIBUTE_PARENT_PROCESS` naming the interactive desktop
   shell, which supplies the ordinary desktop token, device map, and
   mitigation policy. Everything else about the spawn is unchanged, and the
   ordinary path still runs whenever the policy is absent — or whenever the
-  desktop shell cannot be borrowed, in which case tty7 logs a warning and
+  desktop shell cannot be borrowed, in which case 7shell logs a warning and
   starts degraded rather than not starting at all. Note the daemon's token on
-  the clean-parent path derives from Explorer, so an elevated tty7 starts a
+  the clean-parent path derives from Explorer, so an elevated 7shell starts a
   medium-integrity daemon. (by @ArnoChenFx in #292)
 
 - **A pane's last line of output no longer loses the race with its exit on
@@ -4156,10 +4165,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (by @shihuaidexianyu in #352, reported in #351)
 
 - **A version-mismatched remote server is described as old, not as
-  not-tty7** — a handshake refused on the control dialect was shown with the
-  protocol layer's own wording: "java answered, but not as a tty7 server:
+  not-7shell** — a handshake refused on the control dialect was shown with the
+  protocol layer's own wording: "java answered, but not as a 7shell server:
   control peer (build …) speaks control v4, this build speaks v5". The far end
-  *is* tty7; it is a build on the other side of a dialect bump, and the reader
+  *is* 7shell; it is a build on the other side of a dialect bump, and the reader
   cannot act on the dialect numbers either way. The message now states which
   side is behind, and the button names the action. The failure that followed was
   also invisible: the switcher paints a failed `connect` in preference to stored
@@ -4219,9 +4228,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   macOS screenshots arrive as TIFF, which agent vision rejects the same way it
   rejects a Windows BMP, so those transcode to PNG on the way out.
 
-  Staging is hardened on the remote side. `/tmp/tty7-clipboard-<user>` is a
+  Staging is hardened on the remote side. `/tmp/7shell-clipboard-<user>` is a
   predictable name in a world-writable directory: any local account on the
-  remote host could pre-create it, and the `Mkdir` result was discarded, so tty7
+  remote host could pre-create it, and the `Mkdir` result was discarded, so 7shell
   would have uploaded into a directory someone else owned — readable by them,
   and swappable for another image before the pane's agent opened the path.
   Images now stage in `$HOME/.cache/tty7/clipboard` resolved from the session's
@@ -4261,11 +4270,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A right-click goes to the application when mouse reporting is on** — a TUI
   that turns mouse reporting on (vim with `set mouse=a`, lazygit, tmux) draws its
-  own right-button menus, and tty7 was delivering one right-click to both
-  consumers: the press was forwarded to the application *and* tty7's own context
+  own right-button menus, and 7shell was delivering one right-click to both
+  consumers: the press was forwarded to the application *and* 7shell's own context
   menu popped over the top of it. One pure predicate now decides, called from
   both sides, so one click can only ever feed one consumer; Shift stays the
-  escape hatch that reaches tty7, the same override it already provides for
+  escape hatch that reaches 7shell, the same override it already provides for
   selection and for the wheel. (#347)
 
 - **`$SHELL` names the shell the pane actually runs** — a pane configured to run
@@ -4280,7 +4289,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   `SHELL` is now injected alongside the other markers, set to the absolute path
   of the program the pane is about to exec, read off argv rather than off the
-  shell tty7 resolved — an argv-replacing integration injection and the
+  shell 7shell resolved — an argv-replacing integration injection and the
   parent-shell override both rewrite argv. Only an absolute path is ever
   written: a configured command may be bare so `PATH` decides which install
   wins, so a bare name is resolved against the `PATH` the pane will inherit and
@@ -4300,7 +4309,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   macOS's 3.2 from 2007. (#278)
 
 - **A forwarding `.bash_profile` no longer sources `.bashrc` twice** — the
-  rcfile tty7 hands bash replays the login-shell startup chain, but then sourced
+  rcfile 7shell hands bash replays the login-shell startup chain, but then sourced
   `~/.bashrc` unconditionally afterwards. A login shell never does that on its
   own: `~/.bashrc` arrives only because the profile that won the chain forwarded
   to it, which is how nearly every `~/.bash_profile` is written. The result was
@@ -4311,7 +4320,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The macOS locale fallback sets `LANG`, not `LC_CTYPE`** — when a pane
   inherits no locale at all, the usual case for a GUI-launched process on macOS,
-  tty7 derives an installed UTF-8 locale and injects it — but as `LC_CTYPE`,
+  7shell derives an installed UTF-8 locale and injects it — but as `LC_CTYPE`,
   which backs only character handling. Collation, time and numbers stayed at C,
   and bash warned `setlocale: LC_COLLATE: cannot change locale ()` once per
   category on every launch; zsh and fish swallowed the failure and merely looked
@@ -4401,15 +4410,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Overlay scrollbars are softer.** (#293)
 
-- **`tty7 send` submits its Enter outside a paste burst**, so an agent does not
+- **`7shell send` submits its Enter outside a paste burst**, so an agent does not
   read the newline as part of pasted text. (#322)
 
 - **Closing a tab from the CLI terminates its panes.** (#319)
 
-- **`tty7` diagnoses an unavailable agent hook** instead of failing silently.
+- **`7shell` diagnoses an unavailable agent hook** instead of failing silently.
   (#321)
 
-- **tty7 no longer panics on launch under Wayland on a slow VM** — the
+- **7shell no longer panics on launch under Wayland on a slow VM** — the
   xdg-desktop-portal event source notified windows of the initial color-scheme
   and button-layout replies while still holding `client.borrow_mut()`, and those
   callbacks re-enter GPUI and reach the same `RefCell`. Whether it fires depends
@@ -4434,7 +4443,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A remote workspace is a window that is one machine, not a pane that
   happens to be SSH'd somewhere** — pick a host from **Home → Connect to
-  Host** (or the workspace switcher) and tty7 opens a window bound to that
+  Host** (or the workspace switcher) and 7shell opens a window bound to that
   machine: its own tab and pane tree, file browser and editor, repo grouping,
   branch line, Changes panel, diff overlay and worktree list, all answered by
   *that* machine rather than read off the client's disk. Before this, reaching
@@ -4447,7 +4456,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the far side to keep it alive.
 
   A remote workspace fixes all four at once by putting the same code on both
-  ends. `tty7-server` — a new headless binary built on `tty7-core`, the crate
+  ends. `7shell-server` — a new headless binary built on `tty7-core`, the crate
   the GUI's own daemon logic was extracted into — runs on the far machine and
   serves the identical `LocalHost` implementation the GUI uses for your own
   disk, over one control connection. Because both sides run the *same* code
@@ -4467,11 +4476,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   entries below build on: none of them had anywhere to attach to before this
   landed. (#235)
 
-- **`tty7` is now a CLI, not just the app you launch by clicking an icon** —
+- **`7shell` is now a CLI, not just the app you launch by clicking an icon** —
   a new scriptable command-line client, built for coding agents to drive
   panes without a window in the way. The GUI binary is renamed `tty7-app`
-  (bundle id, icons and display name unchanged); `tty7`, the name you type,
-  is now the CLI. Both are clients of the same `tty7-server` a remote
+  (bundle id, icons and display name unchanged); `7shell`, the name you type,
+  is now the CLI. Both are clients of the same `7shell-server` a remote
   workspace runs, talking the same control and pane protocols the window
   does — an agent reaching through the CLI can do exactly what the CLI
   exposes, no more, no less.
@@ -4499,12 +4508,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   interactively. An `attach` verb was designed and partway built during this
   work and then dropped before it ever reached a release, so this is design
   history, not a behavior change for anyone — the CLI itself is new in this
-  release, so there was no previous `tty7 attach` to remove out from under
+  release, so there was no previous `7shell attach` to remove out from under
   existing scripts. The protocol-level `Attach` call the GUI's own panes use
   is untouched.
 
   Every unimplemented verb (`ws stop`, `machine connect`/`disconnect`, bare
-  `tty7` launching the GUI) says so in `--help` rather than only failing at
+  `7shell` launching the GUI) says so in `--help` rather than only failing at
   runtime. Along the way, the GUI's own copy was reworded for the same two
   concepts the CLI now names — "server" for the background process, "shell"
   for what runs in a pane — replacing inconsistent uses of "daemon" and
@@ -4521,9 +4530,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The install is split into two halves on purpose. The **environment half**
   prepends the CLI's directory to the GUI process's own PATH before the
   server is spawned, so every pane — which inherits its environment from the
-  server, which inherits it from the GUI — can run `tty7` immediately. It
+  server, which inherits it from the GUI — can run `7shell` immediately. It
   writes nothing to disk and cannot fail. The **on-disk half** covers typing
-  `tty7` in some other terminal, and is allowed to fail safely: on Unix it
+  `7shell` in some other terminal, and is allowed to fail safely: on Unix it
   symlinks into a fixed, ordered list of candidate directories
   (`/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`, `~/bin`,
   `~/.cargo/bin`) rather than scanning PATH for the first writable entry —
@@ -4542,9 +4551,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   mistaken for someone else's binary — and a real file or a symlink aimed
   elsewhere is left alone. An occupied candidate directory doesn't end the
   scan, and every platform now reports whether the install actually wins the
-  lookup (`InstalledShadowed` names whichever `tty7` beats it on PATH).
+  lookup (`InstalledShadowed` names whichever `7shell` beats it on PATH).
   Debug builds and cargo build trees only get the environment half, so a
-  `cargo run` can't repoint your real `tty7` at a binary the next `cargo
+  `cargo run` can't repoint your real `7shell` at a binary the next `cargo
   clean` deletes. The Windows uninstaller removes the PATH entry it added;
   on Unix there is no uninstall hook, so the symlink is left dangling and
   that limitation is stated in the module docs rather than left to be
@@ -4555,9 +4564,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   robot glyph every unbranded agent shares, so a Pi tab was indistinguishable
   from an Aider or Qwen one in the sidebar, the tab chip and the tray menu. They
   now carry their own avatar on the existing sky accent, status dot unchanged.
-  The mark is Pi's own, from pi.dev, rescaled to tty7's 24x24 icon grid — its
+  The mark is Pi's own, from pi.dev, rescaled to 7shell's 24x24 icon grid — its
   `prefers-color-scheme` stylesheet dropped, since these avatars are tinted by
-  the app. Restoring a Pi pane also resumes its conversation now: the tty7
+  the app. Restoring a Pi pane also resumes its conversation now: the 7shell
   extension reports Pi's session id, and the resume command is
   `pi --session <id>` (Pi's `--resume` is a boolean that only opens the
   interactive picker), with `--session` / `--session-id` / `--fork` /
@@ -4568,11 +4577,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Fork an agent session** — branch a live agent conversation into a second,
   independent one, so a risky direction can be tried without losing the thread
-  that got you there. tty7 shells the agent's *own* fork command rather than
+  that got you there. 7shell shells the agent's *own* fork command rather than
   touching its transcript files: `codex fork <id>`, `claude --resume <id>
   --fork-session`, `opencode --session <id> --fork`, `grok --resume <id>
   --fork-session` — every one checked against the installed CLI's own help.
-  Agents with no fork tty7 could verify simply don't offer the action, rather
+  Agents with no fork 7shell could verify simply don't offer the action, rather
   than getting a row that can only produce a usage error. The command carries
   the pane's original launch flags exactly as session restore does, and sheds
   the stale session-targeting ones so a fork of a fork can't branch twice or
@@ -4595,7 +4604,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Your WSL distributions are machines you can open a workspace on** — the
   transport for them has been there since remote workspaces landed
-  (`wsl.exe -d <distro> -- tty7-server --stdio`: no SSH, no address, no
+  (`wsl.exe -d <distro> -- 7shell-server --stdio`: no SSH, no address, no
   credential, no host key), but nothing offered one, so nothing could reach it.
   Every installed distribution now appears in the workspace switcher beside your
   saved SSH hosts, and opening one is the whole setup — there is nothing to
@@ -4604,7 +4613,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the machine is keyed (`wsl:<distro>`), and searching the switcher for `wsl`
   finds all of them.
 
-  A distribution is served the Linux `tty7-server` this client shipped with
+  A distribution is served the Linux `7shell-server` this client shipped with
   rather than one downloaded from a release, so the first connect writes it into
   `~/.local/share/tty7/bin` inside the distro — with the same one-time
   confirmation any other machine gets, and no `sudo` anywhere. A build with no
@@ -4844,7 +4853,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A remote workspace no longer loses or crosses its own layout on reopen
   or restart** — two related failure modes in the same area, closed
   together. Reopening a remote workspace, or coming back to one whose
-  `tty7-server` had been replaced, could land on permanently `disconnected`
+  `7shell-server` had been replaced, could land on permanently `disconnected`
   panes with the coding-agent conversations gone: there was no way to tell a
   genuinely restarted server (which needs a rebuild from the saved layout
   and fresh shells) from a link that had merely blinked (which just needs
@@ -4875,7 +4884,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   compatible. (#257)
 
 - **A captured pane reads like text, not a stream of raw escape codes, and a
-  broken pipe ends quietly** — `tty7 capture --plain` replays a pane's bytes
+  broken pipe ends quietly** — `7shell capture --plain` replays a pane's bytes
   through the same `alacritty_terminal` grid the window renders panes with,
   instead of leaving a script to regex-strip escape sequences itself.
   Stripping alone gets the easy 90% and invents the rest: whether 200
@@ -4892,7 +4901,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Separately, every CLI verb that outputs to a pipe now ends the way `cat`
   does when the reader hangs up — silently, with the shell's own SIGPIPE
   exit code — instead of a Rust panic and a backtrace on stderr, which most
-  verbs produced on something as ordinary as `tty7 ls | head -1`. Rust
+  verbs produced on something as ordinary as `7shell ls | head -1`. Rust
   disables `SIGPIPE` by default, so a doomed write surfaces as an
   `io::Error` and `println!` turns that into a panic; the fix restores the
   default disposition on Unix so the kernel handles it directly, and
@@ -4932,11 +4941,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   following it. Two independent causes stacked: gpui never answered
   `WM_IME_REQUEST` / `IMR_QUERYCHARPOSITION`, which is how Windows 11's
   default Microsoft Pinyin IME asks for caret position — it ignores the
-  older `CANDIDATEFORM` call tty7 was already making once per composition —
+  older `CANDIDATEFORM` call 7shell was already making once per composition —
   so an unanswered query fell back to the IME's own default spot; and Kimi
   CLI itself hides the hardware cursor and draws its own caret as a
   reverse-video cell that never gets parked at the logical input point,
-  landing the only real anchor tty7 had at the right edge of the input box's
+  landing the only real anchor 7shell had at the right edge of the input box's
   border. The fix answers the position query from the input handler and
   re-anchors on every composition update instead of sampling once, and when
   the hardware cursor is hidden and its row holds exactly one caret-sized
@@ -4970,9 +4979,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and Lao SARA AM combining-mark clustering is reconciled with upstream.
   (by @ChihGodlee in #250)
 
-- **tty7 gets a taskbar icon and identity on Linux** — the window now sets
+- **7shell gets a taskbar icon and identity on Linux** — the window now sets
   `app_id: "tty7"` on every platform, which X11 uses as `WM_CLASS` and
-  Wayland matches against the packaged `tty7.desktop` entry, so taskbars and
+  Wayland matches against the packaged `7shell.desktop` entry, so taskbars and
   window switchers can resolve the app's identity and icon where they
   previously couldn't. X11 additionally needs the icon on the window itself
   (`_NET_WM_ICON` ships raw pixels per window rather than reading the
@@ -4992,14 +5001,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   before the probe reports no distributions, matching what an unreachable
   WSL already produced instead of holding the whole menu open.
 
-- **⌃R on a remote machine searches that machine's history** — tty7 owns ⌃R at
+- **⌃R on a remote machine searches that machine's history** — 7shell owns ⌃R at
   the prompt and shows its own fuzzy menu, but the store behind it had no notion
   of *where* a command had run. Every pane read one file, so ssh'ing to a server
   and reaching for ⌃R offered the commands you had typed on your laptop —
   worse than offering nothing, since the answers look plausible until you run
   one. History is now kept per machine: the local store stays where it was, and
   each remote gets its own, keyed by the target you connected to. On a remote
-  workspace tty7 also reads the far end's own `~/.zsh_history` and
+  workspace 7shell also reads the far end's own `~/.zsh_history` and
   `~/.bash_history` through the same channel it already uses for git and file
   listings, so the first ⌃R on a freshly connected box has something in it
   rather than starting empty. Switching a pane between machines swaps the store
@@ -5008,7 +5017,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A Windows clipboard pastes like every other clipboard** — text copied on
   Windows carries `\r\n`, and a bracketed paste forwarded it byte for byte. vim
   counts CR and LF as two line breaks, so pasting a block of code into it left a
-  blank line under every line — bad enough to make tty7 unusable for editing.
+  blank line under every line — bad enough to make 7shell unusable for editing.
   Bracketed pastes now fold `\r\n` down to a single `\n`, which is exactly what
   the same paste already produced on Linux and macOS. The non-bracketed path is
   untouched: with no paste mode to distinguish text from typing, a line break
@@ -5097,7 +5106,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   macOS and are not claimed to be confirmed. (#249)
 
 - **Return no longer confirms the file tree's delete prompt** — it was the only
-  destructive prompt in tty7 with the destructive action first, and on macOS
+  destructive prompt in 7shell with the destructive action first, and on macOS
   (NSAlert) and Windows (TaskDialog) the first button is the Return-key
   default, so pressing Return deleted — recursive folder deletion included. The
   buttons now put the safe option first, matching every other destructive
@@ -5148,13 +5157,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the warning orange to stay distinguishable. (#224)
 
 - **Panes are told which terminal they're running in** — every pane now carries
-  `TERM_PROGRAM=tty7` and `TERM_PROGRAM_VERSION`, the de-facto standard pair
+  `TERM_PROGRAM=7shell` and `TERM_PROGRAM_VERSION`, the de-facto standard pair
   Apple Terminal introduced and iTerm2, WezTerm, Ghostty, VS Code and tmux all
   set. `TERM` names terminfo capabilities and can't answer "which program is
   this", so without the pair, capability probes (`supports-color`,
   `supports-hyperlinks`, and the CLI ecosystem built on them), editors applying
   terminal-specific workarounds, and shell prompts all fell back to their most
-  conservative behaviour. tty7's own `TTY7` marker doesn't help them — it exists
+  conservative behaviour. 7shell's own `TTY7` marker doesn't help them — it exists
   so globally-installed agent hooks stay silent in other terminals, and nothing
   third-party knows to look for it. Unlike `TERM` and `COLORTERM`, both new
   variables can be overridden from `env` in `config.json`: they name an
@@ -5176,10 +5185,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **One fewer duplicate SVG stack in the build** — the resvg 0.47 bump (#227)
   left the gpui fork on 0.45, so the tree compiled two resvg/usvg/tiny-skia
-  stacks. The fork now pins 0.47 too, re-unifying its stack with the one tty7
+  stacks. The fork now pins 0.47 too, re-unifying its stack with the one 7shell
   uses for the tray icon. (#237)
 
-- **The last duplicate SVG stack is gone** — after #227 and #237 unified tty7
+- **The last duplicate SVG stack is gone** — after #227 and #237 unified 7shell
   and the gpui fork on resvg 0.47, the gpui-component fork still declared its
   own `resvg = "0.45.1"`, keeping a legacy resvg/usvg/tiny-skia 0.45/0.11
   stack in the tree. That fork now pins 0.47 as well, so the whole build
@@ -5194,7 +5203,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   boundary: two-line prompts never closed their corners, TUI frames were dotted
   down both sides. U+2500–U+257F and U+2580–U+259F are now drawn as native
   geometry pinned to the cell's real edges — the same special case kitty,
-  Alacritty, WezTerm and iTerm2 all ship, and what tty7's Powerline separators
+  Alacritty, WezTerm and iTerm2 all ship, and what 7shell's Powerline separators
   already did. Covers mixed light/heavy weights, the double-line set with its
   junctions left open, rounded corners, dashes, diagonals, block eighths and the
   ░▒▓ shades. (#229)
@@ -5246,7 +5255,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   echoed into the scrollback and no prompt hooks are involved. `cd` still filters
   to directories. Command position and `~/` still fall through, as does a
   foreground `ssh` typed into a local shell or a WSL pane, neither of which has a
-  tty7-owned connection to ask. (#217)
+  7shell-owned connection to ask. (#217)
 
 - **The last-window close confirmation can be turned off** — Settings → Window &
   Tabs gains **Confirm before closing the last window**, on by default. The
@@ -5266,7 +5275,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Foreground applications can negotiate the Kitty keyboard protocol** — the
   embedded terminal config inherited `kitty_keyboard: false`, so the parser
   ignored the negotiation sequences and an application asking for progressive
-  enhancement fell back to `modifyOtherKeys`, which tty7 doesn't implement. That
+  enhancement fell back to `modifyOtherKeys`, which 7shell doesn't implement. That
   collapsed distinct chords onto the same legacy byte — `Shift+Enter` reached the
   application as a plain carriage return, submitting a prompt instead of
   inserting a soft newline. Legacy input is unchanged until an application opts
@@ -5382,7 +5391,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   config-dir file is read by a loader that treats any parse error as "there is
   no file", falling back to defaults. `serde_json` rejects the U+FEFF a BOM puts
   before the opening brace, so a BOM didn't report a broken config — it reported
-  an absent one, and tty7 came up on defaults with nothing in the log to explain
+  an absent one, and 7shell came up on defaults with nothing in the log to explain
   it. Windows makes this easy to hit by accident: PowerShell's `>`, `Out-File`
   and `Set-Content -Encoding utf8` all write a BOM, so editing `config.json`
   from a shell was enough to lose every setting. `config.json`, `session.json`
@@ -5391,7 +5400,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **New tabs and splits open in the right directory even when the shell can't be
   instrumented** ([#187](https://github.com/l0ng-ai/tty7/issues/187)) — a pane
-  learned its directory from `OSC 7`, which only shells tty7 injects its
+  learned its directory from `OSC 7`, which only shells 7shell injects its
   integration into ever emit. A shell that `exec`s into another one from its rc
   file (`exec fish` at the end of `.zshrc`), a nested shell started by hand, or
   any shell with no integration at all emitted none — and because a pane's
@@ -5481,7 +5490,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Grok Build gets the full hook integration** — Settings → Agents grows a
-  sixth row, installing tty7's hooks to `~/.grok/hooks/tty7.json`. A grok pane
+  sixth row, installing 7shell's hooks to `~/.grok/hooks/7shell.json`. A grok pane
   now carries the same live status the other agents do (blue "working" → green
   "done", amber "needs you" when grok asks a question), and after a restart it
   relaunches `grok --resume <id>` with the original launch flags instead of a
@@ -5489,8 +5498,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   relabeled to grok rather than reporting as "Claude Code", and grok's brand
   mark replaces the generic robot avatar. (#174)
 - **Edit, File and Help menus** — copy/cut/paste/select-all, undo/redo and
-  find/find-next now live in a real Edit menu; `About tty7`, `Check for
-  Updates…`, `Hide tty7` and Services sit in the app menu; Docs, Discord and
+  find/find-next now live in a real Edit menu; `About 7shell`, `Check for
+  Updates…`, `Hide 7shell` and Services sit in the app menu; Docs, Discord and
   `Report an Issue` are reachable from Help; and tab actions that used to exist
   only in a context menu (Rename Tab, New Worktree Tab, Close Other Tabs, Close
   Tabs to the Right, Copy Working Directory) are real actions you can also find
@@ -5498,8 +5507,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **The menu bar follows the HIG** — `tty7 · File · Edit · View · Window ·
-  Help` replaces `tty7 · Shell · Window · View`. The `Shell` menu is gone: its
+- **The menu bar follows the HIG** — `7shell · File · Edit · View · Window ·
+  Help` replaces `7shell · Shell · Window · View`. The `Shell` menu is gone: its
   new / close / split / rename items are File's job everywhere else, and the
   name collided with Settings → Shell, which configures something entirely
   different. View gained the layout toggles and pane commands that were
@@ -5606,7 +5615,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Keyboard, or `history_search` in `config.json`. With it off, the prompt
   line is handed to the shell and the raw `^R` follows it, so a binding
   of your own (fzf, percol, plain reverse-i-search) answers instead of
-  tty7's menu. (#163, #170)
+  7shell's menu. (#163, #170)
 
 ### Changed
 
@@ -5709,7 +5718,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **Tab completion falls through to the shell** — a Tab tty7 has no
+- **Tab completion falls through to the shell** — a Tab 7shell has no
   candidates for now hands the line to the shell's own completion
   instead of being swallowed (remote panes included); `cd`/`pushd` stop
   offering files; and the whole feature can be turned off with
@@ -5849,7 +5858,7 @@ it shipped rather than what changed.
   cut mid-height. (#97)
 - **README rewritten as a minimal index** — feature details, keybindings,
   and performance notes moved to `docs/features.md` (en + zh-CN); the
-  tagline now positions tty7 as a terminal workbench.
+  tagline now positions 7shell as a terminal workbench.
 
 ### Fixed
 
@@ -5880,7 +5889,7 @@ it shipped rather than what changed.
   hunks. It rides the shared git-status signal: when fresh numbers land that
   disagree with what it shows, it re-probes the full diff so the overlay stays
   live. (#92)
-- **Window size and position are remembered across launches** — tty7 saves
+- **Window size and position are remembered across launches** — 7shell saves
   the window geometry on quit and restores it next launch, re-centering if the
   saved bounds no longer overlap any display. Can be toggled off with the
   `remember_window_size` config key. (#94)
@@ -6115,7 +6124,7 @@ it shipped rather than what changed.
 
 - On Windows, a pane no longer hangs open when its shell exits on its own.
   Typing `exit`, pressing Ctrl-D, or a shell crash ends the shell, but ConPTY's
-  output pipe never reports EOF on a natural exit — and tty7 detected a shell's
+  output pipe never reports EOF on a natural exit — and 7shell detected a shell's
   death solely from that EOF — so the pane was left wedged open, dead but
   visible. A Windows-only monitor now waits on the shell process directly and
   reports the exit through the same path a Unix `read()` EOF drives, so the pane
@@ -6125,7 +6134,7 @@ it shipped rather than what changed.
 - Nerd Font prompt icons no longer render sliced off on the right. A non-Mono
   Nerd Font (and the proportional `➜`/`❯` the OS cascade hands back when nothing
   in your font list covers them) gives an icon a single-cell *advance* but draws
-  ink up to ~1.9 cells wide, and tty7 clipped every lone glyph to exactly one
+  ink up to ~1.9 cells wide, and 7shell clipped every lone glyph to exactly one
   cell — severing the overflow into the half-icons and cut-off arrow from the
   report. A single glyph now paints into a two-cell window, so it renders whole
   (bleeding into the trailing blank the way iTerm2 and Terminal.app do), bounded
@@ -6133,7 +6142,7 @@ it shipped rather than what changed.
   powerline separators from #19; Mono Nerd Fonts are unchanged. (#17)
 
 - New tabs and splits no longer stall for seconds while a zsh plugin manager
-  reinstalls itself. tty7 launches zsh through a throwaway `ZDOTDIR` (so it can
+  reinstalls itself. 7shell launches zsh through a throwaway `ZDOTDIR` (so it can
   layer its shell integration on top of your config), but it used to leave
   `ZDOTDIR` pointing at that empty temp dir the whole time — so tools that find
   their own state via `${ZDOTDIR:-$HOME}` (Zim, oh-my-zsh, `compinit`'s
@@ -6144,7 +6153,7 @@ it shipped rather than what changed.
   and completion caches resolve correctly and load instantly. As a bonus this
   also fixes the classic relocated-config layout (a tiny `~/.zshenv` that sets
   `ZDOTDIR=~/.config/zsh`), which previously loaded your config but silently
-  dropped tty7's integration. (#15)
+  dropped 7shell's integration. (#15)
 
 ## [0.6.1] - 2026-07-08
 
@@ -6152,9 +6161,9 @@ it shipped rather than what changed.
 
 - Tab completion (and other line editing) now stays out of the way over `ssh`.
   A remote shell that emits its own prompt marks — fish 4.x on a Linux server,
-  most visibly, which ships OSC 133 on by default — used to engage tty7's
+  most visibly, which ships OSC 133 on by default — used to engage 7shell's
   *local* line editor, so Tab ran completion against the local machine's
-  filesystem instead of reaching the remote shell. tty7 now only drives the
+  filesystem instead of reaching the remote shell. 7shell now only drives the
   inline editor while the shell it launched is itself idle at its prompt;
   whenever a foreground command (ssh, a TUI, a nested shell) owns the terminal,
   keystrokes pass straight through to it. (#26, follow-up to #18)
@@ -6163,7 +6172,7 @@ it shipped rather than what changed.
 
 ### Added
 
-- The "+" button now opens a shell picker: tty7 detects the shells installed
+- The "+" button now opens a shell picker: 7shell detects the shells installed
   on this machine (on Unix the login shell, `/etc/shells`, plus well-known
   shells found on `PATH` — fish, nushell, pwsh and friends installed by
   Homebrew/nix are never registered in `/etc/shells`; on Windows PowerShell 7,
@@ -6202,7 +6211,7 @@ it shipped rather than what changed.
   (which those package managers leave to the user): a curated set of well-known
   shells is now probed on `PATH` as a catch-all, after the `/etc/shells`
   entries. (#18)
-- Upgrading tty7 while an older daemon is still running in the background no
+- Upgrading 7shell while an older daemon is still running in the background no
   longer breaks new tabs. A stale daemon that accepts the connection but can't
   serve the new client's request is now restarted once and retried
   automatically; on macOS the GUI also forwards the shell it was launched with
@@ -6214,15 +6223,15 @@ it shipped rather than what changed.
 ### Added
 
 - Windows releases now ship an Inno Setup installer
-  (`tty7-<version>-windows-x86_64-setup.exe`) alongside the portable zip. It
+  (`7shell-<version>-windows-x86_64-setup.exe`) alongside the portable zip. It
   installs per-user by default (no admin prompt, with an all-users option),
   adds a Start Menu shortcut and an "Apps" uninstall entry, and offers an
   optional desktop icon. Still unsigned, so SmartScreen warns on first launch.
-- Startup update check: tty7 asks GitHub once, in the background, whether a
+- Startup update check: 7shell asks GitHub once, in the background, whether a
   newer release has shipped. If so, it pops a one-time "Update available" dialog
   (once per version — remembered in `update.json`, so it never nags twice for
   the same release) and keeps a persistent "Download" prompt in Settings →
-  About. Both open the Releases page; tty7 never downloads or updates itself —
+  About. Both open the Releases page; 7shell never downloads or updates itself —
   you still install by hand. Turn the check off with `check_for_updates` in
   `config.json` or the "Check for updates on launch" toggle in About. A failed
   or offline check is silent.
@@ -6248,7 +6257,7 @@ it shipped rather than what changed.
 
 ### Fixed
 
-- Windows: launching tty7 no longer opens a stray console window behind the
+- Windows: launching 7shell no longer opens a stray console window behind the
   app. Release builds are now linked with the `windows` subsystem; debug
   builds keep the console so `println!` output stays visible. (#10)
 - The right-click "Select All" now matches the ⌘A shortcut: at the prompt it
@@ -6316,7 +6325,7 @@ it shipped rather than what changed.
 
 ### Changed
 
-- Project renamed to **tty7**.
+- Project renamed to **7shell**.
 - macOS releases ship as drag-to-Applications DMGs instead of zips, and the
   Intel build moved to the `macos-15-intel` runner (`macos-13` was retired,
   which had silently kept x86_64 assets from ever publishing).

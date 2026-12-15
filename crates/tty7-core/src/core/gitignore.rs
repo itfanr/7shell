@@ -73,7 +73,7 @@ mod tests {
 
     fn scratch(name: &str) -> PathBuf {
         let dir =
-            std::env::temp_dir().join(format!("tty7-gitignore-{name}-{}", std::process::id()));
+            std::env::temp_dir().join(format!("7shell-gitignore-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir

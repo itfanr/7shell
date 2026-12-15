@@ -283,7 +283,7 @@ pub fn delete_in_file(path: &Path, id: &KnownHostId) -> std::io::Result<()> {
     if !removed {
         return Ok(());
     }
-    let tmp = path.with_extension("tty7-tmp");
+    let tmp = path.with_extension("7shell-tmp");
     std::fs::write(&tmp, new_contents)?;
     #[cfg(unix)]
     {
@@ -846,7 +846,7 @@ mod tests {
 
     #[test]
     fn append_preserves_existing_lines_and_adds_one() {
-        let dir = std::env::temp_dir().join(format!("tty7-kh-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("7shell-kh-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("known_hosts");
         std::fs::write(&path, format!("first.com {KEY_B}")).unwrap();
@@ -979,7 +979,7 @@ mod tests {
     /// so the key the user had just refused stayed trusted, silently, forever.
     #[test]
     fn overriding_a_changed_key_stops_trusting_the_one_it_replaces() {
-        let dir = std::env::temp_dir().join(format!("tty7-kh-supersede-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("7shell-kh-supersede-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("known_hosts");
         std::fs::write(&path, format!("example.com {KEY_A}\n")).unwrap();

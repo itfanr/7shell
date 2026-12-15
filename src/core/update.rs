@@ -985,7 +985,7 @@ pub fn open_url(url: &str) {
 /// reports whether this process should now get out of the way.
 ///
 /// This is what makes "Install on Next Launch" worth offering: the user never
-/// waits for a download and never answers a second question — they quit tty7
+/// waits for a download and never answers a second question — they quit 7shell
 /// one evening and start a new version the next morning.
 ///
 /// Must run before the daemon is contacted and before any window exists.
@@ -1208,7 +1208,7 @@ fn stage_roots() -> Vec<PathBuf> {
 fn is_stage_name(name: &str) -> bool {
     name.starts_with(".7shell-update-")
         || name.starts_with("7shell-update-")
-        || name.starts_with("tty7-update-")
+        || name.starts_with("7shell-update-")
 }
 
 /// Deals with `.7shell-update-backup-*` directories a previous portable update
@@ -1603,7 +1603,7 @@ fn elevated_stage_arguments(
 ///
 /// Wrapping in quotes is not enough on its own. A backslash is an escape
 /// character only in front of a quote, so a path that *ends* in one
-/// (`--config-dir "D:\tty7\"`) escapes its own closing quote and swallows the
+/// (`--config-dir "D:\7shell\"`) escapes its own closing quote and swallows the
 /// rest of the command line into a single argument; an embedded quote splits
 /// one argument into several. Neither can be reached across the integrity
 /// boundary — every value here comes from this user's own session — but the
@@ -1821,10 +1821,10 @@ fn release_endpoint(channel: UpdateChannel) -> String {
 }
 
 /// Recovers the version from a package name such as
-/// `tty7-26.8.2-nightly.202608071800-macos-arm64.zip`.
+/// `7shell-26.8.2-nightly.202608071800-macos-arm64.zip`.
 ///
 /// The platform segment is a closed set, which is what makes the split
-/// unambiguous — the version is everything between the `tty7-` prefix and the
+/// unambiguous — the version is everything between the `7shell-` prefix and the
 /// platform marker. `7shell-server-linux-x86_64-musl` matches that shape too but
 /// yields `server`, which `parse_version` rejects, so the remote-server assets
 /// sitting in the same release are skipped without special-casing them.
@@ -1838,11 +1838,11 @@ fn version_from_assets(assets: &[GitHubAsset]) -> Option<String> {
     assets
         .iter()
         .filter_map(|asset| {
-            // Releases before the 7shell rename shipped tty7-* asset names.
+            // Releases before the 7shell rename shipped 7shell-* asset names.
             let rest = asset
                 .name
                 .strip_prefix("7shell-")
-                .or_else(|| asset.name.strip_prefix("tty7-"))?;
+                .or_else(|| asset.name.strip_prefix("7shell-"))?;
             let cut = ["-macos-", "-linux-", "-windows-"]
                 .iter()
                 .find_map(|marker| rest.find(marker))?;
@@ -2825,7 +2825,7 @@ fn windows_inno_needs_elevation(install_dir: &Path) -> bool {
 ///     *second* copy while the real installation goes untouched — or Inno
 ///     re-launches itself elevated and the user gets a bare UAC prompt for an
 ///     unsigned executable in `%TEMP%`, seconds after the GUI vanished.
-///     Neither outcome is one tty7 should produce on its own initiative.
+///     Neither outcome is one 7shell should produce on its own initiative.
 ///   * A directory this process cannot write is one Setup cannot write
 ///     either, whatever the registry says. This also catches an installation
 ///     whose uninstall entry was pruned, relocated, or written by a different
@@ -2862,7 +2862,7 @@ fn same_windows_directory(left: &Path, right: &Path) -> bool {
     }
 }
 
-/// The `{app}` directory of an all-users tty7 installation, read from the
+/// The `{app}` directory of an all-users 7shell installation, read from the
 /// machine hive. `AppId` is frozen in `windows-installer.iss` for exactly this
 /// kind of lookup, and Inno stamps the resolved install directory into
 /// `Inno Setup: App Path`. Absent for a per-user install, whose uninstall
@@ -2903,7 +2903,7 @@ fn windows_all_users_install_path() -> Option<PathBuf> {
     let path = wide(UNINSTALL_KEY);
     let mut key: HKEY = std::ptr::null_mut();
     // SAFETY: `path` is NUL-terminated and live for the call; `key` is a valid
-    // out-parameter, wrapped only when the call reports success. The tty7
+    // out-parameter, wrapped only when the call reports success. The 7shell
     // installer is x64-only, so the native 64-bit view is the only one its
     // uninstall entry can appear in.
     let code = unsafe { RegOpenKeyExW(HKEY_LOCAL_MACHINE, path.as_ptr(), 0, KEY_READ, &mut key) };
@@ -3499,7 +3499,7 @@ mod tests {
     }
 
     /// The remote-server binaries ride along in the same release and match the
-    /// `tty7-…-linux-…` shape, but have no version in front of the platform.
+    /// `7shell-…-linux-…` shape, but have no version in front of the platform.
     /// `parse_version` rejecting "server" is what skips them, so no name-based
     /// special case is needed.
     #[test]
@@ -3831,11 +3831,11 @@ mod tests {
     fn only_our_own_staging_directories_are_swept() {
         assert!(is_stage_name(".7shell-update-abc123"));
         assert!(is_stage_name("7shell-update-abc123"));
-        assert!(is_stage_name("tty7-update-abc123"));
+        assert!(is_stage_name("7shell-update-abc123"));
         assert!(!is_stage_name("7shell.app"));
-        assert!(!is_stage_name("tty7.app"));
+        assert!(!is_stage_name("7shell.app"));
         assert!(!is_stage_name(".Trash"));
-        assert!(!is_stage_name("tty7-update"));
+        assert!(!is_stage_name("7shell-update"));
     }
 
     #[test]
@@ -3913,7 +3913,7 @@ mod tests {
         let per_user = PathBuf::from(r"C:\Users\someone\AppData\Local\Programs\7shell");
 
         // The machine-hive entry names this directory: elevation would be
-        // required, so tty7 declines however writable the directory looks.
+        // required, so 7shell declines however writable the directory looks.
         assert!(windows_inno_needs_elevation_for(
             Some(&all_users),
             &all_users,
@@ -4187,8 +4187,8 @@ mod tests {
             r#""C:\Program Files\7shell""#
         );
         // Doubled only in front of the closing quote.
-        assert_eq!(quote(r"D:\tty7\"), r#""D:\tty7\\""#);
-        assert_eq!(quote(r"D:\tty7\\"), r#""D:\tty7\\\\""#);
+        assert_eq!(quote(r"D:\7shell\"), r#""D:\7shell\\""#);
+        assert_eq!(quote(r"D:\7shell\\"), r#""D:\7shell\\\\""#);
         // An embedded quote is escaped, and the run in front of it doubled.
         assert_eq!(quote(r#"a"b"#), r#""a\"b""#);
         assert_eq!(quote(r#"a\"b"#), r#""a\\\"b""#);

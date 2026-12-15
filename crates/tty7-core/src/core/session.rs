@@ -163,7 +163,7 @@ impl RemoteTarget {
         }
     }
 
-    /// Whether the far end is served by a tty7 daemon this computer installed
+    /// Whether the far end is served by a 7shell daemon this computer installed
     /// and can therefore restart. SSH machines and WSL distros both are; a
     /// `--stdio` program is whatever the user named, and stopping it is its
     /// workspace's business.
@@ -401,7 +401,7 @@ pub(crate) mod test_support {
     }
 
     pub(crate) fn pin_config_dir() -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("tty7-covtest-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("7shell-covtest-{}", std::process::id()));
         std::fs::create_dir_all(&dir).ok();
         crate::core::config::set_config_dir(dir.clone());
         dir
