@@ -231,6 +231,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Quitting no longer asks.** Quit in the tray menu or the app menu stops
+  the 7shell server and ends the app straight away; the shells running in it
+  end with it. When an editor buffer has unsaved changes, that question
+  still comes first.
+
 - **Ctrl+Tab switches tabs.** On Windows and Linux, Ctrl+Tab /
   Ctrl+Shift+Tab now step to the next / previous tab, the chord every
   browser and Windows Terminal use for it. The recent-tabs switcher (hold to

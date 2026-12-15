@@ -1930,9 +1930,9 @@ impl Tty7App {
                 surface_window(window, cx);
                 self.check_for_updates_now(window, cx);
             }
-            // One exit path with one meaning: quit the app and stop the server
-            // (after the confirmation that protects running shells). Closing
-            // the window is the keep-everything exit — it retires to the tray.
+            // One exit path with one meaning: quit the app and stop the
+            // server. Closing the window is the keep-everything exit — it
+            // retires to the tray.
             TrayAction::Quit => self.quit_stop_sessions(window, cx),
         }
     }
@@ -1968,20 +1968,10 @@ impl Tty7App {
             });
             return;
         }
-        let answer = window.prompt(
-            PromptLevel::Warning,
-            t(crate::ui::i18n::L10nKey::QuitStopServerTitle),
-            Some(t(crate::ui::i18n::L10nKey::QuitStopServerBody)),
-            &crate::ui::confirm_answers(
-                t(crate::ui::i18n::L10nKey::QuitAndStop),
-                t(crate::ui::i18n::L10nKey::Cancel),
-            ),
-            cx,
-        );
+        // No are-you-sure: quitting stops the server and the shells with it,
+        // and the user asked for exactly that. The work genuinely at risk —
+        // unsaved editor buffers — was asked about above, window by window.
         cx.spawn(async move |_this, cx| {
-            if !matches!(answer.await, Ok(0)) {
-                return;
-            }
             cx.background_spawn(async { crate::daemon::spawn::stop() })
                 .await;
             cx.update(|cx| cx.quit());
@@ -5562,9 +5552,8 @@ impl Tty7App {
             OpenDocumentation => cx.open_url(DOCS_URL),
             OpenDiscord => cx.open_url(DISCORD_URL),
             ReportIssue => cx.open_url(ISSUES_URL),
-            // Same exit as the tray's: confirm, then stop the server with the
-            // app. A bare quit would leave the daemon orphaned behind a dead
-            // tray icon.
+            // Same exit as the tray's: stop the server with the app. A bare
+            // quit would leave the daemon orphaned behind a dead tray icon.
             Quit => self.quit_stop_sessions(window, cx),
             ToggleSftp => self.toggle_sftp(window, cx),
             ShowSshForwards => self.show_ssh_forwards(window, cx),

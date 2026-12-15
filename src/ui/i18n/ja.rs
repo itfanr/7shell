@@ -178,11 +178,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::RememberKeychain => "キーチェーンに保存",
         L10nKey::Cancel => "キャンセル",
         L10nKey::Close => "閉じる",
-        L10nKey::QuitStopServerTitle => "7shell を終了して 7shell server を停止しますか？",
-        L10nKey::QuitStopServerBody => {
-            "7shell を終了して 7shell server を停止します。シェルで実行中のものはすべて終了します。タブとレイアウトは次回起動時に新しいシェルで開きます。（ウィンドウを閉じるだけならトレイに退避し、シェルは動き続けます）"
-        }
-        L10nKey::QuitAndStop => "終了して停止",
         L10nKey::CloseSshConnectionTitle => "この SSH 接続を閉じますか？",
         L10nKey::CloseSshConnectionBody => "接続中です。閉じると切断されます",
         L10nKey::ClosePaneBusyTitle => "このペインを閉じますか？",

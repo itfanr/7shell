@@ -175,11 +175,6 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::RememberKeychain => "Запомнить (связка ключей)",
         L10nKey::Cancel => "Отмена",
         L10nKey::Close => "Закрыть",
-        L10nKey::QuitStopServerTitle => "Выйти и остановить сервер 7shell?",
-        L10nKey::QuitStopServerBody => {
-            "7shell закроется, сервер 7shell остановится, все процессы в оболочках завершатся. При следующем запуске вкладки и расположение восстановятся с новыми оболочками. Закрытие окна лишь сворачивает 7shell в трей, оболочки продолжают работать."
-        }
-        L10nKey::QuitAndStop => "Выйти и остановить",
         L10nKey::CloseSshConnectionTitle => "Закрыть это SSH-соединение?",
         L10nKey::CloseSshConnectionBody => "Соединение активно. Закрытие завершит его.",
         L10nKey::ClosePaneBusyTitle => "Закрыть эту панель?",
