@@ -383,8 +383,8 @@ impl Source for Terminals<'_> {
         by_section(self.0)
     }
 
-    /// This window's other tabs, most recently used first — what Ctrl-Tab
-    /// would offer.
+    /// This window's other tabs, most recently used first — what the
+    /// recent-tabs switcher offers.
     fn highlights(&self, _cx: &App) -> Vec<Item> {
         let first = self.0.first().and_then(|item| item.section.clone());
         self.0
