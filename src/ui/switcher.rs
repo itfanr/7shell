@@ -681,7 +681,8 @@ impl Tty7App {
     }
 
     /// Whether the open switcher lists this window's tabs most recently used
-    /// first — the Ctrl-Tab gesture — rather than in strip order.
+    /// first — the recent-tabs gesture (Ctrl+Tab on macOS, Ctrl+PgDn
+    /// elsewhere) — rather than in strip order.
     fn switcher_mru(&self) -> bool {
         self.switcher.as_ref().is_some_and(|sw| sw.mru)
     }

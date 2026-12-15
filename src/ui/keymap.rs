@@ -465,21 +465,25 @@ fn shipped_bindings() -> Vec<(&'static str, &'static str)> {
         ("ResizePaneDown", ""),
         ("SwapPaneNext", ""),
         ("SwapPanePrev", ""),
-        // Ctrl+Tab opens the most-recently-used switcher (a quick tap lands
-        // on the tab you were just in); these step to the neighbouring tab
-        // in strip order with no popup (#867). ⌘⇧] / ⌘⇧[ is iTerm2's and
-        // Safari's chord. Off macOS Ctrl+Shift+] is FocusNextPane, so they
-        // take Ctrl+PgDn / Ctrl+PgUp, the chord GNOME Terminal, xfce4-terminal
-        // and every browser use for the same thing.
-        ("NextTab", "ctrl-tab"),
-        ("PrevTab", "ctrl-shift-tab"),
+        // Two ways to move between tabs. NextTab / PrevTab hold to browse the
+        // most-recently-used switcher and release to pick (a quick tap lands
+        // on the tab you were just in); SelectNextTab / SelectPrevTab step to
+        // the neighbouring tab in strip order with no popup (#867). Off
+        // macOS, Ctrl+Tab / Ctrl+Shift+Tab are the neighbour step — the chord
+        // every browser and Windows Terminal use — and the switcher takes
+        // Ctrl+PgDn / Ctrl+PgUp, GNOME Terminal's and the browsers' chord for
+        // it. (Ctrl+Shift+] is FocusNextPane off macOS, so the step can't
+        // borrow it.) macOS keeps ⌃⇥ for the switcher; ⌘⇧] / ⌘⇧[ is iTerm2's
+        // and Safari's neighbour step.
+        ("NextTab", per_platform("ctrl-tab", "ctrl-pagedown")),
+        ("PrevTab", per_platform("ctrl-shift-tab", "ctrl-pageup")),
         (
             "SelectNextTab",
-            per_platform("secondary-shift-]", "ctrl-pagedown"),
+            per_platform("secondary-shift-]", "ctrl-tab"),
         ),
         (
             "SelectPrevTab",
-            per_platform("secondary-shift-[", "ctrl-pageup"),
+            per_platform("secondary-shift-[", "ctrl-shift-tab"),
         ),
         // Reordering, not switching: bound by the user who wants it (the
         // palette and the Keybindings page both carry these), like the pane
@@ -2741,13 +2745,15 @@ mod gpui_tests {
                 cx,
                 r#"{"keybindings": {"NextTab": "ctrl-alt-]", "PrevTab": "ctrl-alt-["}}"#,
             );
+            let next_default = per_platform("ctrl-tab", "ctrl-pagedown");
+            let prev_default = per_platform("ctrl-shift-tab", "ctrl-pageup");
             assert_eq!(
-                fired(cx, "ctrl-tab").first(),
+                fired(cx, next_default).first(),
                 Some(&NextTab::name_for_type()),
                 "the default chord survives a chord added beside it"
             );
             assert_eq!(
-                fired(cx, "ctrl-shift-tab").first(),
+                fired(cx, prev_default).first(),
                 Some(&PrevTab::name_for_type())
             );
             assert_eq!(
@@ -2761,7 +2767,7 @@ mod gpui_tests {
             );
             // The palette hint and the menus still name the chord the app
             // ships with.
-            assert_eq!(effective_key("NextTab", cx).as_deref(), Some("ctrl-tab"));
+            assert_eq!(effective_key("NextTab", cx).as_deref(), Some(next_default));
         });
     }
 
@@ -2772,7 +2778,7 @@ mod gpui_tests {
             // `"AlternatePaste": ""` — and what Settings used to write for an
             // action that lost its chord. It has to keep meaning "no key".
             running_on_json(cx, r#"{"keybindings": {"NextTab": ""}}"#);
-            assert!(fired(cx, "ctrl-tab").is_empty());
+            assert!(fired(cx, per_platform("ctrl-tab", "ctrl-pagedown")).is_empty());
             assert_eq!(effective_key("NextTab", cx), None);
         });
     }
@@ -2786,7 +2792,7 @@ mod gpui_tests {
                 r#"{"keybindings": {"NextTab": ["ctrl-alt-]", "ctrl-alt-n"]}}"#,
             );
             assert!(
-                fired(cx, "ctrl-tab").is_empty(),
+                fired(cx, per_platform("ctrl-tab", "ctrl-pagedown")).is_empty(),
                 "a list replaces the default rather than joining it"
             );
             for chord in ["ctrl-alt-]", "ctrl-alt-n"] {
@@ -2803,7 +2809,7 @@ mod gpui_tests {
     fn an_empty_list_unbinds_the_action(cx: &mut TestAppContext) {
         cx.update(|cx| {
             running_on_json(cx, r#"{"keybindings": {"NextTab": []}}"#);
-            assert!(fired(cx, "ctrl-tab").is_empty());
+            assert!(fired(cx, per_platform("ctrl-tab", "ctrl-pagedown")).is_empty());
             assert_eq!(effective_key("NextTab", cx), None);
         });
     }
@@ -2904,7 +2910,7 @@ mod gpui_tests {
                     "keybindings": {"SelectNextTab": "ctrl-alt-]", "SplitRight": ["ctrl-alt-d"]}}"#,
             );
             // The preset is a scheme, and it still replaces the default chord.
-            assert!(fired(cx, per_platform("secondary-shift-]", "ctrl-pagedown")).is_empty());
+            assert!(fired(cx, per_platform("secondary-shift-]", "ctrl-tab")).is_empty());
             // A chord added on top of it is added to the preset's chord.
             assert_eq!(
                 fired(cx, "ctrl-b n").first(),
@@ -2914,9 +2920,10 @@ mod gpui_tests {
                 fired(cx, "ctrl-alt-]").first(),
                 Some(&SelectNextTab::name_for_type())
             );
-            // The MRU switcher the preset no longer takes over keeps Ctrl+Tab.
+            // The switcher the preset no longer takes over keeps its default
+            // chord: Ctrl+Tab on macOS, Ctrl+PgDn everywhere else.
             assert_eq!(
-                fired(cx, "ctrl-tab").first(),
+                fired(cx, per_platform("ctrl-tab", "ctrl-pagedown")).first(),
                 Some(&NextTab::name_for_type())
             );
             // A list replaces the preset's chord the way it replaces a default.
@@ -2932,8 +2939,10 @@ mod gpui_tests {
     fn a_chord_the_user_adds_wins_over_a_default_already_on_it(cx: &mut TestAppContext) {
         use gpui::Action as _;
         cx.update(|cx| {
-            // `ctrl-tab` is `NextTab`'s default, and `NewTab` sits above it in the
-            // table. The keymap resolves a tie to the binding added last, so a
+            // `ctrl-tab` ships as a tab action's default on every platform
+            // (the switcher's on macOS, the neighbour step's elsewhere), and
+            // `NewTab` sits above it in the table. The keymap resolves a tie
+            // to the binding added last, so a
             // user chord laid down in table order lost to the default whenever
             // its action happened to come first — the line in config.json was
             // read and did nothing.

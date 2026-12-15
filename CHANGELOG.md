@@ -212,6 +212,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Ctrl+Tab switches tabs.** On Windows and Linux, Ctrl+Tab /
+  Ctrl+Shift+Tab now step to the next / previous tab, the chord every
+  browser and Windows Terminal use for it. The recent-tabs switcher (hold to
+  browse, release to pick) moves to Ctrl+PgDn / Ctrl+PgUp on those platforms.
+  macOS keeps its chords as they were.
+
 - **The app is named 7shell, consistently.** Docs, the changelog, in-app copy
   and every user-facing string now say 7shell in one voice. The pre-rename
   `tty7` spellings stay only where they are load-bearing: the legacy config
