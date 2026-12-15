@@ -19,9 +19,10 @@ use super::right_panel::{META, META_MONO, TEXT};
 /// column reads as one.
 const SHEET_W: f32 = 440.;
 
-/// How long a banner with nothing to answer stays on screen. It floats over
-/// the terminal and takes itself down; Dismiss remains for anyone who wants
-/// it gone sooner.
+/// How long a banner with nothing to answer may stay on screen. The batch
+/// normally leaves the moment its handshake lands — connected, or turned
+/// down — so this cap only shows on a handshake that stalls. The card
+/// carries no Dismiss of its own, so nothing about it asks for a click.
 const BANNER_LINGER: std::time::Duration = std::time::Duration::from_secs(10);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -295,6 +296,10 @@ pub(crate) struct SshPromptState {
     /// for and only acts when it still matches, so a timer from one batch
     /// never wipes a batch collected after it.
     banners_gen: u64,
+    /// The pane whose handshake collected the batch now on the stack, so a
+    /// handshake settling somewhere else never takes someone else's notice
+    /// down.
+    banners_pane: Option<u64>,
     inputs: Vec<Entity<InputState>>,
     remember: bool,
     phase: Option<SshPhase>,
@@ -311,6 +316,7 @@ impl SshPromptState {
             model: None,
             banners: Vec::new(),
             banners_gen: 0,
+            banners_pane: None,
             inputs: Vec::new(),
             remember: false,
             phase: None,
@@ -332,6 +338,7 @@ impl SshPromptState {
         // is collecting.
         self.banners.clear();
         self.banners_gen += 1;
+        self.banners_pane = None;
         self.inputs.clear();
         self.remember = false;
         self._subs.clear();
@@ -387,6 +394,7 @@ impl Tty7App {
             // for the batch before it, so the bump retires that timer; the
             // stack below gets a fresh one covering all of it.
             self.ssh_prompt.banners_gen += 1;
+            self.ssh_prompt.banners_pane = Some(pane_id);
         }
         self.ssh_prompt.banners.extend(banners);
         if phase.is_some() {
@@ -452,6 +460,34 @@ impl Tty7App {
             .ok();
         })
         .detach();
+    }
+
+    /// A banner-only batch dresses the handshake that carried it. Once that
+    /// handshake has an outcome — in, or turned down — the notice has said
+    /// everything it will, and holding the card for the rest of the linger
+    /// reads as one more dialog waiting out a click, which is exactly what
+    /// the person at the keyboard kept dismissing by hand. A sheet keeps its
+    /// banners: they leave when the answer goes.
+    pub(crate) fn on_ssh_phase_changed(
+        &mut self,
+        view: Entity<TerminalView>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.ssh_prompt.model.is_some() || self.ssh_prompt.banners.is_empty() {
+            return;
+        }
+        if self.ssh_prompt.banners_pane != Some(view.read(cx).pane_id) {
+            return;
+        }
+        if !matches!(
+            view.read(cx).terminal.ssh_phase(),
+            Some(SshPhase::Connected) | Some(SshPhase::Failed { .. })
+        ) {
+            return;
+        }
+        self.ssh_prompt.banners.clear();
+        self.ssh_prompt.banners_gen += 1;
+        cx.notify();
     }
 
     /// Put the keyboard on the sheet just raised: its first field, or the
@@ -711,6 +747,13 @@ impl Tty7App {
     }
 
     fn render_ssh_banner(&self, ix: usize, text: &str, cx: &mut Context<Self>) -> AnyElement {
+        // A banner above a sheet keeps its Dismiss — the user is already
+        // answering something, and the notice may outlive their patience. A
+        // banner with nothing to answer is a notice, not a dialog: it leaves
+        // when its handshake settles (or the linger cap fires), and a
+        // Dismiss on it only invited the very click the card was reworked to
+        // make unnecessary.
+        let modal = self.ssh_prompt.model.is_some();
         h_flex()
             .occlude()
             .w(px(SHEET_W))
@@ -729,15 +772,17 @@ impl Tty7App {
                     .text_size(rems(TEXT))
                     .child(text.to_string()),
             )
-            .child(dialog::button(
-                ("ssh-banner-dismiss", ix),
-                t(L10nKey::Dismiss),
-                Tone::Secondary,
-                true,
-                dialog::popover_rungs(cx),
-                cx,
-                cx.listener(move |this, _, _w, cx| this.dismiss_ssh_banner(ix, cx)),
-            ))
+            .when(modal, |panel| {
+                panel.child(dialog::button(
+                    ("ssh-banner-dismiss", ix),
+                    t(L10nKey::Dismiss),
+                    Tone::Secondary,
+                    true,
+                    dialog::popover_rungs(cx),
+                    cx,
+                    cx.listener(move |this, _, _w, cx| this.dismiss_ssh_banner(ix, cx)),
+                ))
+            })
             .into_any_element()
     }
 
@@ -1712,6 +1757,126 @@ mod banner_gpui_tests {
         vcx.background_executor.run_until_parked();
         app.update(&mut vcx, |app, _| {
             assert!(app.ssh_prompt.banners.is_empty())
+        });
+    }
+
+    /// The banner-only card is a notice about the handshake, and the
+    /// handshake landing is its cue to leave. Waiting out the linger clock
+    /// left a card shaped like a dialog sitting over a login that had
+    /// already succeeded — the thing the reporter kept dismissing by hand.
+    #[gpui::test]
+    fn a_settled_handshake_takes_its_banner_home(cx: &mut TestAppContext) {
+        let (app, mut vcx, view) = pane_with_banner(
+            cx,
+            1,
+            vec![AuthPromptKind::Banner {
+                text: "authorized access only".into(),
+            }],
+        );
+        app.update(&mut vcx, |app, _| {
+            assert_eq!(app.ssh_prompt.banners, ["authorized access only"]);
+        });
+        view.update(cx, |view, _| {
+            view.terminal.set_ssh_phase_for_test(SshPhase::Connected);
+        });
+        app.update(&mut vcx, |app, cx| {
+            app.on_ssh_phase_changed(view.clone(), cx);
+        });
+        app.update(&mut vcx, |app, _| {
+            assert!(
+                app.ssh_prompt.banners.is_empty(),
+                "a settled handshake needs no banner"
+            );
+        });
+    }
+
+    /// A phase still mid-handshake is no cue at all: Connecting and
+    /// Authenticating keep the notice up, and so does no phase at all.
+    #[gpui::test]
+    fn an_unsettled_phase_leaves_the_banner_up(cx: &mut TestAppContext) {
+        let (app, mut vcx, view) = pane_with_banner(
+            cx,
+            1,
+            vec![AuthPromptKind::Banner {
+                text: "authorized access only".into(),
+            }],
+        );
+        view.update(cx, |view, _| {
+            view.terminal
+                .set_ssh_phase_for_test(SshPhase::Authenticating);
+        });
+        app.update(&mut vcx, |app, cx| {
+            app.on_ssh_phase_changed(view.clone(), cx);
+            assert_eq!(
+                app.ssh_prompt.banners,
+                ["authorized access only"],
+                "authenticating is not an outcome"
+            );
+        });
+    }
+
+    /// The batch belongs to the pane whose handshake collected it: another
+    /// pane's connection landing must not take someone else's notice down.
+    #[gpui::test]
+    fn another_panes_settling_keeps_the_banner(cx: &mut TestAppContext) {
+        let (app, mut vcx, view) = pane_with_banner(
+            cx,
+            1,
+            vec![AuthPromptKind::Banner {
+                text: "authorized access only".into(),
+            }],
+        );
+        let stranger = app.update_in(&mut vcx, |_app, window, cx| {
+            let (stranger, _stream) = quiet_test_pane(9, window, cx);
+            stranger.update(cx, |view, _| {
+                view.terminal.set_ssh_phase_for_test(SshPhase::Connected);
+            });
+            stranger
+        });
+        app.update(&mut vcx, |app, cx| {
+            app.on_ssh_phase_changed(stranger.clone(), cx);
+        });
+        app.update(&mut vcx, |app, _| {
+            assert_eq!(
+                app.ssh_prompt.banners,
+                ["authorized access only"],
+                "another pane's handshake is none of this batch's business"
+            );
+        });
+        // The pane that owns the batch still takes it home.
+        view.update(cx, |view, _| {
+            view.terminal.set_ssh_phase_for_test(SshPhase::Connected);
+        });
+        app.update(&mut vcx, |app, cx| {
+            app.on_ssh_phase_changed(view.clone(), cx);
+            assert!(app.ssh_prompt.banners.is_empty());
+        });
+    }
+
+    /// A banner riding a sheet belongs to the sheet: even a settled phase
+    /// leaves it for the answer to take, since the sheet's flow owns both.
+    #[gpui::test]
+    fn a_settled_phase_leaves_a_sheets_banner_alone(cx: &mut TestAppContext) {
+        let (app, mut vcx, view) = pane_with_banner(
+            cx,
+            1,
+            vec![
+                AuthPromptKind::Banner {
+                    text: "legal notice".into(),
+                },
+                AuthPromptKind::Password {
+                    user: "deploy".into(),
+                    host: "box".into(),
+                },
+            ],
+        );
+        view.update(cx, |view, _| {
+            view.terminal.set_ssh_phase_for_test(SshPhase::Connected);
+        });
+        app.update(&mut vcx, |app, cx| {
+            app.on_ssh_phase_changed(view.clone(), cx);
+            assert!(app.ssh_prompt.model.is_some());
+            assert_eq!(app.ssh_prompt.banners, ["legal notice"]);
         });
     }
 }

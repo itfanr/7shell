@@ -72,7 +72,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the first match. The folder it was found under becomes an extra root for that
   pane, so the agent's later paths underline without a search.
 
-- **The CLI resize e2e no longer fails on a correct capture** -
+- **The server-notice card leaves as soon as its connection settles** — A
+  banner some hosts send at connect (a legal notice, a use policy) used to
+  stay on screen for the rest of its linger even after the login had
+  already succeeded, sitting there like one more dialog to dismiss. The
+  card now goes the moment the handshake lands, connected or failed, and a
+  banner with nothing to answer carries no Dismiss button at all — there is
+  nothing on it to click. A banner riding a password or host-key sheet
+  still leaves with that sheet's answer.
+
+- **The CLI resize e2e no longer fails on a correct capture** —
   `capture_still_answers_after_a_resize` now allows for the mode restore that
   the default `capture` form puts ahead of the newest segment. When the shell
   repainted after a resize, that restore (`?1004h` from ConPTY, `?2004h` from

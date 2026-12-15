@@ -178,6 +178,13 @@ pub struct AuthPromptReady;
 
 impl gpui::EventEmitter<AuthPromptReady> for TerminalView {}
 
+/// The pane's SSH handshake moved on — connecting, authenticating, connected,
+/// or failed. The auth sheet listens for the settled phases: a banner-only
+/// batch has said all it will once its handshake has an outcome.
+pub struct SshPhaseChanged;
+
+impl gpui::EventEmitter<SshPhaseChanged> for TerminalView {}
+
 /// A file link the user clicked, on its way to whoever can show it. The
 /// terminal resolves the path — it is the only thing that knows the pane's
 /// directory and host — and the app opens it, because the editor and the file
@@ -476,6 +483,9 @@ pub struct TerminalView {
     /// silence, and only one of them is normal (#585). Dismissed by the next
     /// keystroke, like the integration notice.
     remote_completion_notice: Option<String>,
+    /// The last phase this pane reported, so [`SshPhaseChanged`] fires when
+    /// the handshake moves rather than on every output wakeup.
+    notified_ssh_phase: Option<crate::daemon::protocol::SshPhase>,
     completion_generation: u64,
     editor_handoff: Option<u64>,
     editor_handoff_interrupt_seq: Option<u64>,
@@ -1876,6 +1886,7 @@ impl TerminalView {
             editor_handoff_interrupt_seq: None,
             remote_completion_inflight: false,
             remote_completion_notice: None,
+            notified_ssh_phase: None,
             reverse_search: None,
             integration_notice: None,
             integration_notice_shown: false,
@@ -2199,6 +2210,11 @@ impl TerminalView {
         self.terminal.poll_exited();
         self.sync_typeahead_owner();
         self.poll_remote_clipboard_write(cx);
+        let phase = self.terminal.ssh_phase();
+        if phase != self.notified_ssh_phase {
+            self.notified_ssh_phase = phase.clone();
+            cx.emit(SshPhaseChanged);
+        }
         if self.terminal.has_pending_auth() {
             cx.emit(AuthPromptReady);
         }
@@ -10310,6 +10326,76 @@ mod gpui_tests {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
         panic!("the alternate-screen switch never reached the grid");
+    }
+
+    /// A phase frame out of the daemon reaches the window as `SshPhaseChanged`
+    /// — the road the auth sheet's settle-clear rides. The app-side half of
+    /// that contract is pinned in `ssh_prompt.rs`; this pins the road to it:
+    /// a move fires the event, a repeat of the same phase fires nothing.
+    #[gpui::test]
+    fn a_phase_frame_reaches_the_window_as_ssh_phase_changed(cx: &mut TestAppContext) {
+        let (window, view, mut daemon) = rooted_harness(cx);
+        let seen = std::rc::Rc::new(std::cell::Cell::new(0usize));
+        let count = seen.clone();
+        window
+            .update(cx, |_, window, cx| {
+                cx.subscribe_in(
+                    &view,
+                    window,
+                    move |_, _, _: &super::SshPhaseChanged, _, _| {
+                        count.set(count.get() + 1);
+                    },
+                )
+            })
+            .unwrap()
+            .detach();
+
+        let announce = |phase, daemon: &mut Stream| {
+            DaemonMsg::SshStatus { phase }.encode(daemon).unwrap();
+        };
+        announce(crate::daemon::protocol::SshPhase::Connected, &mut daemon);
+        for _ in 0..200 {
+            cx.run_until_parked();
+            if seen.get() > 0 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert_eq!(seen.get(), 1, "the settled phase reached the window");
+
+        announce(
+            crate::daemon::protocol::SshPhase::Authenticating,
+            &mut daemon,
+        );
+        for _ in 0..200 {
+            cx.run_until_parked();
+            if seen.get() > 1 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert_eq!(
+            seen.get(),
+            2,
+            "a phase move announces itself; a quiet handshake does not"
+        );
+
+        // A frame carrying the phase the view already knows fires nothing.
+        announce(
+            crate::daemon::protocol::SshPhase::Authenticating,
+            &mut daemon,
+        );
+        cx.run_until_parked();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        cx.run_until_parked();
+        assert_eq!(seen.get(), 2, "the same phase twice is one event");
+
+        view.update(cx, |view, _| {
+            assert_eq!(
+                view.terminal.ssh_phase(),
+                Some(crate::daemon::protocol::SshPhase::Authenticating)
+            );
+        });
     }
 
     /// A 1x1 red placement anchored at an absolute scrollback row, built the way

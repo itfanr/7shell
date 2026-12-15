@@ -8688,6 +8688,14 @@ fn build_terminal_view(
         },
     )
     .detach();
+    cx.subscribe_in(
+        &view,
+        window,
+        |app, view, _: &crate::terminal::view::SshPhaseChanged, _window, cx| {
+            app.on_ssh_phase_changed(view.clone(), cx);
+        },
+    )
+    .detach();
     watch_open_file_requests(&view, window, cx);
     let handle = view.read(cx).focus_handle.clone();
     watch_pane_focus(&handle, view.entity_id(), window, cx);
@@ -8804,6 +8812,14 @@ pub(crate) fn new_terminal_native(
         window,
         |app, view, _: &crate::terminal::view::AuthPromptReady, window, cx| {
             app.on_auth_prompt_ready(view.clone(), window, cx);
+        },
+    )
+    .detach();
+    cx.subscribe_in(
+        &view,
+        window,
+        |app, view, _: &crate::terminal::view::SshPhaseChanged, _window, cx| {
+            app.on_ssh_phase_changed(view.clone(), cx);
         },
     )
     .detach();
