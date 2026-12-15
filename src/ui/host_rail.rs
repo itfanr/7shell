@@ -122,7 +122,7 @@ impl Tty7App {
                     this.connect_ssh_profile(id, window, cx);
                 }
             }))
-            .context_menu(move |menu, _window, cx| Self::host_row_menu(menu, id, &app))
+            .context_menu(move |menu, _window, _cx| Self::host_row_menu(menu, id, &app))
             .child(
                 v_flex()
                     .min_w_0()

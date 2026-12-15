@@ -10,7 +10,7 @@ use gpui_component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenuItem
 use gpui_component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex, v_flex};
 
 use tty7_core::core::machine::TabId;
-use tty7_core::core::session::{RemoteTarget, WorkspaceId};
+use tty7_core::core::session::WorkspaceId;
 
 use crate::core::actions::{SwitcherAcross, SwitcherAcrossBack};
 use crate::core::session::WorkspaceStore;
@@ -2083,23 +2083,6 @@ impl RowRef {
     }
 }
 
-/// What a host row offering the form says, or `None` for a machine that has no
-/// SSH host behind it at all — a WSL distro is configured nowhere this form
-/// could edit.
-///
-/// Shared with the tab menu, which offers the same row for the connection a tab
-/// is on (#438), so the two surfaces cannot drift on which machines are
-/// editable or on what the row is called.
-pub(crate) fn host_form_label(target: &RemoteTarget) -> Option<&'static str> {
-    match target {
-        RemoteTarget::Profile { .. } => Some(t(L10nKey::SwitcherEditHost)),
-        RemoteTarget::Alias { .. } | RemoteTarget::Direct { .. } => {
-            Some(t(L10nKey::SwitcherSaveAsHost))
-        }
-        RemoteTarget::Wsl { .. } => None,
-    }
-}
-
 fn row_menu(
     menu: gpui_component::menu::PopupMenu,
     row: &RowRef,
@@ -2253,39 +2236,6 @@ mod tests {
             name.size.width > px(40.),
             "the name collapsed to {:?}",
             name.size.width
-        );
-    }
-
-    /// A wrong hostname or a stale password used to be fixable only by
-    /// finding the same machine again in Settings (#438). The machine is on
-    /// screen here, so its host row is too — worded for what the row can
-    /// actually do, since a machine reached by address has no profile to open.
-    #[test]
-    fn every_ssh_machine_offers_its_host_form_and_nothing_else_does() {
-        crate::ui::i18n::set_locale("en");
-        assert_eq!(
-            host_form_label(&RemoteTarget::Profile {
-                id: uuid::Uuid::new_v4()
-            }),
-            Some("Edit Host…")
-        );
-        assert_eq!(
-            host_form_label(&RemoteTarget::Alias {
-                alias: "prod".into()
-            }),
-            Some("Save as SSH Host…"),
-            "an alias lives in ~/.ssh/config, which this form does not write"
-        );
-        assert_eq!(
-            host_form_label(&RemoteTarget::direct("me", "10.0.0.5", 22)),
-            Some("Save as SSH Host…")
-        );
-        assert_eq!(
-            host_form_label(&RemoteTarget::Wsl {
-                distro: "Ubuntu".into()
-            }),
-            None,
-            "a WSL distro is configured nowhere this form could reach"
         );
     }
 

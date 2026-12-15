@@ -1205,6 +1205,7 @@ impl Tty7App {
         let option_as_alt = cfg.macos_option_as_alt;
         let smart_select = cfg.smart_select;
         let copy_on_select = cfg.copy_on_select;
+        let right_click_paste = cfg.right_click_paste;
         let clip_trim = cfg.clipboard_trim_trailing_spaces;
 
         let focus = self.settings_switch(
@@ -1231,6 +1232,12 @@ impl Tty7App {
             copy_on_select,
             cx,
             |this, on, _, cx| this.set_copy_on_select(on, cx),
+        );
+        let rclick_paste = self.settings_switch(
+            "term-right-click-paste",
+            right_click_paste,
+            cx,
+            |this, on, _, cx| this.set_right_click_paste(on, cx),
         );
         let trim = self.settings_switch("term-clip-trim", clip_trim, cx, |this, on, _, cx| {
             this.set_clipboard_trim(on, cx)
@@ -1334,6 +1341,12 @@ impl Tty7App {
                         t(L10nKey::SettingsCopyOnSelect),
                         t(L10nKey::SettingsCopyOnSelectDesc),
                         copy,
+                        cx,
+                    ),
+                    self.settings_row(
+                        t(L10nKey::SettingsRightClickPaste),
+                        t(L10nKey::SettingsRightClickPasteDesc),
+                        rclick_paste,
                         cx,
                     ),
                     self.settings_row(

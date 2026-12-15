@@ -490,6 +490,10 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
                 "Выделение мышью сразу копирует текст в буфер обмена. Ctrl+Shift+C не требуется."
             }
         }
+        L10nKey::SettingsRightClickPaste => "Вставка правой кнопкой",
+        L10nKey::SettingsRightClickPasteDesc => {
+            "Правый клик вставляет из буфера обмена в терминал вместо открытия меню; Shift+правый клик по-прежнему открывает меню."
+        }
         L10nKey::SettingsTrimTrailingSpaces => "Убирать пробелы в конце строк",
         L10nKey::SettingsTrimTrailingSpacesDesc => {
             "Убирать конечные пробелы из каждой копируемой строки."
@@ -694,6 +698,9 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsSearchBoldFontKeywords => "шрифт начертание жирность typeface weight",
         L10nKey::SettingsSearchCopyOnSelectKeywords => {
             "буфер обмена выделение мышь clipboard selection yank mouse"
+        }
+        L10nKey::SettingsSearchRightClickPasteKeywords => {
+            "правый клик вставить буфер обмена меню paste right click clipboard"
         }
         L10nKey::SettingsSearchCursorBlinkKeywords => "курсор мигание caret blinking flash",
         L10nKey::SettingsSearchCursorShapeKeywords => {
@@ -1233,8 +1240,6 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::RemoteInstallShaLabel => "SHA-256",
         L10nKey::SwitcherThisWindow => "Это окно",
         L10nKey::SwitcherOpen => "Открыть",
-        L10nKey::SwitcherEditHost => "Изменить хост…",
-        L10nKey::SwitcherSaveAsHost => "Сохранить как SSH-хост…",
         L10nKey::SshSaveDroppedJumpHost => {
             "Промежуточный хост не сохранён. Сохранённый хост подключается через другой сохранённый хост."
         }

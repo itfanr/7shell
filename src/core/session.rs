@@ -1,6 +1,5 @@
 pub use tty7_core::core::session::{
-    RemoteTarget, Session, SessionAxis, SessionPane, SessionTab, WindowView, WindowViews,
-    WorkspaceId,
+    Session, SessionAxis, SessionPane, SessionTab, WindowView, WindowViews, WorkspaceId,
 };
 pub use tty7_core::host::HostId;
 

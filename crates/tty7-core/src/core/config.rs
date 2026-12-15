@@ -354,6 +354,11 @@ pub struct Config {
     #[serde(default)]
     pub copy_join_wrapped: bool,
     pub copy_on_select: bool,
+    /// Right-click in a terminal pastes from the clipboard instead of
+    /// opening the pane menu — the select-copies, right-click-pastes loop
+    /// the classic consoles run on. Shift+right-click still opens the menu.
+    #[serde(default)]
+    pub right_click_paste: bool,
     /// Optional HTTP/SOCKS proxy for 7shell's *own* update checks and release
     /// downloads, and (HTTP only) the mobile gateway's relay; when set it is
     /// tried before the system proxy and the environment.
@@ -788,6 +793,7 @@ impl Default for Config {
             clipboard_trim_trailing_spaces: false,
             copy_join_wrapped: false,
             copy_on_select: false,
+            right_click_paste: false,
             http_proxy: None,
             smart_select: true,
             word_separators: default_word_separators(),

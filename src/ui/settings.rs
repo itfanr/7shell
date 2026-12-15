@@ -543,6 +543,11 @@ fn settings_search_entries() -> &'static [SearchEntry] {
         },
         SearchEntry {
             section: KeyboardMouse,
+            title: SettingsRightClickPaste,
+            keywords: SettingsSearchRightClickPasteKeywords,
+        },
+        SearchEntry {
+            section: KeyboardMouse,
             title: SettingsTrimTrailingSpaces,
             keywords: SettingsSearchTrimTrailingSpacesKeywords,
         },
@@ -718,6 +723,7 @@ impl SearchEntry {
             L10nKey::SettingsTrimTrailingSpaces => "clipboard_trim_trailing_spaces",
             L10nKey::SettingsCopyJoinWrapped => "copy_join_wrapped",
             L10nKey::SettingsCopyOnSelect => "copy_on_select",
+            L10nKey::SettingsRightClickPaste => "right_click_paste",
             L10nKey::SettingsSmartSelection => "smart_select",
             L10nKey::SettingsPromptEditor => "prompt_editor",
             L10nKey::SettingsTabCompletion => "tab_completion",
@@ -805,6 +811,7 @@ impl SearchEntry {
             L10nKey::SettingsOptionAsMeta => t(L10nKey::SettingsOptionAsMetaDesc),
             L10nKey::SettingsSmartSelection => t(L10nKey::SettingsSmartSelectionDesc),
             L10nKey::SettingsCopyOnSelect => t(L10nKey::SettingsCopyOnSelectDesc),
+            L10nKey::SettingsRightClickPaste => t(L10nKey::SettingsRightClickPasteDesc),
             L10nKey::SettingsTrimTrailingSpaces => t(L10nKey::SettingsTrimTrailingSpacesDesc),
             L10nKey::SettingsCopyJoinWrapped => t(L10nKey::SettingsCopyJoinWrappedDesc),
             L10nKey::SettingsVerifyHostKeys => t(L10nKey::SettingsVerifyHostKeysDesc),
@@ -901,6 +908,7 @@ impl SearchEntry {
             }
             L10nKey::SettingsCopyJoinWrapped => cfg.copy_join_wrapped != defaults.copy_join_wrapped,
             L10nKey::SettingsCopyOnSelect => cfg.copy_on_select != defaults.copy_on_select,
+            L10nKey::SettingsRightClickPaste => cfg.right_click_paste != defaults.right_click_paste,
             L10nKey::SettingsSmartSelection => cfg.smart_select != defaults.smart_select,
             L10nKey::SettingsPromptEditor => cfg.prompt_editor != defaults.prompt_editor,
             L10nKey::SettingsTabCompletion => cfg.tab_completion != defaults.tab_completion,

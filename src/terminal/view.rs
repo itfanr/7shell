@@ -7196,9 +7196,19 @@ impl Render for TerminalView {
             // once the whole mouse dispatch has unwound.
             .on_mouse_down(
                 MouseButton::Right,
-                cx.listener(|this, ev: &MouseDownEvent, _window, _cx| {
-                    this.context_menu_allowed =
-                        should_show_context_menu(this.mouse_mode(), ev.modifiers.shift);
+                cx.listener(|this, ev: &MouseDownEvent, _window, cx| {
+                    let shift = ev.modifiers.shift;
+                    if right_click_pastes(
+                        cx.global::<Config>().right_click_paste,
+                        this.mouse_mode(),
+                        shift,
+                    ) {
+                        this.context_menu_allowed = false;
+                        this.paste_from_clipboard(cx);
+                    } else {
+                        this.context_menu_allowed =
+                            should_show_context_menu(this.mouse_mode(), shift);
+                    }
                 }),
             )
             .drag_over::<ExternalPaths>(|s, _, _, cx| s.bg(cx.theme().drag_border.opacity(0.12)))
@@ -7598,6 +7608,14 @@ enum SelectEndCopy {
 /// click must never feed both consumers.
 pub(super) fn should_show_context_menu(mouse_mode: bool, shift: bool) -> bool {
     !mouse_mode || shift
+}
+
+/// Whether a right-click pastes instead of opening the menu: the setting asks
+/// for it, no full-screen program is reporting the mouse (its clicks belong to
+/// it), and Shift is not held — Shift stays the way back to the menu, the same
+/// escape hatch `should_show_context_menu` keeps.
+fn right_click_pastes(paste_setting: bool, mouse_mode: bool, shift: bool) -> bool {
+    paste_setting && !mouse_mode && !shift
 }
 
 fn select_end_copy(enabled: bool, grid: bool, editor: bool) -> SelectEndCopy {
@@ -8269,8 +8287,8 @@ mod tests {
         expand_file_command_template, fallback_chain, fig_icon_emoji, fig_icon_glyph,
         focus_report_bytes, highlight_runs, input_cells, input_char_positions,
         input_overflow_shift, input_overlay_rows, input_start, menu_layout, paste_bytes,
-        select_end_copy, should_show_context_menu, smooth_scroll_step, submit_bytes,
-        trim_trailing_spaces, wheel_route, wrapped_click_index,
+        right_click_pastes, select_end_copy, should_show_context_menu, smooth_scroll_step,
+        submit_bytes, trim_trailing_spaces, wheel_route, wrapped_click_index,
     };
     use super::{declare_zoomed, is_zoomed, zoom_menu_label};
     use alacritty_terminal::term::TermMode;
@@ -9096,6 +9114,28 @@ mod tests {
             should_show_context_menu(true, true),
             "Shift is the documented way to reach 7shell's own menu inside a \
              mouse-reporting TUI"
+        );
+    }
+
+    #[test]
+    fn right_click_paste_takes_only_the_plain_right_click() {
+        assert!(
+            right_click_pastes(true, false, false),
+            "with the setting on, the plain right-click pastes"
+        );
+        assert!(
+            !right_click_pastes(true, false, true),
+            "Shift+right-click keeps opening the menu, mirroring \
+             `should_show_context_menu`'s escape hatch"
+        );
+        assert!(
+            !right_click_pastes(true, true, false),
+            "a mouse-reporting application owns the unmodified right-click; \
+             paste must not steal it"
+        );
+        assert!(
+            !right_click_pastes(false, false, false),
+            "with the setting off the menu opens as before"
         );
     }
 

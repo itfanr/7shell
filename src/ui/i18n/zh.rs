@@ -407,6 +407,10 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
                 "用鼠标选中文本时立即复制到剪贴板，无需按 Ctrl+Shift+C。"
             }
         }
+        L10nKey::SettingsRightClickPaste => "右键粘贴",
+        L10nKey::SettingsRightClickPasteDesc => {
+            "在终端里点右键直接粘贴剪贴板内容，不再弹出菜单；Shift+右键仍会打开菜单。"
+        }
         L10nKey::SettingsTrimTrailingSpaces => "复制时去除末尾空格",
         L10nKey::SettingsTrimTrailingSpacesDesc => "去除每行复制文本末尾的空白。",
         L10nKey::SettingsKeyboard => "键盘",
@@ -573,6 +577,9 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsSearchBoldFontKeywords => "粗体 字体粗细 字重 bold font weight typeface",
         L10nKey::SettingsSearchCopyOnSelectKeywords => {
             "选中即复制 复制 剪贴板 选择 鼠标 copy on select clipboard yank"
+        }
+        L10nKey::SettingsSearchRightClickPasteKeywords => {
+            "右键 粘贴 剪贴板 鼠标 菜单 paste right click clipboard"
         }
         L10nKey::SettingsSearchCursorBlinkKeywords => {
             "光标闪烁 闪烁 光标 blink cursor blinking flash"
@@ -1000,8 +1007,6 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::RemoteInstallShaLabel => "SHA-256",
         L10nKey::SwitcherThisWindow => "当前窗口",
         L10nKey::SwitcherOpen => "已打开",
-        L10nKey::SwitcherEditHost => "编辑主机…",
-        L10nKey::SwitcherSaveAsHost => "保存为 SSH 主机…",
         L10nKey::SshSaveDroppedJumpHost => "未导入跳板机设置：跳板机必须是另一个已保存的主机。",
         L10nKey::SwitcherOpenInNewWindow => "在新窗口中打开",
         L10nKey::SwitcherRename => "重命名…",

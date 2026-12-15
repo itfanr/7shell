@@ -470,6 +470,10 @@ pub fn translate_en(key: L10nKey) -> &'static str {
                 "Selecting text with the mouse copies it to the clipboard right away, no Ctrl+Shift+C needed."
             }
         }
+        L10nKey::SettingsRightClickPaste => "Paste on right-click",
+        L10nKey::SettingsRightClickPasteDesc => {
+            "Right-click pastes from the clipboard into the terminal instead of opening the menu; Shift+right-click still opens the menu."
+        }
         L10nKey::SettingsTrimTrailingSpaces => "Trim trailing spaces on copy",
         L10nKey::SettingsTrimTrailingSpacesDesc => {
             "Strip trailing whitespace from each copied line."
@@ -657,6 +661,9 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         }
         L10nKey::SettingsSearchBoldFontKeywords => "typeface weight",
         L10nKey::SettingsSearchCopyOnSelectKeywords => "clipboard selection yank mouse",
+        L10nKey::SettingsSearchRightClickPasteKeywords => {
+            "right-click paste clipboard menu mouse rightclick"
+        }
         L10nKey::SettingsSearchCursorBlinkKeywords => "caret blinking flash",
         L10nKey::SettingsSearchCursorShapeKeywords => "caret block bar underline beam",
         L10nKey::SettingsSearchPromptCursorShapeKeywords => {
@@ -1083,8 +1090,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         // sessions on the way through.
         L10nKey::SwitcherThisWindow => "This window",
         L10nKey::SwitcherOpen => "Open",
-        L10nKey::SwitcherEditHost => "Edit Host…",
-        L10nKey::SwitcherSaveAsHost => "Save as SSH Host…",
         L10nKey::SshSaveDroppedJumpHost => {
             "The jump host was left out — a saved host reaches its jump through another saved host."
         }

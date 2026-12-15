@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Right-click in a terminal can paste instead of opening the menu** — A new
+  `right_click_paste` switch under Settings → Keyboard & Mouse → Selection &
+  clipboard turns the plain right-click into paste-from-clipboard, completing
+  the select-copies, right-click-pastes loop the classic consoles run on.
+  Shift+right-click still opens the pane menu, and a full-screen program that
+  reports the mouse (vim, htop, tmux) keeps its right-clicks either way. Off
+  by default: the menu stays where it was.
+
 - **Right-click a host in the left rail to edit or remove it.** The rail's
   rows carried no actions of their own, so fixing a typo in a saved host or
   clearing one out meant walking to Settings → SSH and finding it there
@@ -237,6 +245,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (#1234).
 
 ### Changed
+
+- **A tab's right-click menu keeps tab actions.** Edit Host, Copy Working
+  Directory, Split Right and Split Down are gone from it — they belong to a
+  pane or a connection, and both still offer them (the pane's own right-click
+  menu, the app menu, the shortcuts and the command palette). The tab menu now
+  carries Duplicate, Rename, Wake/Hibernate and the close family: close the
+  tab, close other tabs, close tabs to the right.
 
 - **A click on a saved host opens it.** The left rail's rows needed a
   double-click; the rail is a list of things to open, so one click now dials

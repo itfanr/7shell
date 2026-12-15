@@ -3288,6 +3288,10 @@ impl Tty7App {
         self.update_config(cx, |cfg| cfg.copy_on_select = on);
     }
 
+    pub(crate) fn set_right_click_paste(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.update_config(cx, |cfg| cfg.right_click_paste = on);
+    }
+
     pub(crate) fn set_smart_select(&mut self, on: bool, cx: &mut Context<Self>) {
         self.update_config(cx, |cfg| cfg.smart_select = on);
     }
@@ -5709,6 +5713,9 @@ impl Tty7App {
                 self.update_config(cx, |c| c.copy_join_wrapped = defaults.copy_join_wrapped)
             }
             L10nKey::SettingsCopyOnSelect => self.set_copy_on_select(defaults.copy_on_select, cx),
+            L10nKey::SettingsRightClickPaste => {
+                self.set_right_click_paste(defaults.right_click_paste, cx)
+            }
             L10nKey::SettingsSmartSelection => self.set_smart_select(defaults.smart_select, cx),
             L10nKey::SettingsPromptEditor => self.set_prompt_editor(defaults.prompt_editor, cx),
             L10nKey::SettingsTabCompletion => self.set_tab_completion(defaults.tab_completion, cx),

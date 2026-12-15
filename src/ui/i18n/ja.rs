@@ -469,6 +469,10 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
                 "マウスでテキストを選択するとすぐにクリップボードへコピーされます。Ctrl+Shift+C は不要です"
             }
         }
+        L10nKey::SettingsRightClickPaste => "右クリックで貼り付け",
+        L10nKey::SettingsRightClickPasteDesc => {
+            "ターミナルでの右クリックがメニューの代わりにクリップボードを貼り付けます。Shift+右クリックでは引き続きメニューが開きます。"
+        }
         L10nKey::SettingsTrimTrailingSpaces => "コピー時に末尾の空白を除去",
         L10nKey::SettingsTrimTrailingSpacesDesc => "コピーした各行の末尾の空白を除去する",
         L10nKey::SettingsKeyboard => "キーボード",
@@ -657,6 +661,9 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         }
         L10nKey::SettingsSearchCopyOnSelectKeywords => {
             "クリップボード 選択 コピー マウス copy on select clipboard selection yank mouse"
+        }
+        L10nKey::SettingsSearchRightClickPasteKeywords => {
+            "右クリック 貼り付け クリップボード メニュー paste right click clipboard"
         }
         L10nKey::SettingsSearchCursorBlinkKeywords => {
             "カーソル 点滅 フラッシュ cursor blink caret blinking flash"
@@ -1112,8 +1119,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::RemoteInstallShaLabel => "SHA-256",
         L10nKey::SwitcherThisWindow => "このウィンドウ",
         L10nKey::SwitcherOpen => "開く",
-        L10nKey::SwitcherEditHost => "ホストを編集…",
-        L10nKey::SwitcherSaveAsHost => "SSH ホストとして保存…",
         L10nKey::SshSaveDroppedJumpHost => {
             "踏み台ホストは引き継がれません — 保存済みホストの踏み台は別の保存済みホストである必要があります"
         }
