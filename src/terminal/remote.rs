@@ -1964,6 +1964,15 @@ impl RemoteTerminal {
         }
     }
 
+    /// Test seam: the phase is otherwise written only by the reader thread,
+    /// so a UI test has no way to settle a handshake on a quiet pane.
+    #[cfg(test)]
+    pub(crate) fn set_ssh_phase_for_test(&self, phase: SshPhase) {
+        if let Ok(mut guard) = self.ssh_phase.lock() {
+            *guard = Some(phase);
+        }
+    }
+
     pub fn take_auth_banner(&self) -> Option<String> {
         let mut q = self.auth_prompts.lock().ok()?;
         if matches!(q.front(), Some((_, AuthPromptKind::Banner { .. })))
