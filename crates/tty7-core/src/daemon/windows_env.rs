@@ -3,9 +3,9 @@
 //! Unix processes learn about a changed `PATH` the moment the user re-sources
 //! their rc file, because the value lives in the shell. Windows keeps it in the
 //! registry instead and every process gets a private copy of the merged block
-//! at `CreateProcess` time. A tty7 daemon that has been up since Tuesday
+//! at `CreateProcess` time. A 7shell daemon that has been up since Tuesday
 //! therefore hands Tuesday's `PATH` to a pane created today, and an installer
-//! that ran in between is invisible until tty7 restarts (#333) — while a
+//! that ran in between is invisible until 7shell restarts (#333) — while a
 //! Windows Terminal launched from Explorer resolves the new command fine,
 //! because Explorer rebuilt its own block when it saw `WM_SETTINGCHANGE`.
 //!
@@ -15,7 +15,7 @@
 //! explicit variables on the pane's command.
 //!
 //! [`merge_environment`] is a pure function over its four inputs — the two
-//! hives, the daemon's own snapshot, and tty7's configured overrides — so all
+//! hives, the daemon's own snapshot, and 7shell's configured overrides — so all
 //! of the interesting semantics (case-insensitive names, `PATH` append order,
 //! `REG_EXPAND_SZ` expansion, override precedence) are unit-testable without a
 //! registry. Only [`refreshed_pane_environment`] and the reader under it touch
@@ -78,7 +78,7 @@ fn is_appended(name: &str) -> bool {
 
 /// Merge the sources Windows builds a fresh process environment from.
 ///
-/// Precedence runs process snapshot → machine hive → user hive → tty7's
+/// Precedence runs process snapshot → machine hive → user hive → 7shell's
 /// configured `env` overrides, which is the order Windows itself resolves them
 /// in (with the configured overrides standing in for the "explicitly passed by
 /// the parent" tier), with [`APPENDED_VARS`] combined rather than replaced.
@@ -177,7 +177,7 @@ pub(crate) fn merge_environment(
         }
     }
 
-    // Configuration is the user telling tty7 what a pane must see; it outranks
+    // Configuration is the user telling 7shell what a pane must see; it outranks
     // anything read from a hive, including `PATH`.
     let mut final_env: BTreeMap<String, Entry> = BTreeMap::new();
     for (name, value) in expanded {

@@ -11,12 +11,12 @@ pub struct DetectedShell {
     pub label: String,
     pub program: String,
     pub args: Vec<String>,
-    /// Marks arguments supplied by tty7's shell detection rather than by the user.
+    /// Marks arguments supplied by 7shell's shell detection rather than by the user.
     /// Older peers omit this field, and their inventory arguments were all treated
-    /// as tty7 defaults, so `true` preserves the previous protocol behavior.
+    /// as 7shell defaults, so `true` preserves the previous protocol behavior.
     #[serde(default = "default_true")]
     pub args_are_7shell_defaults: bool,
-    /// Marks a row the user wrote into `custom_shells` rather than one tty7
+    /// Marks a row the user wrote into `custom_shells` rather than one 7shell
     /// found. Detection is what Settings offers to stand in for the platform
     /// default; an entry the user added is a menu extra, and a picker that
     /// carries only a program would quietly drop the arguments that make it
@@ -103,7 +103,7 @@ fn append_custom(inventory: &mut ShellInventory, custom: &[crate::core::config::
             label,
             program: program.to_string(),
             args: entry.args.clone(),
-            // tty7 chose none of this, so none of it is a tty7 default: the
+            // 7shell chose none of this, so none of it is a 7shell default: the
             // arguments have to survive into the pane exactly as written.
             args_are_7shell_defaults: false,
             user_authored: true,
@@ -749,7 +749,7 @@ fn worth_offering(name: &str) -> bool {
 /// the same reason, but skips distros whose key carries `Modern = 1`. That is a
 /// deduplication rule specific to Terminal — modern distros ship it a profile
 /// fragment of their own, so reading both would list them twice. Nothing ships
-/// tty7 anything, so we take them all; skipping them here would hide the most
+/// 7shell anything, so we take them all; skipping them here would hide the most
 /// ordinary distro on an up-to-date machine.
 ///
 /// `State` we do read, the way Terminal does: a distro is only offered while it
@@ -1288,7 +1288,7 @@ mod tests {
         assert_eq!(added.args, vec!["-d".to_string(), "Ubuntu".to_string()]);
         assert!(
             !added.args_are_7shell_defaults,
-            "tty7 contributed none of this command, so none of it may be replaced as a default"
+            "7shell contributed none of this command, so none of it may be replaced as a default"
         );
         assert_eq!(
             inventory.default_name, "zsh",

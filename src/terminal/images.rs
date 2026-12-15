@@ -128,7 +128,7 @@ impl ImageStore {
         }
     }
 
-    /// Apply a delete selector. Only the targets a sender tty7 faces actually
+    /// Apply a delete selector. Only the targets a sender 7shell faces actually
     /// uses are honored (all / by id / by placement); richer kitty selectors
     /// (by cell, by z-index, by number) are left in place rather than guessed.
     /// Removed frames' render images are retired for atlas eviction.

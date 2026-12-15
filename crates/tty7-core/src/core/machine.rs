@@ -352,7 +352,7 @@ pub struct PaneRecord {
     ///
     /// This is the name the window that owns the pane puts on its tab, so it is
     /// also what anyone else has to read to agree with that window — the
-    /// switcher listing a workspace it does not own, `tty7 tab ls` across a
+    /// switcher listing a workspace it does not own, `7shell tab ls` across a
     /// socket. `None` until the pane emits one; a pane that resets its title
     /// clears it back.
     #[serde(default)]
@@ -394,7 +394,7 @@ pub struct PaneSeed {
     #[serde(default)]
     pub ssh_spec: Option<Box<NativeSshSpec>>,
     /// See [`PaneRecord::shell`]. Carried here too so a pane that reaches the
-    /// tree as a seed — a split, a `tty7` CLI call — names its shell from the
+    /// tree as a seed — a split, a `7shell` CLI call — names its shell from the
     /// start rather than only once the daemon has observed it.
     #[serde(default)]
     pub shell: Option<ShellSpec>,
@@ -785,7 +785,7 @@ impl MachineStore {
             }
             // The caller stops these panes as soon as this returns. The records
             // stay for the reopen, but must not go on saying the panes run:
-            // `tty7 wait` reads `live` to tell a shell from an exited pane, and
+            // `7shell wait` reads `live` to tell a shell from an exited pane, and
             // would otherwise wait on a closed one forever.
             for record in m.panes.iter_mut().filter(|p| stopped.contains(&p.id)) {
                 record.live = false;
@@ -1603,7 +1603,7 @@ pub struct Appearance {
 /// Read the cached appearance, or the default when there is none to read.
 ///
 /// Absent, unreadable, and unparsable all answer `dark: false`, which is what
-/// tty7's default preset is: a daemon that spawns a pane before the GUI has
+/// 7shell's default preset is: a daemon that spawns a pane before the GUI has
 /// ever applied a theme describes the default window rather than guessing.
 pub fn appearance() -> Appearance {
     match appearance_path() {
@@ -1654,7 +1654,7 @@ fn write_appearance(path: &Path, appearance: Appearance) -> io::Result<()> {
 ///
 /// It used to be the XDG data directory, resolved from `HOME` alone. That made
 /// the tree the one piece of an instance that `--config-dir` did not move, so
-/// two tty7s pointed at different config directories — each holding its own
+/// two 7shells pointed at different config directories — each holding its own
 /// `daemon.lock`, each certain it was the only server — still co-owned one
 /// `machine.json`. `MachineStore::persist` writes the document whole, so the
 /// second one to flush replaced the first one's workspaces with its own, and
@@ -1743,7 +1743,7 @@ fn adopt_into(current: Option<&Path>, legacy: Option<&Path>, machines_instance: 
     }
 }
 
-/// Whether this process is the machine's tty7 rather than an instance somebody
+/// Whether this process is the machine's 7shell rather than an instance somebody
 /// pointed somewhere else.
 ///
 /// There is one legacy tree and there can be any number of instances, so "who
@@ -1753,7 +1753,7 @@ fn adopt_into(current: Option<&Path>, legacy: Option<&Path>, machines_instance: 
 /// running out of the config directory this machine resolves to on its own
 /// ([`config::machine_config_dir`](crate::core::config::machine_config_dir)) —
 /// `$7SHELL_CONFIG_DIR` when the box sets one, `$HOME`'s otherwise. Anything
-/// aimed elsewhere is a second tty7 by definition, and a second tty7 starts on
+/// aimed elsewhere is a second 7shell by definition, and a second 7shell starts on
 /// an empty tree.
 ///
 /// Comparing paths rather than asking whether `--config-dir` was passed is what
@@ -1765,7 +1765,7 @@ fn adopt_into(current: Option<&Path>, legacy: Option<&Path>, machines_instance: 
 /// Deciding by start order instead would let a second instance rename the tree
 /// out from under the first — this bug wearing a different hat, the primary
 /// coming up owning nothing and every workspace with no window on it gone. It
-/// would also fire under any test suite that runs tty7 with an explicit
+/// would also fire under any test suite that runs 7shell with an explicit
 /// `--config-dir` under the developer's own `HOME`: a start-order rule moves
 /// the developer's real `machine.json` into a scratch directory and deletes it
 /// with the `TempDir`.
@@ -2523,7 +2523,7 @@ mod tests {
     ///
     /// While the tree resolved from `HOME` alone, `--config-dir` moved the
     /// lock, both sockets, `views.json` and the scrollback but left the tree
-    /// behind, so two tty7s that each believed they were the only server on
+    /// behind, so two 7shells that each believed they were the only server on
     /// this machine wrote one `machine.json` between them — whole-document
     /// writes, last one wins, and the workspaces the loser knew about were
     /// gone.
@@ -2548,7 +2548,7 @@ mod tests {
 
     /// The other half of "one config directory is one instance": there is one
     /// legacy tree, so exactly one instance may inherit it, and start order
-    /// must not be what picks. A second tty7 renaming the tree into its own
+    /// must not be what picks. A second 7shell renaming the tree into its own
     /// directory leaves the primary owning nothing — the same bug, one upgrade
     /// later.
     #[test]
@@ -3085,7 +3085,7 @@ mod tests {
         );
         assert!(
             m.panes.iter().all(|p| !p.live),
-            "a stopped pane's record must not read as running to `tty7 wait`"
+            "a stopped pane's record must not read as running to `7shell wait`"
         );
         let heard = heard.lock().unwrap();
         assert!(matches!(&heard[0].1, LayoutDelta::TabClosed { tab: t } if *t == tab.id));

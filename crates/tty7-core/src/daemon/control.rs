@@ -240,7 +240,7 @@ pub enum ControlRequest {
         path: Option<String>,
         /// A workspace that already exists on this machine, for the GUI to
         /// open a window onto. Without it the GUI picks its own — which is
-        /// what `tty7 [PATH]` wants, and what a workspace the CLI just made
+        /// what `7shell [PATH]` wants, and what a workspace the CLI just made
         /// does not: that one has an id, and any other window would be the
         /// wrong one.
         #[serde(default)]
@@ -1667,7 +1667,7 @@ mod tests {
                 control_version: CONTROL_VERSION,
                 protocol_version: crate::daemon::protocol::PROTOCOL_VERSION,
                 build: "26.7.5".into(),
-                socket: "/run/user/1000/tty7/daemon.sock".into(),
+                socket: "/run/user/1000/7shell/daemon.sock".into(),
             })),
             ControlReply::Err(WireError::new(WireErrorKind::NotFound, "no such file")),
             ControlReply::Err(WireError::new(

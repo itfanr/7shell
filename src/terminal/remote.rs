@@ -2551,11 +2551,11 @@ fn sanitize_notification_text(s: &str, max_chars: usize) -> String {
 /// field the center hands back verbatim on activation without a dictionary
 /// round trip. On Windows it is the toast's `launch` attribute, which comes
 /// back as the `invokedArgs` of a COM activation (`core::toast_activator`).
-/// Shape: `tty7-pane-<pid>-<leaf>-<seq>`.
+/// Shape: `7shell-pane-<pid>-<leaf>-<seq>`.
 ///
 /// The pid is what makes a stale identifier fail closed. Notifications outlive
 /// the process that sent them, and the center hands a click on one of those to
-/// whatever process now owns the bundle id — a relaunched tty7, or a second
+/// whatever process now owns the bundle id — a relaunched 7shell, or a second
 /// instance running alongside. A leaf id is a gpui entity id, which a fresh
 /// process hands out again in the same order, so without the pid that click
 /// would reveal an unrelated pane. On Windows that is the *only* kind of click
@@ -2660,7 +2660,7 @@ mod macos_notify {
             // identity, which is what a bare `cargo run` binary is. This
             // swizzles `-[NSBundle bundleIdentifier]` for the main bundle to
             // `com.github.7shell` when LaunchServices knows that id (a bundled
-            // tty7.app, or a machine that has one installed); when it does not,
+            // 7shell.app, or a machine that has one installed); when it does not,
             // the swizzle's own default, `com.apple.Terminal`, is what the
             // center sees. It can only be called once per process, so there is
             // no second chance to pass a different name.
@@ -2862,9 +2862,9 @@ fn show_windows_toast(
 }
 
 /// What a click on a Windows toast asks for. A pane this process notified
-/// about is revealed; anything else — a toast from an earlier tty7, one
-/// without a pane, a launch string we do not recognize — still brings tty7
-/// forward, which is what the user clicked a tty7 toast for.
+/// about is revealed; anything else — a toast from an earlier 7shell, one
+/// without a pane, a launch string we do not recognize — still brings 7shell
+/// forward, which is what the user clicked a 7shell toast for.
 #[cfg(any(target_os = "windows", test))]
 fn toast_click_action(launch: &str) -> crate::ui::tray::TrayAction {
     use crate::ui::tray::TrayAction;
@@ -2901,7 +2901,7 @@ impl RecentActivations {
     }
 }
 
-/// A click on a tty7 toast, from whichever path delivered it. Runs on a COM or
+/// A click on a 7shell toast, from whichever path delivered it. Runs on a COM or
 /// WinRT callback thread, so it only touches the tray channel — queued there
 /// when this process has no dispatch loop yet (a launch COM made to deliver
 /// the click).
@@ -4927,7 +4927,7 @@ mod tests {
     fn only_a_dead_daemon_is_worth_starting_one_for() {
         let connect_failed = |kind| -> anyhow::Error {
             anyhow::Error::new(std::io::Error::new(kind, "no listener"))
-                .context("connect to daemon at /tmp/tty7.sock")
+                .context("connect to daemon at /tmp/7shell.sock")
         };
         assert!(daemon_not_listening(&connect_failed(
             std::io::ErrorKind::ConnectionRefused
@@ -6309,19 +6309,19 @@ mod tests {
         };
 
         assert_eq!(term.foreground_cwd(), None, "nothing known before the seed");
-        term.seed_cwd(Some(PathBuf::from("/repo/tty7")));
+        term.seed_cwd(Some(PathBuf::from("/repo/7shell")));
         assert_eq!(
             term.foreground_cwd(),
-            Some(PathBuf::from("/repo/tty7")),
+            Some(PathBuf::from("/repo/7shell")),
             "the sidebar can group this pane without waiting for the shell"
         );
 
-        DaemonMsg::Cwd(PathBuf::from("/repo/tty7/crates"))
+        DaemonMsg::Cwd(PathBuf::from("/repo/7shell/crates"))
             .encode(&mut daemon_side)
             .unwrap();
         daemon_side.flush().unwrap();
         assert!(
-            poll(Some("/repo/tty7/crates")),
+            poll(Some("/repo/7shell/crates")),
             "the shell's own report replaces the seed"
         );
     }
@@ -6343,7 +6343,7 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
 
-        term.seed_cwd(Some(PathBuf::from("/repo/tty7")));
+        term.seed_cwd(Some(PathBuf::from("/repo/7shell")));
         assert_eq!(
             term.foreground_cwd(),
             Some(PathBuf::from("/somewhere/else")),

@@ -308,7 +308,7 @@ fn ssh_connection_for(
 ///
 /// A daemon started through the Windows clean-parent path (see
 /// `daemon::spawn::windows`) has NULL standard handles: naming a logical parent
-/// makes handle inheritance follow *that* process, so tty7 cannot hand the
+/// makes handle inheritance follow *that* process, so 7shell cannot hand the
 /// child a `NUL` handle the way the ordinary `Stdio::null()` path does. On
 /// Windows a failed write to stderr makes `eprintln!` panic, which would kill
 /// the daemon before it serves anything. These notes are diagnostics for

@@ -142,7 +142,7 @@ fn preset_choice<T: Copy + PartialEq>(
 
 /// `50000` beside cells reading `10,000` and `100,000` looks like a different
 /// kind of number, so the custom cell groups its digits the way the presets
-/// next to it are written. Every locale tty7 ships writes these counts the
+/// next to it are written. Every locale 7shell ships writes these counts the
 /// same way — the preset labels themselves are one set of literals for all
 /// three.
 fn group_thousands(n: usize) -> String {
@@ -2644,7 +2644,7 @@ impl Tty7App {
             .collect();
         log::info!(
             "imported {read} alias(es) from {source} ({} file(s) read): {} added, {} updated, \
-             {} unchanged; no tty7 setting for: [{}]",
+             {} unchanged; no 7shell setting for: [{}]",
             report.files_read,
             stats.added,
             stats.updated,

@@ -176,7 +176,7 @@ mod tests {
     fn restore_one_keeps_one_window_and_reports_the_rest(cx: &mut gpui::TestAppContext) {
         // `restore_one` saves, and a test has no business writing the real views.
         tty7_core::core::config::set_config_dir(
-            std::env::temp_dir().join(format!("tty7-session-test-{}", std::process::id())),
+            std::env::temp_dir().join(format!("7shell-session-test-{}", std::process::id())),
         );
         cx.update(|cx| {
             WorkspaceStore::install_for_test(cx, WindowViews::default());
@@ -210,7 +210,7 @@ mod tests {
     ) {
         // `claim` saves, and a test has no business writing the real views.
         tty7_core::core::config::set_config_dir(
-            std::env::temp_dir().join(format!("tty7-session-test-{}", std::process::id())),
+            std::env::temp_dir().join(format!("7shell-session-test-{}", std::process::id())),
         );
         cx.update(|cx| {
             WorkspaceStore::install_for_test(cx, WindowViews::default());

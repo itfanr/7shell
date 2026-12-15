@@ -1601,7 +1601,7 @@ mod aggregate_tests {
                 None,
                 machine::PaneSeed {
                     pane: 7,
-                    cwd: Some("/repo/tty7".into()),
+                    cwd: Some("/repo/7shell".into()),
                     ssh_spec: None,
                     shell: None,
                 },
@@ -1616,9 +1616,9 @@ mod aggregate_tests {
             panes: Some(Arc::new(ThreePanes {
                 panes: vec![PaneInfo {
                     pane_id: 7,
-                    cwd: Some(PathBuf::from("/repo/tty7")),
+                    cwd: Some(PathBuf::from("/repo/7shell")),
                     title: "nvim".into(),
-                    osc_title: Some("nvim ~/repo/tty7".into()),
+                    osc_title: Some("nvim ~/repo/7shell".into()),
                     alive: true,
                     owner: None,
                 }],
@@ -1630,7 +1630,7 @@ mod aggregate_tests {
         };
         let pane = machine.panes.iter().find(|p| p.id == 7).unwrap();
         assert_eq!(pane.title, "nvim");
-        assert_eq!(pane.osc_title.as_deref(), Some("nvim ~/repo/tty7"));
+        assert_eq!(pane.osc_title.as_deref(), Some("nvim ~/repo/7shell"));
         assert!(pane.live);
     }
 
@@ -2794,7 +2794,7 @@ mod tests {
         assert_eq!(
             std::fs::metadata(&shared).unwrap().permissions().mode() & 0o7777,
             0o1777,
-            "a directory tty7 did not create must keep its own permissions"
+            "a directory 7shell did not create must keep its own permissions"
         );
         drop(listener);
     }

@@ -27,7 +27,7 @@ serde_json.workspace = true
 # Deliberately *absent*: `keyring`. Nothing in this crate reads or writes a
 # secret — the daemon gets them pre-resolved on the wire (`NativeSshSpec`) — and
 # a headless `tty7-server` has no OS keychain to read from, so the vault's
-# storage half lives in the GUI crate instead (`tty7::core::keychain`). Keeping
+# storage half lives in the GUI crate instead (`7shell::core::keychain`). Keeping
 # it out here is what stops a static server binary from linking
 # `zbus`/`secret-service` and 30-odd crates behind them for code it can never
 # call. What stays is the *naming* half: `CredentialRef` and the account scheme,
@@ -80,7 +80,7 @@ portable-pty = "0.8"
 # (`daemon::ssh`) — see the root manifest's note for why we own this stack
 # instead of shelling out to `ssh`.
 # HTTPS client for the release downloader (`updater::download`), which the
-# auto-updater fetches tty7's own release assets through.
+# auto-updater fetches 7shell's own release assets through.
 # The GUI's own update check rides `reqwest_client`, which wraps Zed's reqwest
 # fork behind `gpui::http_client` — unavailable here, since this crate must not
 # depend on gpui. `ureq` is blocking (matching the updater helper, which runs
@@ -153,7 +153,7 @@ libgssapi = { version = "0.11", optional = true }
 # foreground process name through it on macOS.
 [target.'cfg(target_os = "macos")'.dependencies]
 core-foundation = "0.10"
-# Read the system proxy out of SCDynamicStore for tty7's own downloads
+# Read the system proxy out of SCDynamicStore for 7shell's own downloads
 # (`updater::proxy`). That module goes through this crate's
 # `core_foundation` re-export so its types always match what `get_proxies`
 # hands back. 0.8, not 0.6: 0.6's `SCDynamicStoreBuilder::build` panics when
@@ -186,7 +186,7 @@ windows-sys = { version = "0.59", features = [
     "Win32_System_Threading",
     "Win32_UI_WindowsAndMessaging",
 ] }
-# Read the system proxy out of the registry for tty7's own downloads
+# Read the system proxy out of the registry for 7shell's own downloads
 # (`updater::proxy`).
 winreg = { version = "0.52", optional = true }
 
@@ -201,7 +201,7 @@ tokio = { version = "1", features = ["test-util", "macros", "rt"] }
 
 # `gssapi` — GSSAPI/Kerberos `gssapi-with-mic` SSH auth (`daemon::ssh::auth`).
 #
-# Off by default, and the `tty7` GUI turns it on, so the GUI's behavior is
+# Off by default, and the `7shell` GUI turns it on, so the GUI's behavior is
 # unchanged. It has to be optional because `libgssapi` binds the *system* MIT /
 # Heimdal krb5 through bindgen: a machine without krb5 headers cannot build it
 # at all, and a static musl `tty7-server` — the binary remote workspaces push

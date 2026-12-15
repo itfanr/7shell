@@ -1120,10 +1120,10 @@ mod tests {
 
     #[test]
     fn breadcrumb_paths_start_at_their_project() {
-        let roots = [PathBuf::from("/work/tty7")];
+        let roots = [PathBuf::from("/work/7shell")];
         assert_eq!(
-            path_segments(Path::new("/work/tty7/src/ui/code_editor.rs"), &roots),
-            ["tty7", "src", "ui", "code_editor.rs"]
+            path_segments(Path::new("/work/7shell/src/ui/code_editor.rs"), &roots),
+            ["7shell", "src", "ui", "code_editor.rs"]
         );
         assert_eq!(
             path_segments(Path::new("/etc/hosts"), &roots),

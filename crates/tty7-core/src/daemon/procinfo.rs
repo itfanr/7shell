@@ -1251,7 +1251,7 @@ mod tests {
 
     #[test]
     fn a_missing_probe_is_an_error_and_not_an_empty_answer() {
-        let cmd = std::process::Command::new("tty7-no-such-probe-b0rk");
+        let cmd = std::process::Command::new("7shell-no-such-probe-b0rk");
         assert!(
             run_bounded(cmd, std::time::Duration::from_secs(5)).is_err(),
             "a tool that is not there has to be distinguishable from one that found nothing"
@@ -1471,7 +1471,7 @@ mod windows_tests {
         let outsider = TcpListener::bind("127.0.0.1:0").expect("bind an out-of-tree listener");
         let outside_port = outsider.local_addr().expect("read its port").port();
 
-        let stamp = format!("tty7-ports-{}", std::process::id());
+        let stamp = format!("7shell-ports-{}", std::process::id());
         let dir = std::env::temp_dir();
         let script = dir.join(format!("{stamp}.ps1"));
         let port_file = dir.join(format!("{stamp}.port"));

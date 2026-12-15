@@ -186,7 +186,7 @@ mod tests {
     fn pin_config_dir() -> std::sync::MutexGuard<'static, ()> {
         static SOCKET: std::sync::Mutex<()> = std::sync::Mutex::new(());
         let guard = SOCKET.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = std::env::temp_dir().join(format!("tty7-covtest-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("7shell-covtest-{}", std::process::id()));
         std::fs::create_dir_all(&dir).ok();
         config::set_config_dir(dir);
         remove_stale_endpoint();
@@ -701,7 +701,7 @@ mod imp_windows {
         fn a_second_endpoint_gets_its_own_port_and_token() {
             const CONTROL: &str = "control.port";
 
-            let dir = std::env::temp_dir().join(format!("tty7-wintok-{}", std::process::id()));
+            let dir = std::env::temp_dir().join(format!("7shell-wintok-{}", std::process::id()));
             std::fs::create_dir_all(&dir).ok();
             config::set_config_dir(dir);
             remove_endpoint(CONTROL);
@@ -742,7 +742,7 @@ mod imp_windows {
 
         #[test]
         fn bind_seeds_token_and_public_authenticate_accepts_a_file_token_client() {
-            let dir = std::env::temp_dir().join(format!("tty7-wintok-{}", std::process::id()));
+            let dir = std::env::temp_dir().join(format!("7shell-wintok-{}", std::process::id()));
             std::fs::create_dir_all(&dir).ok();
             config::set_config_dir(dir);
             remove_stale_endpoint();

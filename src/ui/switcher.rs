@@ -114,7 +114,7 @@ pub(crate) enum Column {
 type Nav = (usize, usize);
 
 /// A pane the daemon runs that no workspace holds — what an interrupted
-/// `tty7 run` leaves behind, and what `tty7 pane ls --all` points the CLI's
+/// `7shell run` leaves behind, and what `7shell pane ls --all` points the CLI's
 /// reaper at. The switcher is where a GUI user finds and closes one (#596).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct OrphanPane {
@@ -178,9 +178,9 @@ fn workspace_name_of(owner: &str, cx: &App) -> Option<String> {
 /// `WorkspaceId` — 36 characters of UUID that say nothing on screen and, left
 /// whole, push the row's Close button clean out of the card. So: name the
 /// workspace when this machine still has one, and otherwise keep the first 8
-/// characters, which is what `tty7 pane ls --all` prints and enough to line
+/// characters, which is what `7shell pane ls --all` prints and enough to line
 /// the two listings up. An owner that is no workspace id at all is an older
-/// client's own label (`tty7-cli`) and already reads fine.
+/// client's own label (`7shell-cli`) and already reads fine.
 fn owner_label(owner: &str, workspace_name: Option<String>) -> String {
     workspace_name.unwrap_or_else(|| match owner.parse::<WorkspaceId>() {
         Ok(_) => owner.chars().take(8).collect(),
@@ -632,7 +632,7 @@ impl Tty7App {
 
         // Workspaces this machine holds that the store has never heard of: the
         // CLI makes them too, and one that never appears here looks to the
-        // person who ran `tty7 new` like nothing happened at all. They open
+        // person who ran `7shell new` like nothing happened at all. They open
         // like any other row — the id in the tree is the id a window claims.
         if let Some(slot) = groups.iter().position(|g| g.key.is_empty()) {
             // Measured against the rows already listed rather than against the
@@ -1664,7 +1664,7 @@ impl Tty7App {
                             .text_color(muted)
                             // The path gives way first and the timestamp
                             // never does: with both in one truncating string
-                            // the row ended in `~/repo/025/tty7 · …` every
+                            // the row ended in `~/repo/025/7shell · …` every
                             // time, a dangling dot where the time had been.
                             .child(div().min_w_0().truncate().child(meta.join("  ·  ")))
                             .when(!row.when.is_empty(), |line| {

@@ -916,7 +916,7 @@ mod tests {
         assert!(
             routes[0].connected,
             "a link whose slot is momentarily held is busy, not down — calling it \
-             down makes `tty7 -m <machine>` refuse to route over a live connection"
+             down makes `7shell -m <machine>` refuse to route over a live connection"
         );
     }
 

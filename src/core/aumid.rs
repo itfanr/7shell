@@ -16,11 +16,11 @@
 //! anything at all from a `cargo` build directory (which would repoint the
 //! user's installed shortcut at `target\debug`).
 //!
-//! The same shortcut also names tty7's toast activator
+//! The same shortcut also names 7shell's toast activator
 //! (`System.AppUserModel.ToastActivatorCLSID`), and `init()` registers that
 //! class as a per-user COM local server. That pair is what makes a click on a
 //! toast sitting in notification history reach us: the shell activates the
-//! class over COM — launching tty7 when it is not running — instead of firing
+//! class over COM — launching 7shell when it is not running — instead of firing
 //! the `Activated` event of a `ToastNotification` object that is long gone.
 //! See `core::toast_activator`.
 //!
@@ -211,7 +211,7 @@ fn decide() -> Result<Decision, String> {
 }
 
 /// `HKCU\Software\Classes\CLSID\{…}\LocalServer32` — what COM runs to
-/// deliver a toast click while tty7 is not running. Per-user, so it needs no
+/// deliver a toast click while 7shell is not running. Per-user, so it needs no
 /// elevation whatever the install shape; the uninstaller removes the CLSID key.
 fn local_server_key() -> String {
     format!(
@@ -566,8 +566,8 @@ mod tests {
     #[test]
     fn the_local_server_command_quotes_the_exe() {
         assert_eq!(
-            super::local_server_command(Path::new(r"C:\Program Files\tty7\7shell.exe")),
-            r#""C:\Program Files\tty7\7shell.exe" --toast-activated"#
+            super::local_server_command(Path::new(r"C:\Program Files\7shell\7shell.exe")),
+            r#""C:\Program Files\7shell\7shell.exe" --toast-activated"#
         );
     }
 
@@ -601,10 +601,10 @@ mod tests {
     #[test]
     fn cargo_layouts_are_recognized_as_build_output() {
         for exe in [
-            r"C:\src\tty7\target\debug\7shell.exe",
-            r"C:\src\tty7\target\release\7shell.exe",
-            r"C:\src\tty7\target\x86_64-pc-windows-msvc\release\7shell.exe",
-            r"C:\src\tty7\TARGET\Debug\7shell.exe",
+            r"C:\src\7shell\target\debug\7shell.exe",
+            r"C:\src\7shell\target\release\7shell.exe",
+            r"C:\src\7shell\target\x86_64-pc-windows-msvc\release\7shell.exe",
+            r"C:\src\7shell\TARGET\Debug\7shell.exe",
         ] {
             assert!(
                 super::has_build_layout(Path::new(exe)),
@@ -616,12 +616,12 @@ mod tests {
     #[test]
     fn install_layouts_are_not_build_output() {
         for exe in [
-            r"C:\Program Files\tty7\7shell.exe",
-            r"C:\Users\me\AppData\Local\Programs\tty7\7shell.exe",
+            r"C:\Program Files\7shell\7shell.exe",
+            r"C:\Users\me\AppData\Local\Programs\7shell\7shell.exe",
             // Portable zip, extracted anywhere the user likes.
-            r"D:\tools\tty7\7shell.exe",
+            r"D:\tools\7shell\7shell.exe",
             // A "release" *install* directory with no `target` above it.
-            r"D:\tty7\release\7shell.exe",
+            r"D:\7shell\release\7shell.exe",
         ] {
             let exe = Path::new(exe);
             assert!(!super::has_build_layout(exe), "{} misread", exe.display());
@@ -649,8 +649,8 @@ mod tests {
             Path::new(r"c:\program files\7shell\7shell.exe"),
         ));
         assert!(!super::same_path(
-            Path::new(r"C:\Program Files\tty7\7shell.exe"),
-            Path::new(r"C:\src\tty7\target\debug\7shell.exe"),
+            Path::new(r"C:\Program Files\7shell\7shell.exe"),
+            Path::new(r"C:\src\7shell\target\debug\7shell.exe"),
         ));
     }
 
@@ -685,7 +685,7 @@ mod tests {
     }
 
     /// Manual end-to-end check, never run by CI (`--ignored` to opt in). Prints
-    /// what `decide()` chose and pops a real toast, which should carry the tty7
+    /// what `decide()` chose and pops a real toast, which should carry the 7shell
     /// icon and name rather than PowerShell's. On a machine that had no
     /// shortcut yet the first run writes one and stays unbranded for
     /// `INDEX_GRACE`; run it a second time to see the branded toast.

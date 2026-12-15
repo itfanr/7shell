@@ -533,7 +533,7 @@ pub enum PortProbe {
     /// what could be seen, which may be nothing.
     Restricted,
     /// The probe could not be run at all. The string is for a log line or for
-    /// `tty7 procs`, not for the panel: it names the tool and what went wrong.
+    /// `7shell procs`, not for the panel: it names the tool and what went wrong.
     Unavailable(String),
 }
 
@@ -596,7 +596,7 @@ pub struct PaneContext {
     /// from the same fold the replay restores modes from. `None` from a daemon
     /// built before the field existed — "cannot say", not "off".
     ///
-    /// It is here so a client with no terminal of its own — `tty7 send
+    /// It is here so a client with no terminal of its own — `7shell send
     /// --paste` — can frame a paste the way the GUI does, by asking the pane
     /// rather than assuming.
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -341,7 +341,7 @@ mod tests {
 
     #[test]
     fn rotation_keeps_the_previous_log() {
-        let path = std::env::temp_dir().join(format!("tty7-logfile-{}.log", std::process::id()));
+        let path = std::env::temp_dir().join(format!("7shell-logfile-{}.log", std::process::id()));
         let _ = std::fs::remove_file(&path);
 
         append(&path, "first\n");
@@ -506,7 +506,7 @@ mod tests {
 
     #[test]
     fn a_record_names_its_role_and_target() {
-        let path = std::env::temp_dir().join(format!("tty7-logrec-{}.log", std::process::id()));
+        let path = std::env::temp_dir().join(format!("7shell-logrec-{}.log", std::process::id()));
         let _ = std::fs::remove_file(&path);
         let logger = FileLogger {
             role: "daemon",

@@ -1146,7 +1146,7 @@ impl LspStore {
     }
 
     /// The app is quitting: every server is told to exit and, whatever it
-    /// does with that, is gone before tty7 is.
+    /// does with that, is gone before 7shell is.
     fn on_quit(cx: &mut App) -> impl std::future::Future<Output = ()> + use<> {
         let clients: Vec<Arc<LspClient>> = try_store_mut(cx)
             .map(|store| {
@@ -1217,7 +1217,7 @@ fn folder_name(root: &Path) -> String {
         .unwrap_or_else(|| root.display().to_string())
 }
 
-/// What tty7 tells a server it can do. Snippets are declined — the editor
+/// What 7shell tells a server it can do. Snippets are declined — the editor
 /// has no snippet engine — so servers send plain insert text where they can;
 /// the few that send snippets anyway are flattened by
 /// [`convert::snippet_to_plain`].
@@ -1431,7 +1431,7 @@ fn spawn_apply(per_file: Vec<(Uri, Vec<lsp_types::TextEdit>)>, encoding: Encodin
 }
 
 /// A workspace edit's text edits, file by file. Creating, renaming and
-/// deleting files are not supported (tty7 does not advertise them).
+/// deleting files are not supported (7shell does not advertise them).
 pub(crate) fn workspace_edit_files(
     edit: lsp_types::WorkspaceEdit,
 ) -> Vec<(Uri, Vec<lsp_types::TextEdit>)> {

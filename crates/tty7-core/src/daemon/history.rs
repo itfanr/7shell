@@ -20,12 +20,12 @@
 //! The seeding is done by the shell rather than by the daemon, and that is the
 //! only reason this works at all: the daemon cannot know where a given shell
 //! keeps its history. `HISTFILE` is set by the user's rc file, to anywhere they
-//! like, long after the pane's environment was decided. tty7's integration
+//! like, long after the pane's environment was decided. 7shell's integration
 //! snippet runs *after* that rc — it is appended to the rc it wraps — so it is
 //! the one place where the real path is known. It copies the tail, records what
 //! it copied, and repoints `HISTFILE`; this module only has to clean up.
 //!
-//! A shell with no tty7 integration is simply not covered: nothing sets the
+//! A shell with no 7shell integration is simply not covered: nothing sets the
 //! variable, nothing reads it, and the pane keeps the history it always had.
 
 use std::collections::HashSet;
@@ -36,7 +36,7 @@ pub const FILE_ENV: &str = "SHELL7_HISTFILE";
 
 /// Shells whose integration snippet knows what to do with [`FILE_ENV`].
 ///
-/// The list is exactly the shells that get a `HISTFILE` *and* a tty7 snippet to
+/// The list is exactly the shells that get a `HISTFILE` *and* a 7shell snippet to
 /// repoint it in. fish keeps history in its own format under its own directory
 /// and names sessions rather than files; PowerShell's history belongs to
 /// PSReadLine, not to the shell. Plain `sh` gets no snippet at all, so naming a
@@ -226,7 +226,7 @@ mod tests {
     /// the override is a process-wide `OnceLock`, so agreeing on the path is
     /// what keeps whoever gets there first from mattering.
     fn pin_config_dir() {
-        let dir = std::env::temp_dir().join(format!("tty7-covtest-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("7shell-covtest-{}", std::process::id()));
         std::fs::create_dir_all(&dir).ok();
         crate::core::config::set_config_dir(dir);
     }
@@ -248,7 +248,8 @@ mod tests {
     }
 
     fn a_global_history(name: &str, body: &str) -> PathBuf {
-        let path = std::env::temp_dir().join(format!("tty7-history-{}-{name}", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("7shell-history-{}-{name}", std::process::id()));
         std::fs::write(&path, body).unwrap();
         path
     }
@@ -361,7 +362,7 @@ mod tests {
         // shares: a sweep deletes every pane it was not told to keep, and the
         // panes of whatever test is running alongside this one are exactly
         // that. Hence `sweep_in` rather than `sweep`.
-        let dir = std::env::temp_dir().join(format!("tty7-sweeptest-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("7shell-sweeptest-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let kept = dir.join("pane-80007");
         let dropped = dir.join("pane-80008");

@@ -72,7 +72,7 @@ mod tests {
 
     #[test]
     fn a_panic_lands_in_the_crash_log() {
-        let dir = std::env::temp_dir().join(format!("tty7-covtest-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("7shell-covtest-{}", std::process::id()));
         std::fs::create_dir_all(&dir).ok();
         crate::core::config::set_config_dir(dir);
         let path = log_path().expect("a pinned config dir resolves a log path");

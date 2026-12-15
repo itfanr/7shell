@@ -437,7 +437,7 @@ if [[ $- == *i* ]] && [[ -z "$SHELL7_SHELL_INTEGRATION" ]]; then
       if [[ -z "${__bp_preexec_interactive_mode:-}" ]]; then
         return
       fi
-      # tty7 change: a PROMPT_COMMAND entry leaves the flag alone instead of
+      # 7shell change: a PROMPT_COMMAND entry leaves the flag alone instead of
       # spending it. Upstream checks this after clearing the flag, which loses
       # the first command of a session whenever PROMPT_COMMAND is an array with
       # entries after ours: `__bp_install` sets the flag from inside entry 0,
@@ -584,8 +584,8 @@ if (-not $env:SHELL7_SHELL_INTEGRATION) {
 
       # OSC 0 window/tab title "user@host:dir". Neither a PowerShell profile nor
       # pwsh itself sets a useful title — on macOS pwsh emits an *empty* OSC 0 —
-      # so without this every tty7 tab running PowerShell stays generic, on every
-      # platform. Forward slashes (so tty7's tab-label parser can take the last
+      # so without this every 7shell tab running PowerShell stays generic, on every
+      # platform. Forward slashes (so 7shell's tab-label parser can take the last
       # path segment) and home shown as `~`. Re-emitted each prompt so it tracks
       # cwd; a full-screen app's own title still overrides it while it runs.
       #
@@ -622,7 +622,7 @@ if (-not $env:SHELL7_SHELL_INTEGRATION) {
       $line = & $global:__Shell7OrigReadLine
       if (-not [string]::IsNullOrWhiteSpace($line)) {
         $global:__Shell7CmdActive = $true
-        # Carry the submitted line on the C mark (tty7 extension): the daemon
+        # Carry the submitted line on the C mark (7shell extension): the daemon
         # detects coding agents from it on Windows, where ConPTY exposes no
         # foreground process group to read an argv from. Truncated (detection
         # only reads the front) and percent-encoded so the payload can't carry
@@ -657,7 +657,7 @@ const NUSHELL_INTEGRATION: &str = r#"
 if (($env.SHELL7_SHELL_INTEGRATION? | default "") == "") {
   $env.SHELL7_SHELL_INTEGRATION = "1"
 
-  # tty7 restores the user's own config.nu at this placeholder — `source` is
+  # 7shell restores the user's own config.nu at this placeholder — `source` is
   # evaluated at parse time, so the wrapper can only name a file that provably
   # exists; the Rust side resolves the path (the same resolution
   # `$nu.default-config-dir` performs) and substitutes a literal, or a no-op
@@ -983,12 +983,12 @@ fn nushell_config_dir_from(
 }
 
 /// `dirs::config_dir()` — what nu falls back to. Note this is **not** where
-/// tty7 keeps its own config (`~/.config/tty7` on macOS too); nu follows the
+/// 7shell keeps its own config (`~/.config/tty7` on macOS too); nu follows the
 /// platform convention, and the two are only the same directory on Linux.
 #[cfg(windows)]
 fn platform_config_dir() -> Option<PathBuf> {
     // `dirs` asks Windows for FOLDERID_RoamingAppData; `%APPDATA%` is the
-    // same directory in every environment tty7 can spawn a pane in.
+    // same directory in every environment 7shell can spawn a pane in.
     std::env::var_os("APPDATA")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
@@ -1053,7 +1053,7 @@ fn bash_rcfile() -> String {
     format!(
         r#"
 # Replays what a real *login* shell would have sourced, in the same order —
-# necessary because tty7 spawns bash non-login (see shell_integration.rs) so
+# necessary because 7shell spawns bash non-login (see shell_integration.rs) so
 # that --rcfile is honored at all; bash silently ignores it for login shells.
 #
 # ~/.bashrc needs both halves of a rule that cannot be written as a static
@@ -1142,7 +1142,7 @@ fn shell_quote(s: &str) -> String {
 /// over `/mnt`, which is not a given: automount can be off, `/etc/wsl.conf` can
 /// move the root, and a distro can have no drvfs at all. Unguarded, bash is
 /// handed a `--rcfile` it cannot read — which it ignores in silence, taking the
-/// user's own `.bashrc` down with it, because tty7 starts it non-login so that
+/// user's own `.bashrc` down with it, because 7shell starts it non-login so that
 /// `--rcfile` is honoured at all — and zsh is pointed at a `ZDOTDIR` that does
 /// not exist, which takes every startup file the user wrote with it. Guarded,
 /// such a distro gets the plain login shell it had before any of this: no
@@ -1275,7 +1275,7 @@ pub fn setup(program: Option<&str>, args: &[String], has_custom_args: bool) -> O
     // dispatch rather than once per arm — a shell added below inherits it
     // instead of having to remember it. Argv injection would collide with those
     // args outright, and even zsh's env-only ZDOTDIR swap changes which startup
-    // files run. Arguments tty7's own detection supplied (Git Bash's `-i -l`,
+    // files run. Arguments 7shell's own detection supplied (Git Bash's `-i -l`,
     // a WSL row's `--distribution`) are not user-authored and never land here;
     // `daemon::pane::has_custom_args` is where that line is drawn.
     if has_custom_args {
@@ -1533,7 +1533,7 @@ pub mod remote {
     ///
     /// The integration reports its cwd the way a `file://` URI spells a drive
     /// path — `/C:/Users/ann` — and the local side may have kept it that way
-    /// (a Unix tty7) or already unwrapped it to `C:/Users/ann` (a Windows
+    /// (a Unix 7shell) or already unwrapped it to `C:/Users/ann` (a Windows
     /// one); both mean drive C. A UNC share comes back as `//server/share/…`.
     /// Anything else is refused as ambiguous: `/Users/ann` is relative to
     /// whichever drive is current, and a bare `C:` means wherever drive C
@@ -1668,7 +1668,7 @@ pub mod remote {
     }
 
     const ZSH_CLEANUP_HOOK: &str = r#"
-# --- tty7 remote cleanup (zsh) ---
+# --- 7shell remote cleanup (zsh) ---
 if [[ -n "$SHELL7_RM_DIR" ]]; then
   typeset -g __shell7_rm_dir=$SHELL7_RM_DIR
   unset SHELL7_RM_DIR
@@ -1680,11 +1680,11 @@ if [[ -n "$SHELL7_RM_DIR" ]]; then
   autoload -Uz add-zsh-hook
   add-zsh-hook precmd __shell7_rm_rcdir
 fi
-# --- end tty7 remote cleanup ---
+# --- end 7shell remote cleanup ---
 "#;
 
     const BASH_CLEANUP_HOOK: &str = r#"
-# --- tty7 remote cleanup (bash) ---
+# --- 7shell remote cleanup (bash) ---
 if [[ -n "$SHELL7_RM_DIR" ]]; then
   __shell7_rm_dir=$SHELL7_RM_DIR
   unset SHELL7_RM_DIR
@@ -1695,7 +1695,7 @@ if [[ -n "$SHELL7_RM_DIR" ]]; then
   }
   precmd_functions+=(__shell7_rm_rcdir)
 fi
-# --- end tty7 remote cleanup ---
+# --- end 7shell remote cleanup ---
 "#;
 
     #[cfg(test)]
@@ -2681,7 +2681,7 @@ mod tests {
     fn wsl_setup_never_contacts_the_distro() {
         let args: Vec<String> = vec![
             "--distribution".into(),
-            "tty7-no-such-distro-exists".into(),
+            "7shell-no-such-distro-exists".into(),
             "--cd".into(),
             "~".into(),
         ];
@@ -2697,7 +2697,7 @@ mod tests {
             &inj.args[..sep],
             &[
                 "--distribution".to_string(),
-                "tty7-no-such-distro-exists".to_string(),
+                "7shell-no-such-distro-exists".to_string(),
                 "--cd".to_string(),
                 "~".to_string()
             ]
@@ -3485,14 +3485,14 @@ mod tests {
 
     #[test]
     fn throwaway_dir_is_unique_per_call() {
-        let a = throwaway_dir("tty7-test-").expect("dir a");
-        let b = throwaway_dir("tty7-test-").expect("dir b");
+        let a = throwaway_dir("7shell-test-").expect("dir a");
+        let b = throwaway_dir("7shell-test-").expect("dir b");
         assert_ne!(a, b);
         assert!(
             a.file_name()
                 .unwrap()
                 .to_string_lossy()
-                .starts_with("tty7-test-")
+                .starts_with("7shell-test-")
         );
         assert!(a.is_dir() && b.is_dir());
         let _ = std::fs::remove_dir_all(&a);
@@ -3630,7 +3630,7 @@ mod tests {
     }
 
     /// The macOS half of the same rule, stated as itself: nu follows the
-    /// platform convention there, which is *not* where tty7 keeps its own
+    /// platform convention there, which is *not* where 7shell keeps its own
     /// config (`~/.config/tty7`). Reading `~/.config/nushell` on a Mac finds
     /// nothing, and the wrapper then replaces a config it thinks is absent.
     #[cfg(target_os = "macos")]
@@ -3682,7 +3682,7 @@ mod tests {
     }
 
     /// End to end over a real pty: a user who *has* a config.nu must still
-    /// have it after tty7 points `nu --config` at the wrapper. `--config`
+    /// have it after 7shell points `nu --config` at the wrapper. `--config`
     /// replaces the user's config rather than adding to it, so a wrapper that
     /// fails to source it silently strips their prompt, aliases and
     /// keybindings.
@@ -3729,9 +3729,9 @@ mod tests {
             text.contains("probe=yes"),
             "the user's own config.nu must survive --config; got:\n{text}"
         );
-        // Assert on tty7's *own* marks, not on the substring `133;A`: stock
+        // Assert on 7shell's *own* marks, not on the substring `133;A`: stock
         // Nushell emits its own OSC 133 cycle alongside these, so a bare
-        // substring passes even when the wrapper never ran. tty7's hooks
+        // substring passes even when the wrapper never ran. 7shell's hooks
         // terminate with BEL and Nushell's with ST, which tells them apart.
         for mark in ["133;A\u{7}", "133;C\u{7}", FAILED_COMMAND_MARK] {
             assert!(
@@ -3772,7 +3772,7 @@ mod tests {
     /// and the like) turns `PROMPT_COMMAND` into an array with an entry of its
     /// own after ours. The first prompt round then ran that entry after
     /// bash-preexec had armed itself, it spent the arming, and the first line
-    /// typed in a new pane reported no C or D mark — `tty7 exec` read that as
+    /// typed in a new pane reported no C or D mark — `7shell exec` read that as
     /// a line the shell never ran.
     #[cfg(unix)]
     #[test]

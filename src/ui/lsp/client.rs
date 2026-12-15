@@ -362,7 +362,7 @@ impl LspClient {
 
 impl Drop for LspClient {
     fn drop(&mut self) {
-        // The last line of defence against a server outliving tty7's
+        // The last line of defence against a server outliving 7shell's
         // interest in it. A clean shutdown has already reaped it.
         self.kill();
     }

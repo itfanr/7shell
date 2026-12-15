@@ -208,9 +208,9 @@ pub(crate) const DEFAULT_TITLE: &str = "7shell";
 ///
 /// Anything but the placeholder counts. That is wider than "arrived over OSC
 /// 0/2" on purpose: an SSH pane answers to the host it dialled, and those are
-/// names tty7 gave the pane
+/// names 7shell gave the pane
 /// deliberately (#438) rather than the absence of one. The literal string
-/// `tty7` is the only title that says nothing, because it is the app's own
+/// `7shell` is the only title that says nothing, because it is the app's own
 /// name standing in for a pane that has never introduced itself.
 pub(crate) fn stated_title(title: &str) -> Option<&str> {
     match title.trim() {
@@ -287,7 +287,7 @@ fn cwd_is_on_host(pane_runs_remotely: bool, host_is_local: bool) -> bool {
 /// that host ever says about its own spelling, the directory it reports. A
 /// `/`-rooted cwd is a POSIX host's. A pane that has not said where it is
 /// falls to POSIX: there is no local drive to measure it from either way, and
-/// every host tty7 installs a server on over SSH or WSL spells paths that way.
+/// every host 7shell installs a server on over SSH or WSL spells paths that way.
 fn link_path_style(
     paths_are_local: bool,
     host_cwd: Option<&std::path::Path>,
@@ -672,11 +672,11 @@ fn settle_title(showing: &str, waiting: bool, incoming: &str) -> TitleSettle {
 
 const MAX_HISTORY_BYTES: u64 = 4 << 20;
 
-/// Where a remote scope's list is seeded from, besides what tty7 itself
+/// Where a remote scope's list is seeded from, besides what 7shell itself
 /// recorded for it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum HistorySeedSource {
-    /// Nothing to seed from: tty7's own record is all there is.
+    /// Nothing to seed from: 7shell's own record is all there is.
     None,
     /// The far end's shell history files, over the pane's own SSH connection.
     PaneSftp,
@@ -691,7 +691,7 @@ fn history_seed_source(
         return HistorySeedSource::None;
     }
     match remote {
-        // tty7 holds this pane's SSH connection itself, so the far end's
+        // 7shell holds this pane's SSH connection itself, so the far end's
         // files are one SFTP read away — and with shell integration on, the
         // prompt editor is the only history the user gets (#1142).
         Some(RemoteKind::NativeSsh) => HistorySeedSource::PaneSftp,
@@ -699,7 +699,7 @@ fn history_seed_source(
     }
 }
 
-/// What a history load reads besides tty7's own record of the scope.
+/// What a history load reads besides 7shell's own record of the scope.
 enum HistorySeedFetch {
     None,
     Sftp(crate::ui::sftp::SftpRoute),
@@ -1149,7 +1149,7 @@ fn wsl_share_distro(
 /// local `read_dir` raw, `/home/me` is `C:\home\me`, and the panel showed
 /// "Could not be read"). A cwd that is already a Windows path came from the
 /// Windows side of the pane and is readable as it stands. Anything else — a
-/// shell ssh'd onward to a machine tty7 has no link to — has no spelling
+/// shell ssh'd onward to a machine 7shell has no link to — has no spelling
 /// here, and rooting the tree at it could only list nothing or the wrong
 /// machine's files.
 fn files_cwd(
@@ -1345,7 +1345,7 @@ fn start_paste_uploads(
 ///
 /// The mode is what a `stat` reported *after* a `chmod 0700` the daemon
 /// watched succeed, which is the ownership proof: POSIX only lets a file's
-/// owner change its mode, so a directory tty7 can chmod and then observe at
+/// owner change its mode, so a directory 7shell can chmod and then observe at
 /// exactly `0700` is one the SSH user owns and nobody else can enter. A
 /// symlink is refused outright because `stat` follows links, so a link planted
 /// at the staging path would otherwise be judged by its target.
@@ -1983,7 +1983,7 @@ impl TerminalView {
     ///
     /// The pane's own host answers, never this machine on its behalf (#580).
     /// A shell that has ssh'd somewhere gets no answer at all: the paths it
-    /// reports are on a third machine tty7 has no link to, and neither this
+    /// reports are on a third machine 7shell has no link to, and neither this
     /// laptop's home nor the pane host's describes it — the same reason #568
     /// stopped resolving file links in those panes.
     pub fn display_home(&self, _cx: &gpui::App) -> Option<std::path::PathBuf> {
@@ -2035,7 +2035,7 @@ impl TerminalView {
         // Prefer what the shell said it was running. `running_title` is only
         // the window title as it stood when the command began, and a prompt
         // that titles by directory — a very common setup — made this ask
-        // "tty7 is still running. Closing ends it." about a folder. The
+        // "7shell is still running. Closing ends it." about a folder. The
         // OSC 133;C mark carries the submitted line itself.
         let named = Some(clamp_command(&unescape_mark_text(
             &self.terminal.running_command(),
@@ -2364,7 +2364,7 @@ impl TerminalView {
         }
 
         // Ctrl-R landing on the PTY is only worth a notice when the user still
-        // expects tty7's menu. With the prompt editor off, the shell owning
+        // expects 7shell's menu. With the prompt editor off, the shell owning
         // Ctrl-R is exactly what was asked for.
         if m.control
             && !m.platform
@@ -3931,7 +3931,7 @@ impl TerminalView {
         self.history_seed_pending = false;
         let fetch = match self.history_seed_fetch(cx) {
             // The pane's connection is not up yet (still authenticating, most
-            // likely): load what tty7 recorded now, and fetch the far end's
+            // likely): load what 7shell recorded now, and fetch the far end's
             // files once it is — see `seed_history_when_connected`.
             HistorySeedFetch::Sftp(_) if !self.ssh_connected() => {
                 self.history_seed_pending = true;
@@ -4208,7 +4208,7 @@ impl TerminalView {
         self.input_inactive_reason().is_none()
     }
 
-    /// Moves this pane between tty7's inline editor and the shell's own line
+    /// Moves this pane between 7shell's inline editor and the shell's own line
     /// editor while it is live.
     ///
     /// A line the user already typed is not dropped on the floor: it is handed
@@ -4279,7 +4279,7 @@ impl TerminalView {
     fn shell_owns_prompt(&self) -> bool {
         // With the prompt editor off the shell owns every prompt, always. That
         // is what keeps the gap hold and the typeahead record — both of which
-        // exist to feed tty7's editor, and one of which erases the line with
+        // exist to feed 7shell's editor, and one of which erases the line with
         // ^U before doing it — away from a line only ZLE is editing.
         !self.prompt_editor || self.shell_vi_prompt() || self.handoff_active()
     }
@@ -5293,7 +5293,7 @@ impl TerminalView {
         }
         // Typing goes to the prompt, so the view has to be looking at it.
         // Only the last branch below used to do this, which is the branch
-        // taken when tty7 is *not* driving the line — so scrolling up and
+        // taken when 7shell is *not* driving the line — so scrolling up and
         // typing did the one thing it must never do at a shell prompt:
         // accepted the characters somewhere the user could not see them.
         // `handle_editor_key` has always jumped, so Left and Backspace came
@@ -6156,9 +6156,9 @@ impl TerminalView {
             return false;
         }
         // A full-screen application drew what is on the grid and is watching
-        // the mouse itself, so pointing things out inside it is tty7 drawing
+        // the mouse itself, so pointing things out inside it is 7shell drawing
         // on somebody else's window. Holding the modifier says the user wants
-        // tty7's reading of the screen anyway, and then it is theirs to have.
+        // 7shell's reading of the screen anyway, and then it is theirs to have.
         if !armed && self.on_alt_screen() {
             if self.hovered_link.take().is_some() {
                 cx.notify();
@@ -7566,14 +7566,14 @@ enum SelectEndCopy {
     Editor,
 }
 
-/// Whether a right-click belongs to tty7's own context menu rather than to the
+/// Whether a right-click belongs to 7shell's own context menu rather than to the
 /// terminal application.
 ///
 /// A TUI that has turned mouse reporting on (vim with `set mouse=a`, lazygit,
 /// tmux, …) draws its own right-button menus, so popping the host menu on top
 /// of the application's is a double delivery of one click — #251. While
 /// reporting is active the unmodified click is the application's alone; Shift
-/// is the escape hatch that reaches tty7, matching how Shift already overrides
+/// is the escape hatch that reaches 7shell, matching how Shift already overrides
 /// mouse reporting for selection (`register_mouse_handlers`) and for the wheel
 /// (`wheel_route`).
 ///
@@ -8167,14 +8167,14 @@ mod tests {
         // A title from the program running in it.
         assert_eq!(stated_title("vim — main.rs"), Some("vim — main.rs"));
         assert_eq!(stated_title(" user@host:~/repo "), Some("user@host:~/repo"));
-        // A default tty7 chose for the pane itself is a name, not the absence
+        // A default 7shell chose for the pane itself is a name, not the absence
         // of one: an SSH pane answers to its host (#438) and a workspace pane
         // to its workspace, and neither gives way to a directory.
         assert_eq!(stated_title("prod-web"), Some("prod-web"));
         // So does the state a finished pane is left showing.
         assert_eq!(
-            stated_title("tty7 — process exited"),
-            Some("tty7 — process exited")
+            stated_title("7shell — process exited"),
+            Some("7shell — process exited")
         );
     }
 
@@ -8264,7 +8264,7 @@ mod tests {
 
     use crate::daemon::protocol::RemoteKind;
 
-    /// #1142: a native SSH host pane runs tty7's prompt editor over the far
+    /// #1142: a native SSH host pane runs 7shell's prompt editor over the far
     /// shell, so the far shell's own history is never consulted — the
     /// editor's list is all ↑, Ctrl+R and the ghost suggestion have. That
     /// list has to be seeded from the far end's files, over the pane's own
@@ -8281,7 +8281,7 @@ mod tests {
     #[test]
     fn history_seeding_keeps_to_the_machine_the_scope_names() {
         use super::{HistorySeedSource, history_seed_source};
-        // A bare `ssh` onward from the pane: tty7 has no connection to that
+        // A bare `ssh` onward from the pane: 7shell has no connection to that
         // box, and the files it can reach are another machine's.
         for kind in [RemoteKind::ForegroundSsh, RemoteKind::Wsl] {
             assert_eq!(
@@ -8870,7 +8870,7 @@ mod tests {
     fn a_file_command_that_cannot_spawn_comes_back_as_an_error() {
         let path = Path::new("/tmp/wherever.rs");
         // The binary does not exist, so the spawn itself fails.
-        assert!(super::run_file_command("tty7-no-such-binary {path}", path, None, None).is_err());
+        assert!(super::run_file_command("7shell-no-such-binary {path}", path, None, None).is_err());
         // A template whose tokens all expand to nothing is a config error,
         // not a silent no-op.
         assert!(super::run_file_command("{line}", path, None, None).is_err());
@@ -9070,7 +9070,7 @@ mod tests {
         assert!(
             !should_show_context_menu(true, false),
             "an unmodified right-click in mouse mode is the application's event, \
-             so tty7 must not also pop its own menu over it"
+             so 7shell must not also pop its own menu over it"
         );
     }
 
@@ -9078,7 +9078,7 @@ mod tests {
     fn shift_right_click_stays_the_escape_hatch_in_mouse_mode() {
         assert!(
             should_show_context_menu(true, true),
-            "Shift is the documented way to reach tty7's own menu inside a \
+            "Shift is the documented way to reach 7shell's own menu inside a \
              mouse-reporting TUI"
         );
     }
@@ -9771,7 +9771,7 @@ mod tests {
 
     #[test]
     fn before_input_covers_the_prompt_and_nothing_after_it() {
-        // ` tty7 git:(main) ` — the editor starts at column 17.
+        // ` 7shell git:(main) ` — the editor starts at column 17.
         assert!(before_input((0, 17), 12, 0));
         assert!(before_input((0, 17), 0, 0));
         assert!(!before_input((0, 17), 17, 0));
@@ -10475,7 +10475,7 @@ mod gpui_tests {
     /// can say why rather than doing nothing at all.
     #[gpui::test]
     fn a_relative_path_links_against_the_panes_own_directory(cx: &mut TestAppContext) {
-        let dir = std::env::temp_dir().join(format!("tty7-view-link-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("7shell-view-link-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("scratchpad")).expect("create scratchpad dir");
         let notes = dir.join("scratchpad/notes.md");
         std::fs::write(&notes, b"# notes").expect("create notes.md");
@@ -10701,7 +10701,8 @@ mod gpui_tests {
     /// opened the local copy without a word about it.
     #[gpui::test]
     fn a_pane_whose_paths_are_elsewhere_does_not_link_local_files(cx: &mut TestAppContext) {
-        let file = std::env::temp_dir().join(format!("tty7-elsewhere-{}.txt", std::process::id()));
+        let file =
+            std::env::temp_dir().join(format!("7shell-elsewhere-{}.txt", std::process::id()));
         std::fs::write(&file, b"local").expect("create local file");
         let line = format!("open {} now\r\n", file.display());
 
@@ -10786,7 +10787,7 @@ mod gpui_tests {
     /// span the element paints reaches across both rows.
     #[gpui::test]
     fn a_path_the_terminal_wrapped_is_hovered_as_one_link(cx: &mut TestAppContext) {
-        let dir = std::env::temp_dir().join(format!("tty7-view-wrap-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("7shell-view-wrap-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("a/bb/ccc/dddd")).expect("create dirs");
         std::fs::write(dir.join("a/bb/ccc/dddd/notes.md"), b"# notes").expect("create notes.md");
 
@@ -10840,7 +10841,7 @@ mod gpui_tests {
     /// out on every other column of a path written in CJK.
     #[gpui::test]
     fn the_second_column_of_a_wide_character_still_hovers(cx: &mut TestAppContext) {
-        let dir = std::env::temp_dir().join(format!("tty7-view-wide-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("7shell-view-wide-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("文档")).expect("create dirs");
         std::fs::write(dir.join("文档/笔记.md"), b"# notes").expect("create notes");
 
@@ -10878,10 +10879,10 @@ mod gpui_tests {
     }
 
     /// A full-screen application drew the grid and is watching the mouse
-    /// itself, so tty7 stays out of it until asked.
+    /// itself, so 7shell stays out of it until asked.
     #[gpui::test]
     fn a_path_under_a_full_screen_application_waits_for_the_modifier(cx: &mut TestAppContext) {
-        let dir = std::env::temp_dir().join(format!("tty7-view-alt-link-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("7shell-view-alt-link-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("scratchpad")).expect("create scratchpad dir");
         std::fs::write(dir.join("scratchpad/notes.md"), b"# notes").expect("create notes.md");
 
@@ -10913,7 +10914,7 @@ mod gpui_tests {
                 );
                 assert!(
                     view.hover_link_at(6, 0, true, cx),
-                    "asking for tty7's reading of the screen still gets it"
+                    "asking for 7shell's reading of the screen still gets it"
                 );
             })
             .unwrap();
@@ -11605,7 +11606,7 @@ mod gpui_tests {
             }
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
-        panic!("an emacs-mode prompt should re-enable tty7's local editor");
+        panic!("an emacs-mode prompt should re-enable 7shell's local editor");
     }
 
     fn wait_for_input_active(window: &gpui::WindowHandle<TerminalView>, cx: &mut TestAppContext) {
@@ -11800,7 +11801,7 @@ mod gpui_tests {
                 assert_eq!(
                     view.cmd.text(),
                     "n",
-                    "the first character on the fresh line belongs to tty7's editor"
+                    "the first character on the fresh line belongs to 7shell's editor"
                 );
             })
             .unwrap();
@@ -11873,7 +11874,7 @@ mod gpui_tests {
                     type_char(view, ch, window, cx);
                 }
                 view.complete_tab(true, cx);
-                assert!(view.completion.is_none(), "no tty7 menu while opted out");
+                assert!(view.completion.is_none(), "no 7shell menu while opted out");
                 assert_eq!(view.cmd.text(), "");
             })
             .unwrap();
@@ -12256,7 +12257,7 @@ mod gpui_tests {
 
     #[gpui::test]
     fn insert_newline_action_extends_the_line_and_enter_submits_it(cx: &mut TestAppContext) {
-        let dir = std::env::temp_dir().join(format!("tty7-covtest-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("7shell-covtest-{}", std::process::id()));
         std::fs::create_dir_all(&dir).ok();
         crate::core::config::set_config_dir(dir);
 
@@ -12681,7 +12682,7 @@ mod gpui_tests {
                 view.handle_editor_key(&key("ctrl-r"), cx);
                 assert!(
                     view.reverse_search.is_none(),
-                    "no tty7 menu while opted out"
+                    "no 7shell menu while opted out"
                 );
                 assert_eq!(view.cmd.text(), "", "the line went to the shell");
             })
@@ -12734,10 +12735,14 @@ mod gpui_tests {
                 };
                 view.on_key_down(&up, window, cx);
 
-                assert_eq!(view.cmd.text(), "", "nothing was typed into tty7's editor");
+                assert_eq!(
+                    view.cmd.text(),
+                    "",
+                    "nothing was typed into 7shell's editor"
+                );
                 assert!(
                     view.history_nav.is_none(),
-                    "Up never touched tty7's own history"
+                    "Up never touched 7shell's own history"
                 );
             })
             .unwrap();
@@ -12762,7 +12767,7 @@ mod gpui_tests {
 
     /// Tab and Ctrl-R are the two keys with their own opt-outs; turning the
     /// editor off has to hand them over too, without the missing-integration
-    /// notice that Ctrl-R raises when tty7 *wanted* the key and could not have
+    /// notice that Ctrl-R raises when 7shell *wanted* the key and could not have
     /// it.
     #[gpui::test]
     fn prompt_editor_off_hands_over_tab_and_ctrl_r(cx: &mut TestAppContext) {
@@ -12788,8 +12793,8 @@ mod gpui_tests {
                     prefer_character_input: false,
                 };
                 view.on_key_down(&ctrl_r, window, cx);
-                assert!(view.completion.is_none(), "no tty7 completion menu");
-                assert!(view.reverse_search.is_none(), "no tty7 history menu");
+                assert!(view.completion.is_none(), "no 7shell completion menu");
+                assert!(view.reverse_search.is_none(), "no 7shell history menu");
                 assert!(
                     view.integration_notice.is_none(),
                     "the shell owning ^R is what was asked for, not a gap to report"
@@ -14660,7 +14665,7 @@ mod gpui_tests {
             .update(cx, |view, window, cx| {
                 assert!(
                     !view.input_active(),
-                    "the foreground process, not tty7's editor, owns input"
+                    "the foreground process, not 7shell's editor, owns input"
                 );
                 view.on_key_down(
                     &KeyDownEvent {

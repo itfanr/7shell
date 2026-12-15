@@ -311,7 +311,7 @@ mod tests {
     fn pin_dir(name: &str) -> (PathBuf, std::sync::MutexGuard<'static, ()>) {
         let guard = CONFIG_DIR.lock().unwrap_or_else(|e| e.into_inner());
         let dir =
-            std::env::temp_dir().join(format!("tty7-singleton-{}-{name}", std::process::id()));
+            std::env::temp_dir().join(format!("7shell-singleton-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&dir).ok();
         crate::core::config::set_config_dir(dir);
         // `set_config_dir` is first-wins, so the directory in force may be one

@@ -3219,7 +3219,7 @@ mod tests {
     #[test]
     fn the_tree_reads_the_same_listing_out_of_the_host() {
         let host = tty7_core::host::local::LocalHost::new();
-        let tmp = std::env::temp_dir().join(format!("tty7-tree-host-{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("7shell-tree-host-{}", std::process::id()));
         let _ = host.remove(&tmp, true);
         host.create_dir(&tmp.join(".git"), true).unwrap();
         host.create_dir(&tmp.join("src"), true).unwrap();
@@ -3295,7 +3295,7 @@ mod tests {
     #[test]
     fn a_symlink_cycle_cannot_make_the_search_walk_forever() {
         let host = tty7_core::host::local::LocalHost::new();
-        let tmp = std::env::temp_dir().join(format!("tty7-tree-loop-{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("7shell-tree-loop-{}", std::process::id()));
         let _ = host.remove(&tmp, true);
         host.create_dir(&tmp, true).unwrap();
         host.write_file(&tmp.join("needle.rs"), b"").unwrap();
@@ -3411,7 +3411,7 @@ mod render_idle_gpui_tests {
     }
 
     pub(super) fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("tty7-idle-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("7shell-idle-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::canonicalize(&dir).unwrap()

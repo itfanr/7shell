@@ -655,9 +655,9 @@ mod exe_name_tests {
             "explorer.exe",
             "sleep",
             "tty7d",
-            "nottty7",
+            "not7shell",
             "7shell2",
-            "tty7.",
+            "7shell.",
             "",
         ] {
             assert!(
@@ -916,7 +916,7 @@ mod tests {
 
     #[test]
     fn connect_to_stale_socket_path_fails() {
-        let dir = std::env::temp_dir().join(format!("tty7-spawn-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("7shell-spawn-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("daemon.sock");
         let err = UnixStream::connect(&path).unwrap_err();

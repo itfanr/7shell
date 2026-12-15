@@ -223,7 +223,7 @@ fn build_shell_command(
 
 /// The program the pane is really about to exec.
 ///
-/// `resolved_program` is what tty7 *decided* to run before shell integration
+/// `resolved_program` is what 7shell *decided* to run before shell integration
 /// had its say, and for a default-prog builder that decision is
 /// `CommandBuilder::get_shell()` — the passwd entry — even when
 /// `default_prog()` swapped the builder for the shell that launched the daemon.
@@ -246,7 +246,7 @@ fn initial_working_directory(cwd: Option<PathBuf>) -> Option<PathBuf> {
     let forced = crate::core::config::working_directory_base();
     // A configured "Start in" path that is not a directory can never win the
     // pick below, so every new pane silently lands on the fallback and the
-    // mistyped path reads as a tty7 bug (#601). Settings refuses to save one
+    // mistyped path reads as a 7shell bug (#601). Settings refuses to save one
     // now, but a hand-edited config.json can still hold one — name it, with
     // the reason, at the moment it actually costs something (an explicit cwd
     // that resolves never consults the config, so that case stays quiet).
@@ -379,7 +379,7 @@ fn config_dir_env() -> Option<String> {
 /// reads `$SHELL`. A GUI launch inherits the login session's snapshot of it,
 /// so a pane told to run fish still advertised `/bin/zsh` and every one of
 /// those consumers walked off into the wrong shell (#342). Inside a pane, the
-/// shell tty7 was told to run *is* the user's shell, so that is what we name.
+/// shell 7shell was told to run *is* the user's shell, so that is what we name.
 ///
 /// Note this is the opposite direction from `shells::login_shell()`, which
 /// deliberately ignores `$SHELL` in favour of passwd: that answers "which
@@ -452,7 +452,7 @@ fn pane_environment(
         ("COLORTERM".to_string(), "truecolor".to_string()),
         ("TERM_PROGRAM".to_string(), TERM_PROGRAM_NAME.to_string()),
         ("TERM_PROGRAM_VERSION".to_string(), version.to_string()),
-        // tty7 renders OSC 8 links, but `supports-hyperlinks` (Claude Code,
+        // 7shell renders OSC 8 links, but `supports-hyperlinks` (Claude Code,
         // most Node CLIs) only trusts a fixed TERM_PROGRAM list and strips
         // them otherwise; this is the override it honours. It is checked
         // before the isTTY test, so such a tool now writes OSC 8 into
@@ -523,7 +523,7 @@ fn pane_environment(
     env
 }
 
-/// zsh integration works by pointing `ZDOTDIR` at tty7's redirector dir, which
+/// zsh integration works by pointing `ZDOTDIR` at 7shell's redirector dir, which
 /// then sources the user's own startup files from `SHELL7_USER_ZDOTDIR`. A
 /// `ZDOTDIR` in the configured `env` block is applied after that and used to
 /// win outright: zsh read the user's files directly and the pane came up with
@@ -579,9 +579,9 @@ fn apply_common_command_setup(
         cmd.env("PWD", dir);
     }
     // The AppImage runtime exports `ARGV0` (the path the image was launched
-    // by) into tty7's own environment, and the pane would inherit it. zsh
+    // by) into 7shell's own environment, and the pane would inherit it. zsh
     // treats an exported `ARGV0` as the argv[0] of every external command it
-    // runs, so each program in the pane is told it is `tty7-….AppImage` — and
+    // runs, so each program in the pane is told it is `7shell-….AppImage` — and
     // multiplexers like Volta's shims, which pick the tool from argv[0], fail
     // with "Could not find executable" (#1100). Nothing outside a single
     // command line ever wants it set, so the pane starts without it; the
@@ -770,7 +770,7 @@ struct PaneState {
     ///
     /// The near shell cannot be at a prompt while a connection owns its pty,
     /// so a mark that says "at a prompt" on a remote pane can only be the far
-    /// shell's — and that is the proof that the far side runs tty7's shell
+    /// shell's — and that is the proof that the far side runs 7shell's shell
     /// integration. Until it lands, the newest mark on the pane is the near
     /// shell's own "I started `ssh`", which says nothing about the far side
     /// and will never be superseded. Cleared whenever `remote` changes, so a
@@ -2785,7 +2785,7 @@ fn record_output(st: &mut PaneState, bytes: &[u8]) {
 /// A pane with no client attached has nobody to answer its queries, and a
 /// replay drops replies, so one asked then is never answered. Programs wait on
 /// these: Claude Code ends its OSC 11 theme check with DA1 and hangs on it,
-/// skipping every later check, so the theme flips tty7 reports never reach it.
+/// skipping every later check, so the theme flips 7shell reports never reach it.
 ///
 /// Returns the queries the daemon owes an answer to. With a client attached
 /// the client answers, so none are owed. Read under the state lock; the
@@ -3523,7 +3523,7 @@ mod tests {
     #[test]
     fn the_appimage_runtimes_argv0_does_not_reach_the_pane() {
         let mut cmd = CommandBuilder::new("/bin/sh");
-        cmd.env("ARGV0", "./tty7-26.9.5-linux-x86_64.AppImage");
+        cmd.env("ARGV0", "./7shell-26.9.5-linux-x86_64.AppImage");
         apply_common_command_setup(&mut cmd, &None, 1, None, "sh");
         assert_eq!(cmd.get_env("ARGV0"), None);
     }
@@ -3619,7 +3619,7 @@ mod tests {
             }
         }
 
-        let file = real.join("tty7-iwd-probe");
+        let file = real.join("7shell-iwd-probe");
         std::fs::write(&file, b"x").expect("write probe file");
         let got = initial_working_directory(Some(file.clone()));
         assert_ne!(got.as_deref(), Some(file.as_path()));
@@ -3703,10 +3703,10 @@ mod tests {
 
     #[test]
     fn only_user_authored_args_block_shell_integration() {
-        let chosen = |args: Vec<&str>, tty7: bool| ChosenShell {
+        let chosen = |args: Vec<&str>, defaults: bool| ChosenShell {
             program: r"C:\Program Files\Git\bin\bash.exe".to_string(),
             args: args.into_iter().map(str::to_string).collect(),
-            args_are_7shell_defaults: tty7,
+            args_are_7shell_defaults: defaults,
         };
 
         assert!(!has_custom_args(Some(&chosen(vec!["-i", "-l"], true))));
@@ -3816,7 +3816,10 @@ mod tests {
     fn env_only_integration_keeps_default_login_shell_builder() {
         let mut cmd = CommandBuilder::new_default_prog();
         let mut env = std::collections::HashMap::new();
-        env.insert("ZDOTDIR".to_string(), "/tmp/tty7-zdotdir-test".to_string());
+        env.insert(
+            "ZDOTDIR".to_string(),
+            "/tmp/7shell-zdotdir-test".to_string(),
+        );
         let injection = shell_integration::Injection {
             env,
             args: Vec::new(),
@@ -3832,7 +3835,7 @@ mod tests {
         );
         assert_eq!(
             cmd.get_env("ZDOTDIR").and_then(|value| value.to_str()),
-            Some("/tmp/tty7-zdotdir-test")
+            Some("/tmp/7shell-zdotdir-test")
         );
     }
 
@@ -4522,7 +4525,7 @@ mod tests {
 
         read(
             &mut st,
-            b"\x1b]7;file://h/work/tty7\x07\x1b]133;A\x07\x1b]133;B\x07",
+            b"\x1b]7;file://h/work/7shell\x07\x1b]133;A\x07\x1b]133;B\x07",
         );
         read(&mut st, b"\x1b]133;C;claude\x07");
         read(&mut st, b"\x1b]2;\xe2\x9c\xb3 fixing the switcher\x1b\\");
@@ -4542,7 +4545,7 @@ mod tests {
         );
         assert_eq!(
             st.cwd.as_deref(),
-            Some(std::path::Path::new("/work/tty7")),
+            Some(std::path::Path::new("/work/7shell")),
             "and the rung below it in the label ladder still knows the place"
         );
     }
@@ -4562,7 +4565,7 @@ mod tests {
         );
 
         // A shell that re-titles itself does it between the `D` and the `A`
-        // (tty7's zsh helper prepends the `D`; the PowerShell one titles in
+        // (7shell's zsh helper prepends the `D`; the PowerShell one titles in
         // its prompt function), so the title is the last word in the read.
         apply_signals(
             &mut st,
@@ -4580,7 +4583,7 @@ mod tests {
     }
 
     /// A pane with no shell integration never sees a mark, so nothing changes
-    /// for it: whatever it last called itself is all tty7 has.
+    /// for it: whatever it last called itself is all 7shell has.
     #[test]
     fn a_pane_without_shell_integration_keeps_its_title() {
         let mut st = test_state(true);
@@ -4862,7 +4865,7 @@ mod tests {
         );
 
         let chunk = s.feed(
-            b"\x1b]133;A\x07\x1b]7;file://host/repo/tty7\x07\r\ntty7 git:(main) \xe2\x9e\x9c ",
+            b"\x1b]133;A\x07\x1b]7;file://host/repo/7shell\x07\r\n7shell git:(main) \xe2\x9e\x9c ",
         );
         assert!(
             chunk.shell.last().unwrap().at_prompt,
@@ -5144,16 +5147,19 @@ mod tests {
         let (tx, rx) = mpsc::channel();
         st.subscriber = Some(tx);
 
-        apply_probed_cwd(&mut st, Some(PathBuf::from("/Users/alice/dev/tty7")));
+        apply_probed_cwd(&mut st, Some(PathBuf::from("/Users/alice/dev/7shell")));
 
-        assert_eq!(st.cwd.as_deref(), Some(Path::new("/Users/alice/dev/tty7")));
-        assert!(matches!(rx.try_recv(), Ok(DaemonMsg::Cwd(p)) if p == *"/Users/alice/dev/tty7"));
+        assert_eq!(
+            st.cwd.as_deref(),
+            Some(Path::new("/Users/alice/dev/7shell"))
+        );
+        assert!(matches!(rx.try_recv(), Ok(DaemonMsg::Cwd(p)) if p == *"/Users/alice/dev/7shell"));
     }
 
     #[cfg(unix)]
     #[test]
     fn probed_cwd_keeps_the_shells_spelling_for_a_symlinked_path() {
-        let tmp = std::env::temp_dir().join(format!("tty7-cwd-{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("7shell-cwd-{}", std::process::id()));
         let real = tmp.join("real");
         let link = tmp.join("link");
         std::fs::create_dir_all(&real).unwrap();
@@ -5176,13 +5182,16 @@ mod tests {
     #[test]
     fn probed_cwd_matching_the_reported_one_says_nothing() {
         let mut st = test_state(true);
-        st.cwd = Some(PathBuf::from("/Users/alice/dev/tty7"));
+        st.cwd = Some(PathBuf::from("/Users/alice/dev/7shell"));
         let (tx, rx) = mpsc::channel();
         st.subscriber = Some(tx);
 
-        apply_probed_cwd(&mut st, Some(PathBuf::from("/Users/alice/dev/tty7")));
+        apply_probed_cwd(&mut st, Some(PathBuf::from("/Users/alice/dev/7shell")));
 
-        assert_eq!(st.cwd.as_deref(), Some(Path::new("/Users/alice/dev/tty7")));
+        assert_eq!(
+            st.cwd.as_deref(),
+            Some(Path::new("/Users/alice/dev/7shell"))
+        );
         assert!(rx.try_recv().is_err());
     }
 
@@ -5198,7 +5207,7 @@ mod tests {
         let (tx, rx) = mpsc::channel();
         st.subscriber = Some(tx);
 
-        apply_probed_cwd(&mut st, Some(PathBuf::from("/Users/alice/dev/tty7")));
+        apply_probed_cwd(&mut st, Some(PathBuf::from("/Users/alice/dev/7shell")));
 
         assert_eq!(st.cwd, None);
         assert!(rx.try_recv().is_err());
@@ -5326,14 +5335,16 @@ mod tests {
     #[test]
     fn attach_replays_initial_cwd_even_before_shell_reports_osc7() {
         let mut st = test_state(true);
-        st.cwd = Some(PathBuf::from("/Users/alice/clone/tty7"));
+        st.cwd = Some(PathBuf::from("/Users/alice/clone/7shell"));
 
         let (tx, rx) = mpsc::channel();
         attach_subscriber(&mut st, tx);
 
         assert!(matches!(rx.try_recv(), Ok(DaemonMsg::Size(_))));
         assert!(matches!(rx.try_recv(), Ok(DaemonMsg::Snapshot(_))));
-        assert!(matches!(rx.try_recv(), Ok(DaemonMsg::Cwd(p)) if p == *"/Users/alice/clone/tty7"));
+        assert!(
+            matches!(rx.try_recv(), Ok(DaemonMsg::Cwd(p)) if p == *"/Users/alice/clone/7shell")
+        );
     }
 
     /// Issue #774: `btop` sends its alternate-screen and mouse-reporting
@@ -6645,7 +6656,7 @@ mod tests {
             ForegroundProbes {
                 group: Box::new(|| None),
                 remote: Box::new(|| None),
-                cwd: Box::new(|| Some(PathBuf::from("/Users/alice/dev/tty7"))),
+                cwd: Box::new(|| Some(PathBuf::from("/Users/alice/dev/7shell"))),
             },
             Arc::new(DeathReporter::new(|| {})),
         );
@@ -6653,11 +6664,11 @@ mod tests {
 
         assert_eq!(
             state.lock().unwrap().cwd.as_deref(),
-            Some(Path::new("/Users/alice/dev/tty7"))
+            Some(Path::new("/Users/alice/dev/7shell"))
         );
         assert!(matches!(sub_rx.try_recv(), Ok(DaemonMsg::Output(_))));
         assert!(
-            matches!(sub_rx.try_recv(), Ok(DaemonMsg::Cwd(p)) if p == *"/Users/alice/dev/tty7")
+            matches!(sub_rx.try_recv(), Ok(DaemonMsg::Cwd(p)) if p == *"/Users/alice/dev/7shell")
         );
     }
 
@@ -6878,7 +6889,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_configured_shell_variable_outranks_the_shell_7shell_launched() {
-        // Same precedence contract as TERM_PROGRAM: tty7 describes the pane,
+        // Same precedence contract as TERM_PROGRAM: 7shell describes the pane,
         // the user's own `env` block gets the last word.
         let configured = [("SHELL".to_string(), "/bin/ksh".to_string())]
             .into_iter()
@@ -6954,7 +6965,7 @@ mod tests {
         assert_eq!(
             launched_shell_program(&configured, "/bin/zsh"),
             "/opt/homebrew/bin/fish",
-            "a builder with an argv has already overruled whatever tty7 resolved"
+            "a builder with an argv has already overruled whatever 7shell resolved"
         );
 
         assert_eq!(
@@ -7205,7 +7216,7 @@ mod tests {
         // else's control endpoint, and anything deriving one path from the other
         // by filename got the wrong socket. Both must come from the config dir,
         // and they must not collide.
-        let dir = std::path::Path::new("/tmp/tty7-endpoint-test");
+        let dir = std::path::Path::new("/tmp/7shell-endpoint-test");
         let pane = crate::daemon::transport::socket_path_for(dir);
         let control = crate::host::server::socket_path_in(dir, &[]).expect("short enough path");
 

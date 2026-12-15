@@ -55,7 +55,7 @@ fn assert_scratch_config_dir(what: &str) {
 
 #[cfg(test)]
 pub(crate) fn pin_test_config_dir() {
-    let dir = std::env::temp_dir().join(format!("tty7-covtest-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("7shell-covtest-{}", std::process::id()));
     std::fs::create_dir_all(&dir).ok();
     set_config_dir(dir);
 }
@@ -96,7 +96,7 @@ mod tests {
             assert!(!is_real_user_config_dir(Some(&real.join("scratch"))));
         }
         assert!(!is_real_user_config_dir(Some(Path::new(
-            "/tmp/tty7-scratch"
+            "/tmp/7shell-scratch"
         ))));
         assert!(!is_real_user_config_dir(None));
     }

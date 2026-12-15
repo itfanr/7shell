@@ -44,7 +44,7 @@ pub(crate) fn icon_is_up() -> bool {
 /// Actions that arrived before the dispatch loop existed, replayed by `init`.
 ///
 /// A toast click can reach a process before it has a window: Windows launches
-/// tty7 over COM to deliver a click on a toast in notification history, and
+/// 7shell over COM to deliver a click on a toast in notification history, and
 /// calls in as soon as the class object is registered — well before the first
 /// window, and with it this loop, is up. Bounded so a process whose loop never
 /// starts cannot grow it without limit; the oldest click is the one to lose.

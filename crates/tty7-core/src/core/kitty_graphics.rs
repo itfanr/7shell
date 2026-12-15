@@ -20,7 +20,7 @@
 //! depends on where the pane lives:
 //!
 //! - Direct (`t=d`, base64 inline) is always honored — it is the only medium
-//!   that survives tty7's socket + SSH topology.
+//!   that survives 7shell's socket + SSH topology.
 //! - File (`t=f`/`t=t`) and shared memory (`t=s`) are honored only on a *local*
 //!   unix pane, where the name resolves on this host and the daemon can read it
 //!   without anything crossing a tunnel. Everywhere else — a remote pane, or a
@@ -340,7 +340,7 @@ impl GraphicsSniffer {
     }
 
     /// Update whether the sender currently shares this host's filesystem. A pane
-    /// is local when tty7 spawned a local shell and no foreground `ssh` owns the
+    /// is local when 7shell spawned a local shell and no foreground `ssh` owns the
     /// PTY; that can flip mid-session, and it gates whether the next `a=q` probe
     /// is answered `OK` for file/shm transfer. Cheap enough to call per chunk.
     pub fn set_local(&mut self, local: bool) {
@@ -452,7 +452,7 @@ pub enum Sniffed<'a> {
     Segments(Vec<Segment>),
 }
 
-/// The kitty action key (`a=`). Only the variants tty7 acts on are named; the
+/// The kitty action key (`a=`). Only the variants 7shell acts on are named; the
 /// rest of the protocol (frames, animation, compose) folds into `Other`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
@@ -496,7 +496,7 @@ pub enum Medium {
 
 /// Parsed kitty graphics control keys (the `k=v,k=v` list before the `;`).
 ///
-/// Only the keys tty7 needs are surfaced; unknown keys are ignored so forward
+/// Only the keys 7shell needs are surfaced; unknown keys are ignored so forward
 /// protocol additions degrade quietly rather than failing the whole command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Control {
@@ -1061,7 +1061,7 @@ fn shm_name_is_wellformed(name: &[u8]) -> bool {
 /// daemon forwards to the client's image store. The full kitty delete grammar is
 /// rich (by id, by placement, by cell, by z-index, …); the client only needs the
 /// target selector plus the id/placement it may scope to, which is all any sender
-/// tty7 targets — most often `d=A` (delete everything) — actually uses.
+/// 7shell targets — most often `d=A` (delete everything) — actually uses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ImageDelete {
     /// The `d=` selector byte (e.g. `A`/`a` = all, `i` = by id, `p` = by
@@ -1222,7 +1222,7 @@ impl GraphicsParser {
             // keep. Routing it through `accept_chunk` would emit an `Image` with
             // an empty payload — a frame the client can only throw away — so
             // drop it here instead. Senders that split transmit from placement
-            // get nothing; `a=T` (the shape every sender tty7 targets uses)
+            // get nothing; `a=T` (the shape every sender 7shell targets uses)
             // is unaffected.
             Action::Display => None,
             // An action we don't handle, with nothing in flight: drop it.
@@ -1637,7 +1637,7 @@ mod tests {
         // confirm the file is deleted afterward (the one-shot handoff contract).
         let rgba = [0x11u8, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88];
         let dir = std::env::temp_dir();
-        let path = dir.join(format!("tty7-kitty-test-{}.rgba", std::process::id()));
+        let path = dir.join(format!("7shell-kitty-test-{}.rgba", std::process::id()));
         std::fs::write(&path, rgba).unwrap();
         let t = MediumTransfer {
             medium: Medium::TempFile,
@@ -1719,7 +1719,7 @@ mod tests {
         assert!(!path_is_in_temp_dir(std::path::Path::new("/etc/hosts")));
         // A path that doesn't resolve at all can't be vouched for.
         assert!(!path_is_in_temp_dir(std::path::Path::new(
-            "/nonexistent-tty7-test-path"
+            "/nonexistent-7shell-test-path"
         )));
         // The temp dir itself is not a file we'd ever unlink.
         assert!(!path_is_in_temp_dir(&std::env::temp_dir()));

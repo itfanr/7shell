@@ -2,7 +2,7 @@
 //!
 //! A window renders its own tabs from live terminals: OSC titles, unread
 //! counts. Everyone else — the switcher listing a workspace
-//! it does not own, `tty7 tab ls` on the other side of a socket — has only
+//! it does not own, `7shell tab ls` on the other side of a socket — has only
 //! the machine tree. This is the reading of that tree, kept in one place so
 //! the CLI and the GUI name a tab the same way.
 
@@ -63,7 +63,7 @@ pub enum TabLabel<'a> {
 /// number (#438).
 ///
 /// Only a port. Anything else after the colon is a path and is kept, because
-/// the paths that arrive here are not all `/…` or `~/…`: tty7's own PowerShell
+/// the paths that arrive here are not all `/…` or `~/…`: 7shell's own PowerShell
 /// integration writes `ann@BOX:C:/src` for a cwd off the home drive, and
 /// Debian's stock bash title is `\u@\h: \w` — a space, which belongs to the
 /// head rather than to the path.
@@ -257,7 +257,7 @@ mod tests {
         assert_eq!(
             strip_host_prefix("ann@BOX:C:/src"),
             "C:/src",
-            "tty7's own pwsh title names a drive when the cwd is off the home drive"
+            "7shell's own pwsh title names a drive when the cwd is off the home drive"
         );
         assert_eq!(strip_host_prefix("user@host:   "), "");
         assert_eq!(

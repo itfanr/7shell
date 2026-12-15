@@ -6,7 +6,7 @@
 //! The daemon is started by the GUI, so it and every shell it forks answer to
 //! that GUI. That holds only while the GUI lives. The daemon is built to outlive
 //! it — an update relaunches the GUI and keeps the shells — and once the GUI
-//! that launched it is gone, new panes are no longer attributed to tty7.app.
+//! that launched it is gone, new panes are no longer attributed to 7shell.app.
 //! Local Network then falls back to judging each binary on its own, and a
 //! Homebrew `node` or `python` gets `EHOSTUNREACH` on the LAN while `/usr/bin`
 //! tools, which are exempt, keep working.
@@ -16,11 +16,11 @@
 //! `posix_spawn` with `POSIX_SPAWN_SETEXEC`, which is `execve` with spawn
 //! attributes: same pid, same descriptors, same session — with
 //! `responsibility_spawnattrs_setdisclaim` set. The new image is then
-//! responsible for itself, and it is tty7.app's own signed executable, so its
-//! shells are attributed to tty7 however long it outlives any window.
+//! responsible for itself, and it is 7shell.app's own signed executable, so its
+//! shells are attributed to 7shell however long it outlives any window.
 //!
 //! Doing it at the top of the server's startup covers every way a daemon
-//! image starts: a fresh spawn from the GUI or `tty7-cli`. Shells forked
+//! image starts: a fresh spawn from the GUI or `7shell-cli`. Shells forked
 //! *before* that keep the attribution they were born with; only panes opened
 //! afterwards pick up the new one.
 //!
@@ -189,7 +189,8 @@ mod tests {
             return;
         };
 
-        let dir = std::env::temp_dir().join(format!("tty7-responsibility-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("7shell-responsibility-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
 
