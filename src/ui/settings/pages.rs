@@ -1242,6 +1242,16 @@ impl Tty7App {
         let trim = self.settings_switch("term-clip-trim", clip_trim, cx, |this, on, _, cx| {
             this.set_clipboard_trim(on, cx)
         });
+        let zmodem = cx.global::<Config>().zmodem_transfer;
+        let trzsz = cx.global::<Config>().trzsz_transfer;
+        let zmodem_transfer =
+            self.settings_switch("term-zmodem-transfer", zmodem, cx, |this, on, _, cx| {
+                this.set_zmodem_transfer(on, cx)
+            });
+        let trzsz_transfer =
+            self.settings_switch("term-trzsz-transfer", trzsz, cx, |this, on, _, cx| {
+                this.set_trzsz_transfer(on, cx)
+            });
         let join_wrapped = cx.global::<Config>().copy_join_wrapped;
         let join =
             self.settings_switch("copy-join-wrapped", join_wrapped, cx, |this, on, _, cx| {
@@ -1394,6 +1404,28 @@ impl Tty7App {
                         t(L10nKey::SettingsMouseZoom),
                         t(L10nKey::SettingsMouseZoomDesc),
                         zoom,
+                        cx,
+                    ),
+                ]
+                .map(IntoElement::into_any_element),
+                cx,
+            ),
+        );
+        groups.push(
+            self.settings_group(
+                Some(t(L10nKey::SettingsFileTransfer)),
+                None,
+                [
+                    self.settings_row(
+                        t(L10nKey::SettingsZmodemTransfer),
+                        t(L10nKey::SettingsZmodemTransferDesc),
+                        zmodem_transfer,
+                        cx,
+                    ),
+                    self.settings_row(
+                        t(L10nKey::SettingsTrzszTransfer),
+                        t(L10nKey::SettingsTrzszTransferDesc),
+                        trzsz_transfer,
                         cx,
                     ),
                 ]

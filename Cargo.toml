@@ -119,6 +119,27 @@ plist = "1"
 # gpui's own clipboard code, so pinning it here adds no new native code.
 image = "0.25"
 
+# trzsz transfer engine (`terminal::transfer::trzsz`). Frames ride zlib+base64
+# (`base64` + `flate2`), and every file's integrity is an MD5 digest (`md-5`).
+# All three are already in the tree — base64 via reqwest/gpui, flate2 via
+# `tty7-core`'s tarball handling, md-5 via the SSH stack — so pinning them here
+# adds no new native code. flate2's default features can select a C zlib; the
+# pure-Rust `rust_backend` (miniz_oxide, already compiled) keeps that from
+# happening.
+base64 = "0.22"
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+md-5 = "0.10"
+
+# Native open-file dialog for in-band transfers (`terminal::view`). A `trz`/`rz`
+# that ends up waiting for files wants the files it should send, and the pane's
+# context menu raises the same picker when it keys the command itself. The
+# dialog blocks its own OS thread, so the UI keeps painting while it is open.
+# `xdg-portal` keeps the Linux path on the desktop portal — no GTK linkage, the
+# same reasoning as the Linux tray entry further down; `common-controls-v6` is
+# the Vista-style dialog on Windows. macOS needs no feature at all.
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "common-controls-v6"] }
+
+
 # HTTP client for the startup update check (`core::update`): one GET to the
 # GitHub releases API to see if a newer version has shipped. `reqwest_client`
 # wraps Zed's `zed-reqwest` fork behind gpui's `http_client` trait (re-exported

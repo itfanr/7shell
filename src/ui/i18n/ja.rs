@@ -1473,6 +1473,22 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsCopyJoinWrappedDesc => {
             "Claude Code のペインで、Claude が画面端で折り返した行をつなげ、段落を 1 行として貼り付けます。⌘⌥C または「そのままコピー」で表示どおりにコピーします"
         }
+        L10nKey::TerminalContextTrzUpload => "trz でアップロード…",
+        L10nKey::TerminalContextRzUpload => "rz でアップロード…",
+        L10nKey::TransferBarWaitingFiles => "ファイルを待っています",
+        L10nKey::TransferBarPickFiles => "ファイルを選択…",
+        L10nKey::TransferDone => "転送が完了しました",
+        L10nKey::TransferFailed => "転送に失敗しました",
+        L10nKey::TransferCancelled => "転送をキャンセルしました",
+        L10nKey::SettingsFileTransfer => "ファイル転送",
+        L10nKey::SettingsZmodemTransfer => "ZMODEM（rz / sz）",
+        L10nKey::SettingsZmodemTransferDesc => {
+            "プログラムが開始した ZMODEM 転送に応答します：sz のダウンロードは「ダウンロード」フォルダーに保存され、rz ではここで送信するファイルを選びます。オフにすると転送は普通の出力として端末に表示されます"
+        }
+        L10nKey::SettingsTrzszTransfer => "trzsz（trz / tsz）",
+        L10nKey::SettingsTrzszTransferDesc => {
+            "trzsz 転送にも同じく応答し、進行状況表示とドラッグ＆ドロップでの送信に対応します"
+        }
     })
 }
 

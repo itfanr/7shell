@@ -166,7 +166,9 @@ actions!(
         ClearScrollback,
         InsertNewline,
         InsertNewlineFallback,
-        RunReverseSearchSelection
+        RunReverseSearchSelection,
+        TransferTrzszUpload,
+        TransferZmodemUpload
     ]
 );
 
@@ -492,6 +494,22 @@ pub struct TerminalView {
     reverse_search: Option<ReverseSearch>,
     integration_notice: Option<String>,
     integration_notice_shown: bool,
+    /// Files the user already chose for an upload that has not reached its
+    /// file-waiting pause yet — picked from the context menu while nothing
+    /// was running, or while the session was still arming. The poll hands
+    /// them over the moment the session asks.
+    transfer_pending: Vec<std::path::PathBuf>,
+    /// The last finished session — its final snapshot, so the bar can say
+    /// what landed or why it stopped, and the engine's own closing line.
+    /// Kept until the user dismisses it; a session that replaces it is
+    /// just the newest thing worth saying.
+    transfer_last: Option<(crate::terminal::transfer::TransferStatus, String)>,
+    /// What the bar last painted for the live session, so the bytes
+    /// moving repaint it while a poll that moved nothing spends no frame.
+    transfer_painted: Option<(u64, u64, u64)>,
+    /// A native file picker is open for this pane. The one `trz` asks for
+    /// and the one the context menu raises must not stack into two.
+    transfer_picking: bool,
     created_at: std::time::Instant,
     editor_selecting: bool,
     editor_select_gesture: bool,
@@ -1890,6 +1908,10 @@ impl TerminalView {
             reverse_search: None,
             integration_notice: None,
             integration_notice_shown: false,
+            transfer_pending: Vec::new(),
+            transfer_last: None,
+            transfer_painted: None,
+            transfer_picking: false,
             created_at: std::time::Instant::now(),
             editor_selecting: false,
             editor_select_gesture: false,
@@ -3399,6 +3421,13 @@ impl TerminalView {
     }
 
     pub(super) fn drop_files(&mut self, paths: &ExternalPaths, cx: &mut Context<Self>) {
+        // An upload in its file-waiting pause takes whatever lands — the
+        // pause exists for this — where pasting the paths as text would
+        // leave the far end hanging mid-transfer.
+        if self.terminal.transfer.awaiting_files() {
+            self.queue_transfer_files(paths.paths().to_vec(), cx);
+            return;
+        }
         self.paste_local_paths(paths.paths().to_vec(), cx);
     }
 
@@ -3576,6 +3605,123 @@ impl TerminalView {
         })
         .detach();
         true
+    }
+
+    /// The view's half of the transfer loop: write the session's replies
+    /// down the pane's link, advance its deadlines, hand over the files a
+    /// user queued the moment an upload asks for them, and repaint while
+    /// the bar's numbers move. Runs on every poll and every output wakeup.
+    fn poll_transfer(&mut self, cx: &mut Context<Self>) {
+        let transfer = self.terminal.transfer.clone();
+        // The settings toggles ride every poll, so a flip in Settings takes
+        // hold on live panes without rebuilding them — and an announce
+        // arriving the same instant is answered by whatever the flip says.
+        let (zmodem, trzsz) = {
+            let cfg = cx.global::<Config>();
+            (cfg.zmodem_transfer, cfg.trzsz_transfer)
+        };
+        transfer.set_enabled(zmodem, trzsz);
+        for chunk in transfer.take_outbound() {
+            self.terminal.write(chunk);
+        }
+        transfer.tick(std::time::Instant::now());
+        for event in transfer.take_events() {
+            match event {
+                crate::terminal::transfer::TransferEvent::Started { needs_files, .. } => {
+                    // trz asks for its files as soon as it has answered
+                    // the far end; raising the picker here is what a
+                    // terminal that speaks trzsz does. The drop target
+                    // and the bar's own button stay working alongside,
+                    // and a picker this pane already has open is the
+                    // answer to both.
+                    if needs_files && !self.transfer_picking {
+                        self.pick_transfer_files(cx);
+                    }
+                }
+                crate::terminal::transfer::TransferEvent::Finished { status, message } => {
+                    self.transfer_last = Some((status, message));
+                    // Whatever was parked for the session is stale now;
+                    // a next upload wants files picked for it, not the
+                    // last one's leftovers.
+                    self.transfer_pending.clear();
+                }
+            }
+            cx.notify();
+        }
+        if transfer.awaiting_files() && !self.transfer_pending.is_empty() {
+            transfer.offer_files(
+                std::mem::take(&mut self.transfer_pending),
+                std::time::Instant::now(),
+            );
+            cx.notify();
+        }
+        // Bytes moving repaint the bar; a poll that moved nothing does not
+        // spend a frame on it.
+        match transfer.status() {
+            Some(status) => {
+                let paint = (status.serial, status.bytes_done, status.bytes_total);
+                if self.transfer_painted != Some(paint) {
+                    self.transfer_painted = Some(paint);
+                    cx.notify();
+                }
+            }
+            None if self.transfer_painted.is_some() => {
+                self.transfer_painted = None;
+                cx.notify();
+            }
+            None => {}
+        }
+    }
+
+    /// Hand files to the pane's transfer: straight to a session already in
+    /// its file-waiting pause, parked until one arms otherwise.
+    fn queue_transfer_files(&mut self, files: Vec<std::path::PathBuf>, cx: &mut Context<Self>) {
+        if files.is_empty() {
+            return;
+        }
+        if self.terminal.transfer.awaiting_files() {
+            self.terminal
+                .transfer
+                .offer_files(files, std::time::Instant::now());
+        } else {
+            self.transfer_pending.extend(files);
+        }
+        cx.notify();
+    }
+
+    /// Raise the native open-file dialog for this pane's upload. The
+    /// dialog blocks its own OS thread — the UI keeps painting — and its
+    /// answer comes back through a channel into the pane.
+    fn pick_transfer_files(&mut self, cx: &mut Context<Self>) {
+        self.transfer_picking = true;
+        let (tx, rx) = smol::channel::bounded::<Vec<std::path::PathBuf>>(1);
+        let spawned = std::thread::Builder::new()
+            .name("transfer-file-picker".into())
+            .spawn(move || {
+                let picked = rfd::FileDialog::new().pick_files();
+                let _ = smol::block_on(tx.send(picked.unwrap_or_default()));
+            });
+        if spawned.is_err() {
+            self.transfer_picking = false;
+            return;
+        }
+        cx.spawn(async move |this, cx| {
+            let picked = rx.recv().await.unwrap_or_default();
+            let _ = this.update(cx, |this, cx| {
+                this.transfer_picking = false;
+                this.queue_transfer_files(picked, cx);
+            });
+        })
+        .detach();
+    }
+
+    /// Keys `trz`/`rz` onto the pane's line and runs it: the far end
+    /// answers with its announce, the reader diverts that into a session,
+    /// and the files the picker brings are handed over the moment the
+    /// session reaches its file-waiting pause.
+    fn start_transfer_upload(&mut self, program: &'static str, cx: &mut Context<Self>) {
+        self.terminal.write(format!("{program}\r").into_bytes());
+        self.pick_transfer_files(cx);
     }
 
     /// Fall back to the local paths when nothing could be staged on the remote
@@ -3817,6 +3963,10 @@ impl TerminalView {
         if self.terminal.exited {
             return;
         }
+        // A live transfer's replies ride the same link as keystrokes, and
+        // its deadlines only advance where the poll runs. The reader's
+        // divert armed it; this is the other half of the loop.
+        self.poll_transfer(cx);
         let at_prompt = self.terminal.at_prompt();
 
         if self
@@ -7047,6 +7197,226 @@ impl TerminalView {
         Some(Self::notice_pill(text, cx))
     }
 
+    /// The pane's transfer bar: one pill over the grid's bottom-right
+    /// corner saying what a transfer is doing, with the buttons that state
+    /// offers — pick and cancel while an upload waits for its files,
+    /// cancel while bytes move, reveal and dismiss once a session ends.
+    /// `None` when neither a live session nor an un-dismissed result has
+    /// anything to say.
+    fn render_transfer_bar(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        use crate::terminal::transfer::Phase;
+
+        let theme = cx.theme();
+        let mut row = div().flex().items_center().gap_2().min_w_0();
+        let mut buttons: Vec<gpui::Stateful<gpui::Div>> = Vec::new();
+        let mut progress: Option<f32> = None;
+        if let Some(status) = self.terminal.transfer.status() {
+            let waiting = status.phase == Phase::WaitingFiles;
+            let arrow_color = match status.direction {
+                crate::terminal::transfer::Direction::Upload => theme.green,
+                crate::terminal::transfer::Direction::Download => theme.cyan,
+            };
+            row = row
+                .child(
+                    div()
+                        .flex_none()
+                        .text_color(arrow_color)
+                        .child(status.direction.arrow()),
+                )
+                .child(
+                    div()
+                        .flex_none()
+                        .text_color(theme.muted_foreground)
+                        .child(status.protocol.name()),
+                );
+            if !status.file.is_empty() {
+                row = row.child(
+                    div()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .text_ellipsis()
+                        .text_color(theme.foreground)
+                        .child(status.file.clone()),
+                );
+            }
+            if waiting {
+                row = row.child(
+                    div()
+                        .flex_none()
+                        .text_color(theme.muted_foreground)
+                        .child(t(L10nKey::TransferBarWaitingFiles).to_string()),
+                );
+                let pick =
+                    cx.listener(|this, _: &gpui::ClickEvent, _, cx| this.pick_transfer_files(cx));
+                buttons.push(Self::transfer_pill_button(
+                    "transfer-pick",
+                    t(L10nKey::TransferBarPickFiles),
+                    cx,
+                    pick,
+                ));
+            } else if status.bytes_total > 0 || status.bytes_done > 0 {
+                let moved = if status.bytes_total > 0 {
+                    format!(
+                        "{}/{}",
+                        crate::terminal::transfer::paths::human_size(status.bytes_done),
+                        crate::terminal::transfer::paths::human_size(status.bytes_total),
+                    )
+                } else {
+                    crate::terminal::transfer::paths::human_size(status.bytes_done)
+                };
+                row = row.child(
+                    div()
+                        .flex_none()
+                        .text_color(theme.muted_foreground)
+                        .child(moved),
+                );
+                if status.bytes_total > 0 {
+                    progress =
+                        Some((status.bytes_done as f32 / status.bytes_total as f32).clamp(0., 1.));
+                }
+            }
+            let cancel = cx.listener(|this, _: &gpui::ClickEvent, _, cx| {
+                this.terminal.transfer.cancel(std::time::Instant::now());
+                cx.notify();
+            });
+            buttons.push(Self::transfer_pill_button(
+                "transfer-cancel",
+                t(L10nKey::Cancel),
+                cx,
+                cancel,
+            ));
+        } else if let Some((status, message)) = self.transfer_last.as_ref() {
+            let (label, color) = match status.phase {
+                Phase::Done => (t(L10nKey::TransferDone), theme.green),
+                Phase::Failed => (t(L10nKey::TransferFailed), theme.red),
+                _ => (t(L10nKey::TransferCancelled), theme.muted_foreground),
+            };
+            row = row.child(div().flex_none().text_color(color).child(label));
+            let detail = match status.phase {
+                Phase::Failed => status
+                    .error
+                    .clone()
+                    .or_else(|| (!message.is_empty()).then(|| message.clone())),
+                Phase::Done => {
+                    let saved = status
+                        .saved
+                        .iter()
+                        .map(|p| p.display().to_string())
+                        .collect::<Vec<_>>()
+                        .join("  ");
+                    (!saved.is_empty()).then_some(saved)
+                }
+                _ => None,
+            };
+            if let Some(detail) = detail {
+                row = row.child(
+                    div()
+                        .min_w_0()
+                        .flex_1()
+                        .overflow_hidden()
+                        .text_ellipsis()
+                        .text_color(theme.muted_foreground)
+                        .child(detail),
+                );
+            }
+            if let Some(first) = status.saved.first() {
+                let path = first.clone();
+                let reveal = cx.listener(move |_this, _: &gpui::ClickEvent, _, _| {
+                    if let Err(e) = reveal_file_path(&path) {
+                        log::warn!("reveal downloaded file: {e}");
+                    }
+                });
+                let reveal_label = match cfg!(target_os = "macos") {
+                    true => L10nKey::AppMenuRevealInFinder,
+                    false => L10nKey::AppMenuRevealInFolder,
+                };
+                buttons.push(Self::transfer_pill_button(
+                    "transfer-reveal",
+                    t(reveal_label),
+                    cx,
+                    reveal,
+                ));
+            }
+            let dismiss = cx.listener(|this, _: &gpui::ClickEvent, _, cx| {
+                this.transfer_last = None;
+                cx.notify();
+            });
+            buttons.push(Self::transfer_pill_button(
+                "transfer-dismiss",
+                t(L10nKey::Close),
+                cx,
+                dismiss,
+            ));
+        } else {
+            return None;
+        }
+        let buttons = buttons
+            .into_iter()
+            .fold(div().flex_none().justify_end().gap_2(), |folded, button| {
+                folded.child(button)
+            });
+        Some(
+            div()
+                .absolute()
+                // The notice pills own the bottom strip; this floats a
+                // row above them so both can show at once.
+                .bottom(px(GRID_PAD_Y + 28.))
+                .right(px(GRID_PAD_X))
+                .max_w(px(460.))
+                .px_3()
+                .py_2()
+                .bg(theme.popover)
+                .border_1()
+                .border_color(theme.border)
+                .rounded(px(6.))
+                .flex()
+                .flex_col()
+                .gap_1p5()
+                .text_size(px(12.))
+                .child(row)
+                .children(progress.map(|frac| {
+                    div()
+                        .w_full()
+                        .h(px(3.))
+                        .overflow_hidden()
+                        .rounded_full()
+                        .bg(theme.muted)
+                        .child(
+                            div()
+                                .h_full()
+                                .rounded_full()
+                                .bg(theme.cyan)
+                                .w(gpui::relative(frac)),
+                        )
+                }))
+                .child(buttons),
+        )
+    }
+
+    /// The transfer bar's small text button. Every state offers its own
+    /// pair of these; the shape stays one pill-height row.
+    fn transfer_pill_button(
+        id: &'static str,
+        label: &'static str,
+        cx: &App,
+        on_click: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
+    ) -> gpui::Stateful<gpui::Div> {
+        let theme = cx.theme();
+        div()
+            .id(id)
+            .flex_none()
+            .px_2()
+            .py_0p5()
+            .rounded(px(4.))
+            .border_1()
+            .border_color(theme.border)
+            .cursor_pointer()
+            .hover(|s| s.bg(theme.muted))
+            .text_color(theme.foreground)
+            .on_click(on_click)
+            .child(label)
+    }
+
     fn kind_color(&self, kind: TokenKind, cx: &App) -> gpui::Hsla {
         let theme = cx.theme();
         match kind {
@@ -7152,6 +7522,7 @@ impl Render for TerminalView {
             .flatten();
         let integration_notice = self.render_integration_notice(cx);
         let remote_completion_notice = self.render_remote_completion_notice(cx);
+        let transfer_bar = self.render_transfer_bar(cx);
 
         let menu_focus = self.focus_handle.clone();
         let has_selection = self.any_selection();
@@ -7239,6 +7610,12 @@ impl Render for TerminalView {
             }))
             .on_action(cx.listener(|this, _: &PasteText, _w, cx| this.paste_from_clipboard(cx)))
             .on_action(cx.listener(|this, _: &AlternatePaste, _w, cx| this.alternate_paste(cx)))
+            .on_action(cx.listener(|this, _: &TransferTrzszUpload, _w, cx| {
+                this.start_transfer_upload("trz", cx);
+            }))
+            .on_action(cx.listener(|this, _: &TransferZmodemUpload, _w, cx| {
+                this.start_transfer_upload("rz", cx);
+            }))
             .on_action(cx.listener(|this, _: &SelectAll, _w, cx| this.select_all_contextual(cx)))
             .on_action(cx.listener(|this, _: &UndoEdit, _w, cx| this.undo_edit(false, cx)))
             .on_action(cx.listener(|this, _: &RedoEdit, _w, cx| this.undo_edit(true, cx)))
@@ -7301,6 +7678,7 @@ impl Render for TerminalView {
             .children(reverse_search_menu)
             .children(integration_notice)
             .children(remote_completion_notice)
+            .children(transfer_bar)
             .context_menu(move |menu, _window, cx| {
                 // Suppressing the popup means handing back an item-less menu:
                 // gpui-component's `ContextMenu` element skips rendering the
@@ -7371,6 +7749,27 @@ impl Render for TerminalView {
                         Box::new(SelectAll),
                         menu_row_with_hint(t(L10nKey::AppMenuSelectAll), mac_only("secondary-a")),
                     )
+                    .separator();
+                // A gate switched off puts the command back on the user's
+                // hands: the entry that would key it goes with it.
+                let gates = cx.global::<Config>();
+                let menu = if gates.trzsz_transfer {
+                    menu.menu(
+                        t(L10nKey::TerminalContextTrzUpload),
+                        Box::new(TransferTrzszUpload),
+                    )
+                } else {
+                    menu
+                };
+                let menu = if gates.zmodem_transfer {
+                    menu.menu(
+                        t(L10nKey::TerminalContextRzUpload),
+                        Box::new(TransferZmodemUpload),
+                    )
+                } else {
+                    menu
+                };
+                let menu = menu
                     .separator()
                     .menu(t(L10nKey::AppMenuFind), Box::new(FindInTerminal))
                     // Inside the terminal, what gets cleared goes without

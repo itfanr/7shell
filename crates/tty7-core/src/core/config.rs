@@ -340,6 +340,18 @@ pub struct Config {
     pub smooth_scroll: bool,
     #[serde(default = "default_true")]
     pub mouse_reporting: bool,
+    /// In-band file transfers the pane may open when a program asks: ZMODEM
+    /// (`rz`/`sz`) and trzsz (`trz`/`tsz`). On by default — the reader keeps
+    /// their bytes off the grid and the pane answers the handshake itself.
+    /// Off hands the announce back to the shell as ordinary output, which is
+    /// what a terminal without the feature does with it.
+    #[serde(default = "default_true")]
+    pub zmodem_transfer: bool,
+    /// The trzsz half of [`Config::zmodem_transfer`]; both default on and
+    /// each can go off on its own, since a host may ship only one of the
+    /// two families.
+    #[serde(default = "default_true")]
+    pub trzsz_transfer: bool,
     /// Which modifier turns the wheel into a font zoom over a terminal.
     ///
     /// Off by default. It used to be the platform modifier, but on macOS that
@@ -789,6 +801,8 @@ impl Default for Config {
             mouse_scroll_multiplier: 1.0,
             smooth_scroll: true,
             mouse_reporting: true,
+            zmodem_transfer: true,
+            trzsz_transfer: true,
             mouse_zoom_modifier: MouseZoomModifier::default(),
             clipboard_trim_trailing_spaces: false,
             copy_join_wrapped: false,

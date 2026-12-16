@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **File transfers in the pane: trzsz (trz / tsz) and ZMODEM (rz / sz)** — A
+  program that starts a transfer on the pane now gets an answer. 7shell spots
+  the announce, keeps the protocol's bytes off the grid, and shows progress in
+  a bar over the pane's corner. `trz`/`rz` open the file picker (drag-and-drop
+  onto the waiting pane works too), `tsz`/`sz` land their files in Downloads
+  with a Reveal button, and **Cancel** sends the protocol's own abort so the
+  far end unwinds cleanly. The pane's right-click menu gains **Upload with
+  trz…** and **Upload with rz…**, and Settings → Terminal → File Transfers can
+  switch either protocol off (`zmodem_transfer`, `trzsz_transfer`; both on by
+  default).
+
 - **Right-click in a terminal can paste instead of opening the menu** — A new
   `right_click_paste` switch under Settings → Keyboard & Mouse → Selection &
   clipboard turns the plain right-click into paste-from-clipboard, completing

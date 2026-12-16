@@ -2665,6 +2665,17 @@ impl Tty7App {
         self.update_config(cx, |cfg| cfg.ssh_warn_on_close = on);
     }
 
+    /// The transfer gates ride every pane's poll (`poll_transfer` reads the
+    /// config each tick), so flipping them here reaches live panes without
+    /// poking them.
+    pub(crate) fn set_zmodem_transfer(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.update_config(cx, |cfg| cfg.zmodem_transfer = on);
+    }
+
+    pub(crate) fn set_trzsz_transfer(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.update_config(cx, |cfg| cfg.trzsz_transfer = on);
+    }
+
     pub(crate) fn forward_route(&self, pane_id: u64) -> ForwardRoute {
         ForwardRoute::new(pane_id)
     }

@@ -1343,6 +1343,20 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsCopyJoinWrappedDesc => {
             "在 Claude Code 窗格中，将 Claude 在窗格边缘折行的内容重新合并，段落粘贴为一行。⌘⌥C 或“原样复制”按显示内容复制"
         }
+        L10nKey::TerminalContextTrzUpload => "通过 trz 上传…",
+        L10nKey::TerminalContextRzUpload => "通过 rz 上传…",
+        L10nKey::TransferBarWaitingFiles => "等待选择文件",
+        L10nKey::TransferBarPickFiles => "选择文件…",
+        L10nKey::TransferDone => "传输完成",
+        L10nKey::TransferFailed => "传输失败",
+        L10nKey::TransferCancelled => "传输已取消",
+        L10nKey::SettingsFileTransfer => "文件传输",
+        L10nKey::SettingsZmodemTransfer => "ZMODEM（rz / sz）",
+        L10nKey::SettingsZmodemTransferDesc => {
+            "响应程序发起的 ZMODEM 传输：sz 下载保存到“下载”文件夹，rz 在此处选择要发送的文件。关闭后，传输内容将作为普通输出显示在终端中"
+        }
+        L10nKey::SettingsTrzszTransfer => "trzsz（trz / tsz）",
+        L10nKey::SettingsTrzszTransferDesc => "以同样方式响应 trzsz 传输，支持进度显示与拖拽发送",
     })
 }
 

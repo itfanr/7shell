@@ -92,6 +92,11 @@ struct ReaderSignals {
     local_conpty: Arc<AtomicBool>,
     /// Whether the program in the pane switched on DEC mode 2031.
     color_scheme_updates: Arc<AtomicBool>,
+    /// The pane's transfer hub. The reader is its only producer: every
+    /// output batch goes through `divert` before the emulators see it,
+    /// so a transfer's frames never reach the grid. The view holds a
+    /// clone of the same hub and drains the replies back down the link.
+    transfer: crate::terminal::transfer::TransferHub,
 }
 
 /// What kind of pty is at the far end of a pane's link, which is what decides
@@ -507,6 +512,9 @@ pub struct RemoteTerminal {
     local_conpty: Arc<AtomicBool>,
     /// Whether the program in the pane switched on DEC mode 2031.
     color_scheme_updates: Arc<AtomicBool>,
+    /// The pane's transfer hub — the view's handle to a session the
+    /// reader's divert may have armed. A clone of what the reader holds.
+    pub(crate) transfer: crate::terminal::transfer::TransferHub,
 }
 
 /// The workspace id a spawn carries, so the pane's shell gets `$7SHELL_WS` and a
@@ -814,6 +822,7 @@ impl RemoteTerminal {
         let reader_quit = Arc::new(AtomicBool::new(false));
         let local_conpty = Arc::new(AtomicBool::new(pty == PtySource::LocalConpty));
         let color_scheme_updates = Arc::new(AtomicBool::new(false));
+        let transfer = crate::terminal::transfer::TransferHub::new(true, true);
         let reader_thread = Self::spawn_reader(
             term.clone(),
             proxy.clone(),
@@ -838,6 +847,7 @@ impl RemoteTerminal {
                 lease: lease.clone(),
                 local_conpty: local_conpty.clone(),
                 color_scheme_updates: color_scheme_updates.clone(),
+                transfer: transfer.clone(),
             },
         );
 
@@ -883,6 +893,7 @@ impl RemoteTerminal {
             reader_quit,
             local_conpty,
             color_scheme_updates,
+            transfer,
         })
     }
 
@@ -954,6 +965,7 @@ impl RemoteTerminal {
                     lease,
                     local_conpty,
                     color_scheme_updates,
+                    transfer,
                 } = signals;
                 crate::core::threads::promote_to_user_interactive();
                 let mut stream = read_half;
@@ -1056,6 +1068,17 @@ impl RemoteTerminal {
                     macro_rules! flush_batch {
                         () => {
                             if !out_batch.is_empty() {
+                                // A transfer session takes the bytes before
+                                // any emulator sees them; what a diversion
+                                // leaves behind is ordinary output and flows
+                                // on as usual. `diverted` means a session is
+                                // live (or just armed): its replies leave
+                                // through the hub, and only a poll drains
+                                // them, so the pane must wake even when
+                                // nothing remains for the grid.
+                                let diverted =
+                                    transfer.divert(&mut out_batch, std::time::Instant::now());
+                                if !out_batch.is_empty() {
                                 // The scanner reports an offset one past each
                                 // sequence it matched, in ascending order, so
                                 // the batch splits at each of them: advance the
@@ -1151,6 +1174,10 @@ impl RemoteTerminal {
                                 }
                                 proxy.send_event(AlacEvent::Wakeup);
                                 out_batch.clear();
+                                }
+                                if diverted && out_batch.is_empty() {
+                                    proxy.send_event(AlacEvent::Wakeup);
+                                }
                             }
                         };
                     }

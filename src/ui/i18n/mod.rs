@@ -1168,6 +1168,18 @@ l10n_keys! {
     SettingsCopyJoinWrapped,
     SettingsCopyJoinWrappedDesc,
     SettingsSearchCopyJoinWrappedKeywords,
+    TerminalContextTrzUpload,
+    TerminalContextRzUpload,
+    TransferBarWaitingFiles,
+    TransferBarPickFiles,
+    TransferDone,
+    TransferFailed,
+    TransferCancelled,
+    SettingsFileTransfer,
+    SettingsZmodemTransfer,
+    SettingsZmodemTransferDesc,
+    SettingsTrzszTransfer,
+    SettingsTrzszTransferDesc,
 }
 
 /// The source control strings that are translated but not yet displayed.

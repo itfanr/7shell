@@ -1,0 +1,45 @@
+---
+title: "File Transfer"
+description: "trzsz (trz / tsz) and ZMODEM (rz / sz) transfers, answered right in the pane."
+---
+
+A program inside a pane can move files without leaving the terminal. When it
+starts a transfer — `trz`, `tsz`, `sz` or `rz` on the far end — 7shell answers
+the protocol itself: the transfer's bytes never reach the grid, a bar over the
+pane's corner shows the progress, and downloads land in your Downloads folder.
+
+| Protocol | Commands |
+| --- | --- |
+| trzsz | `trz` (upload), `tsz` (download) |
+| ZMODEM | `rz` (upload), `sz` (download) |
+
+## Sending files
+
+Run `trz` (or `rz`) on the pane. The file picker opens as soon as the far end
+asks for files; choose what to send and the transfer starts.
+
+The pane's right-click menu has **Upload with trz…** and **Upload with rz…**,
+which key the command and open the picker in one step.
+
+While a session waits for files you can also drag them onto the pane — the
+drop feeds the waiting upload instead of pasting paths.
+
+## Receiving files
+
+Run `tsz file` (or `sz file`) on the pane. The pane bar names each file as it
+moves and shows how much has arrived. When the transfer ends, the bar's
+**Reveal** button opens the folder the files were written to — your Downloads
+folder unless a transfer chose otherwise.
+
+## Cancelling
+
+**Cancel** on the pane bar sends the protocol's own abort sequence, so the far
+end unwinds cleanly instead of hanging on a half-finished transfer. The bar
+stays until you dismiss it, with a line saying how the session ended.
+
+## Settings
+
+**Settings → Terminal → File Transfers** turns each protocol on or off
+(`zmodem_transfer`, `trzsz_transfer`). Both default to on, and each can go off
+on its own. With a protocol off, its announce is handed back to the shell as
+ordinary output — exactly what a terminal without the feature does.

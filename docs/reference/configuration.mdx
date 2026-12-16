@@ -117,6 +117,13 @@ their id from the file name. [More about themes →](/customization/themes)
 | `bell` | enum | `"visual"` | `none`, `visual`, `audible`, `both`. |
 | `per_pane_history` | bool | `false` | Give each pane its own shell history file. |
 
+## File transfer
+
+| Key | Type | Default | |
+|---|---|---|---|
+| `zmodem_transfer` | bool | `true` | Answer a program's ZMODEM transfer: `sz` downloads land in Downloads, `rz` asks here for the files to send. Off hands the announce back to the shell as ordinary output. [File Transfer →](/terminal/file-transfer) |
+| `trzsz_transfer` | bool | `true` | Answer a program's trzsz transfer the same way, with progress and drag-and-drop sending. |
+
 ## Mouse and scrolling
 
 | Key | Type | Default | |

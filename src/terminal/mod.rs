@@ -26,6 +26,7 @@ pub mod search;
 mod signature;
 mod size;
 mod smart_select;
+pub(crate) mod transfer;
 mod typeahead;
 pub mod view;
 

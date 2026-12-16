@@ -1493,6 +1493,22 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::SettingsCopyJoinWrappedDesc => {
             "В панели Claude Code склеивать строки, которые Claude перенёс у края панели, чтобы абзац вставлялся одной строкой. ⌘⌥C или «Копировать как есть» копируют их как на экране"
         }
+        L10nKey::TerminalContextTrzUpload => "Отправить через trz…",
+        L10nKey::TerminalContextRzUpload => "Отправить через rz…",
+        L10nKey::TransferBarWaitingFiles => "Ожидание файлов",
+        L10nKey::TransferBarPickFiles => "Выбрать файлы…",
+        L10nKey::TransferDone => "Передача завершена",
+        L10nKey::TransferFailed => "Передача не удалась",
+        L10nKey::TransferCancelled => "Передача отменена",
+        L10nKey::SettingsFileTransfer => "Передача файлов",
+        L10nKey::SettingsZmodemTransfer => "ZMODEM: rz / sz",
+        L10nKey::SettingsZmodemTransferDesc => {
+            "Отвечать на передачу ZMODEM, открытую программой: файлы sz сохраняются в папку «Загрузки», rz спрашивает здесь, что отправить. В выключенном состоянии передача остаётся обычным выводом в терминале"
+        }
+        L10nKey::SettingsTrzszTransfer => "trzsz: rz / tsz",
+        L10nKey::SettingsTrzszTransferDesc => {
+            "Отвечать и на передачу trzsz — с прогрессом и отправкой перетаскиванием"
+        }
     })
 }
 

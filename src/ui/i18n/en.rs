@@ -1444,6 +1444,22 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SettingsCopyJoinWrappedDesc => {
             "In a Claude Code pane, rejoin the lines Claude wrapped at the pane's edge, so a paragraph pastes as one line. ⌘⌥C or Copy Raw copies them as shown"
         }
+        L10nKey::TerminalContextTrzUpload => "Upload with trz…",
+        L10nKey::TerminalContextRzUpload => "Upload with rz…",
+        L10nKey::TransferBarWaitingFiles => "Waiting for files",
+        L10nKey::TransferBarPickFiles => "Choose files…",
+        L10nKey::TransferDone => "Transfer complete",
+        L10nKey::TransferFailed => "Transfer failed",
+        L10nKey::TransferCancelled => "Transfer cancelled",
+        L10nKey::SettingsFileTransfer => "File Transfers",
+        L10nKey::SettingsZmodemTransfer => "ZMODEM (rz / sz)",
+        L10nKey::SettingsZmodemTransferDesc => {
+            "Answer a program's ZMODEM transfer: sz downloads land in the Downloads folder, rz asks here for the files to send. Off leaves the transfer on the grid as ordinary output"
+        }
+        L10nKey::SettingsTrzszTransfer => "trzsz (trz / tsz)",
+        L10nKey::SettingsTrzszTransferDesc => {
+            "Answer a program's trzsz transfer the same way, with progress and drag-and-drop sending"
+        }
     }
 }
 

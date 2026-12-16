@@ -44,7 +44,8 @@
               "terminal/history",
               "terminal/selection-and-clipboard",
               "terminal/links",
-              "terminal/mouse-and-scrolling"
+              "terminal/mouse-and-scrolling",
+              "terminal/file-transfer"
             ]
           },
           {
