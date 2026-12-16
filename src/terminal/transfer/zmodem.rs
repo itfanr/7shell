@@ -327,7 +327,7 @@ pub(crate) fn classify_header_start(bytes: &[u8]) -> StartVerdict {
         return StartVerdict::Garbage;
     }
     let mut decoded = [0u8; 7];
-    for (i, pair) in bytes[4..18].chunks_exact(2).enumerate() {
+    for (i, pair) in bytes[4..18].as_chunks::<2>().0.iter().enumerate() {
         let hi = hex_nibble(pair[0]);
         let lo = hex_nibble(pair[1]);
         let (Some(hi), Some(lo)) = (hi, lo) else {
@@ -642,6 +642,7 @@ impl Decoder {
 
     /// One byte of a binary header, `escaped` saying a ZDLE is open and
     /// `cans` how many `CAN`s ran into each other there.
+    #[allow(clippy::too_many_arguments)]
     fn bin_byte(
         &mut self,
         byte: u8,
@@ -907,11 +908,11 @@ struct Rx {
 
 enum RxPhase {
     /// `ZRINIT` is out; the sender may now send `ZSINIT`/`ZFILE`/`ZFIN`.
-    WaitFile,
+    File,
     /// `ZRPOS` is out; `ZDATA` and subpackets may follow.
-    WaitData,
+    Data,
     /// Our `ZFIN` is out; `'OO'` closes the session.
-    WaitOo(u8),
+    Oo(u8),
 }
 
 struct Sx {
@@ -965,7 +966,7 @@ impl Session {
         Session {
             side: Side::Receive(Rx {
                 save_dir,
-                phase: RxPhase::WaitFile,
+                phase: RxPhase::File,
                 target: None,
                 written: 0,
                 expect_meta: false,
@@ -1059,7 +1060,7 @@ impl Rx {
         out: &mut Emitted,
     ) {
         match self.phase {
-            RxPhase::WaitFile => match ty {
+            RxPhase::File => match ty {
                 ZRQINIT | ZRINIT => {
                     // Either a retry or a peer that started before we
                     // armed. Re-answer.
@@ -1079,11 +1080,11 @@ impl Rx {
                     let mut reply = Vec::new();
                     hex_header(ZFIN, &[0; 4], &mut reply);
                     out.send(&reply);
-                    self.phase = RxPhase::WaitOo(0);
+                    self.phase = RxPhase::Oo(0);
                 }
                 _ => {}
             },
-            RxPhase::WaitData => match ty {
+            RxPhase::Data => match ty {
                 ZDATA => {}
                 ZEOF => {
                     let pos = hdr_pos(&hdr);
@@ -1100,7 +1101,7 @@ impl Rx {
                         let mut reply = Vec::new();
                         hex_header(ZRINIT, &[0, 0, 0, CANFDX | CANOVIO | CANFC32], &mut reply);
                         out.send(&reply);
-                        self.phase = RxPhase::WaitFile;
+                        self.phase = RxPhase::File;
                     } else {
                         // A short `ZEOF`: the tail went missing. Ask to
                         // continue from where we stand.
@@ -1117,7 +1118,7 @@ impl Rx {
                     let mut reply = Vec::new();
                     hex_header(ZFIN, &[0; 4], &mut reply);
                     out.send(&reply);
-                    self.phase = RxPhase::WaitOo(0);
+                    self.phase = RxPhase::Oo(0);
                 }
                 ZFILE => {
                     // The sender restarted the batch; anything half
@@ -1138,7 +1139,7 @@ impl Rx {
                 }
                 _ => {}
             },
-            RxPhase::WaitOo(_) => {}
+            RxPhase::Oo(_) => {}
         }
     }
 
@@ -1248,7 +1249,7 @@ impl Rx {
         let mut reply = Vec::new();
         bin_header16(ZRPOS, &pos_hdr(0), &mut reply);
         out.send(&reply);
-        self.phase = RxPhase::WaitData;
+        self.phase = RxPhase::Data;
     }
 
     fn tick(
@@ -1260,7 +1261,7 @@ impl Rx {
         out: &mut Emitted,
     ) {
         match self.phase {
-            RxPhase::WaitFile => {
+            RxPhase::File => {
                 if idle_for > IDLE_TIMEOUT {
                     fail(
                         status,
@@ -1270,7 +1271,7 @@ impl Rx {
                     );
                 }
             }
-            RxPhase::WaitData => {
+            RxPhase::Data => {
                 if now.duration_since(self.since_progress) > DATA_TIMEOUT {
                     self.resends += 1;
                     if self.resends > 5 {
@@ -1290,7 +1291,7 @@ impl Rx {
                     self.since_progress = now;
                 }
             }
-            RxPhase::WaitOo(_) => {
+            RxPhase::Oo(_) => {
                 if idle_for > OO_TIMEOUT {
                     let files = self.files_done;
                     finish_done(status, finished, format!("{files} file(s) received"));
@@ -1443,14 +1444,13 @@ impl Sx {
                 }
                 _ => {}
             },
-            SxPhase::FinSent => match ty {
-                ZFIN => {
+            SxPhase::FinSent => {
+                if ty == ZFIN {
                     out.send(b"OO");
                     let files = self.files_done;
                     finish_done(status, finished, format!("{files} file(s) sent"));
                 }
-                _ => {}
-            },
+            }
         }
     }
 
@@ -1671,10 +1671,10 @@ impl Engine for Session {
                     Side::Send(_) => {}
                 },
                 Ev::Cancel => {
-                    if let Side::Receive(rx) = &mut self.side {
-                        if let Some((_, path)) = rx.target.take() {
-                            drop_partial(&path);
-                        }
+                    if let Side::Receive(rx) = &mut self.side
+                        && let Some((_, path)) = rx.target.take()
+                    {
+                        drop_partial(&path);
                     }
                     let message = String::from("the peer cancelled the transfer");
                     self.status.phase = Phase::Failed;
@@ -1687,7 +1687,7 @@ impl Engine for Session {
         // The goodbye is raw bytes, not frames.
         if let Side::Receive(rx) = &mut self.side {
             let mut done: Option<String> = None;
-            if let RxPhase::WaitOo(seen) = &mut rx.phase {
+            if let RxPhase::Oo(seen) = &mut rx.phase {
                 for b in bytes {
                     if *b == b'O' {
                         *seen += 1;
@@ -1752,10 +1752,10 @@ impl Engine for Session {
         if self.finished.is_some() {
             return;
         }
-        if let Side::Receive(rx) = &mut self.side {
-            if let Some((_, path)) = rx.target.take() {
-                drop_partial(&path);
-            }
+        if let Side::Receive(rx) = &mut self.side
+            && let Some((_, path)) = rx.target.take()
+        {
+            drop_partial(&path);
         }
         out.send(&CANCEL_RUN_BYTES);
         out.send(&[INTERRUPT]);
@@ -2184,7 +2184,7 @@ mod tests {
         );
         assert!(out.is_empty(), "nothing goes out without files: {out:?}");
         let mut out = Emitted { writes: Vec::new() };
-        session.offer_files(&[file_path.clone()], now(), &mut out);
+        session.offer_files(std::slice::from_ref(&file_path), now(), &mut out);
         assert!(
             out.writes
                 .iter()

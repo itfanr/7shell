@@ -589,10 +589,10 @@ impl Hunt {
         // — so scanning it once covers both.
         let mut earliest: Option<(usize, Announce)> = None;
         for kind in [Announce::Trzsz, Announce::ZmodemDownload] {
-            if let Some(at) = memchr::memmem::find(&window, kind.sync()) {
-                if earliest.as_ref().is_none_or(|(known, _)| at < *known) {
-                    earliest = Some((at, kind));
-                }
+            if let Some(at) = memchr::memmem::find(&window, kind.sync())
+                && earliest.as_ref().is_none_or(|(known, _)| at < *known)
+            {
+                earliest = Some((at, kind));
             }
         }
 

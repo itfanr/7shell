@@ -1247,8 +1247,8 @@ mod tests {
         assert_eq!(upload.status().phase, Phase::WaitingFiles);
         assert_eq!(out.len(), 1);
         assert!(out[0].starts_with(b"#ACT:"), "the ACT frame: {:?}", out[0]);
-        let act = decode_payload(&String::from_utf8(out[0][5..out[0].len() - 1].to_vec()).unwrap())
-            .unwrap();
+        let act =
+            decode_payload(core::str::from_utf8(&out[0][5..out[0].len() - 1]).unwrap()).unwrap();
         let act: Json = serde_json::from_slice(&act).unwrap();
         assert_eq!(act.get("confirm").and_then(Json::as_bool), Some(true));
         assert_eq!(act.get("binary").and_then(Json::as_bool), Some(false));
@@ -1454,7 +1454,7 @@ mod tests {
         let t = now();
         let _ = replies(&mut session, &announce('R'), t);
         let mut out = Emitted { writes: Vec::new() };
-        session.offer_files(&[file_path.clone()], t, &mut out);
+        session.offer_files(std::slice::from_ref(&file_path), t, &mut out);
         assert_eq!(out.writes, vec![b"#NUM:1\n".to_vec()]);
         // The remote's CFG arrives after the files were chosen.
         let cfg = serde_json::json!({"bufsize": 1024}).to_string();
@@ -1467,8 +1467,7 @@ mod tests {
         assert_eq!(out.len(), 1, "the NAME frame: {out:?}");
         assert!(out[0].starts_with(b"#NAME:"));
         let name = String::from_utf8(
-            decode_payload(&String::from_utf8(out[0][6..out[0].len() - 1].to_vec()).unwrap())
-                .unwrap(),
+            decode_payload(core::str::from_utf8(&out[0][6..out[0].len() - 1]).unwrap()).unwrap(),
         )
         .unwrap();
         assert_eq!(name, "payload.bin");
@@ -1482,15 +1481,13 @@ mod tests {
         assert_eq!(out.len(), 1, "the first DATA chunk: {out:?}");
         assert!(out[0].starts_with(b"#DATA:"));
         let data =
-            decode_payload(&String::from_utf8(out[0][6..out[0].len() - 1].to_vec()).unwrap())
-                .unwrap();
+            decode_payload(core::str::from_utf8(&out[0][6..out[0].len() - 1]).unwrap()).unwrap();
         assert_eq!(data, b"abcabc", "the whole small file in one chunk");
         let out = replies(&mut session, b"#SUCC:6\n", t);
         assert_eq!(out.len(), 1, "the MD5 frame: {out:?}");
         assert!(out[0].starts_with(b"#MD5:"));
         let digest =
-            decode_payload(&String::from_utf8(out[0][5..out[0].len() - 1].to_vec()).unwrap())
-                .unwrap();
+            decode_payload(core::str::from_utf8(&out[0][5..out[0].len() - 1]).unwrap()).unwrap();
         let mut hash = Md5::new();
         hash.update(b"abcabc");
         assert_eq!(digest, hash.finalize().to_vec());

@@ -534,7 +534,7 @@ fn split_modifier() -> &'static str {
 /// the strip redraws on every frame a terminal paints, and the host list is
 /// worth sorting once per menu, not once per frame — and a host saved while
 /// the window sat still is in the list the next time the `+` is pressed.
-struct NewTabMenu {
+pub(crate) struct NewTabMenu {
     app: gpui::WeakEntity<Tty7App>,
     /// The shells the menu names, by label — at most [`MENU_SHELLS`].
     shells: Vec<SharedString>,
@@ -548,7 +548,9 @@ struct NewTabMenu {
 }
 
 impl NewTabMenu {
-    fn build(&self, menu: PopupMenu, window: &Window) -> PopupMenu {
+    /// The home page's New Tab row hangs the same picker off itself; the
+    /// builder runs on the popup's own entity.
+    pub(crate) fn build(&self, menu: PopupMenu, window: &Window) -> PopupMenu {
         // Whatever [`MENU_H`] asks for, a menu still has to fit the window it
         // hangs off — on a short one the list gives way, not the window.
         //
@@ -1188,7 +1190,7 @@ impl Tty7App {
 
     /// What the menu offers, read off the app as the menu opens — the builder
     /// runs on the popup's own entity, so the rows carry a weak handle back.
-    fn new_tab_menu_rows(&self, app: gpui::WeakEntity<Self>, cx: &App) -> NewTabMenu {
+    pub(crate) fn new_tab_menu_rows(&self, app: gpui::WeakEntity<Self>, cx: &App) -> NewTabMenu {
         let default_shell = self.default_shell_label(cx);
         let usage = &cx.global::<Config>().shell_frecency;
         let now = crate::core::config::unix_now();

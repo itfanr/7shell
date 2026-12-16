@@ -11487,7 +11487,7 @@ mod new_window_action_tests {
 mod cold_start_tests {
     use crate::core::config::{Config, CoreConfig};
     use crate::ui::app::Tty7App;
-    use gpui::{AppContext as _, TestAppContext};
+    use gpui::{AppContext as _, TestAppContext, VisualTestContext};
 
     /// The restore switch off means a cold start lands on the home view: no
     /// terminal opens on its own and no error banner claims one failed — the
@@ -11548,6 +11548,69 @@ mod cold_start_tests {
             assert!(
                 app.startup_error.is_some() || !app.tabs.is_empty(),
                 "with the switch on the window still asks for its first terminal"
+            );
+        });
+    }
+
+    /// The home page's New Tab row carries the same picker the tab strip's
+    /// `+` does, so its click opens that menu instead of spawning the
+    /// default shell. In this harness a spawn attempt fails into
+    /// `startup_error`, so a row that still spawned would leave the banner
+    /// behind and fail the empty-start assertion below.
+    #[gpui::test]
+    fn the_home_new_tab_row_answers_with_a_menu_not_a_terminal(cx: &mut TestAppContext) {
+        crate::core::config::pin_test_config_dir();
+        cx.executor().allow_parking();
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            cx.set_global(Config(CoreConfig {
+                restore_session: false,
+                ..CoreConfig::default()
+            }));
+            crate::ui::keymap::init(cx);
+        });
+        let window = cx.add_window(|window, cx| {
+            let app = cx.new(|cx| Tty7App::with_session(None, None, window, cx));
+            gpui_component::Root::new(app, window, cx)
+        });
+        let app = window
+            .update(cx, |root, _, _| {
+                root.view()
+                    .clone()
+                    .downcast::<Tty7App>()
+                    .expect("window root wraps a Tty7App")
+            })
+            .unwrap();
+        let mut vcx = VisualTestContext::from_window(window.into(), cx);
+        vcx.update(|window, cx| {
+            let _ = window.draw(cx);
+        });
+
+        let row = vcx
+            .debug_bounds("NewTab")
+            .expect("the home page renders its New Tab row");
+        let focused_before = window
+            .update(cx, |_, window, cx| window.focused(cx))
+            .unwrap();
+        vcx.simulate_click(row.center(), gpui::Modifiers::none());
+        vcx.background_executor.run_until_parked();
+        vcx.update(|window, cx| {
+            let _ = window.draw(cx);
+            let focused = window.focused(cx);
+            assert_ne!(
+                focused, focused_before,
+                "the row's click opens the picker, and the picker takes the focus"
+            );
+        });
+
+        app.update(cx, |app, _| {
+            assert!(
+                app.tabs.is_empty(),
+                "the row's click opens the picker; no terminal may spawn from it"
+            );
+            assert!(
+                app.startup_error.is_none(),
+                "no spawn was attempted, so no failure banner may appear"
             );
         });
     }

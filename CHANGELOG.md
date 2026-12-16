@@ -325,6 +325,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   zoom is visible even with the sidebar collapsed. Clicking the badge puts the
   layout back. The pane's context menu reads *Unzoom Pane* while it is zoomed.
 
+- **The home page's New Tab row opens the same picker as the tab strip's +.**
+  A click on the row shows the menu the + button shows — the local shells
+  ordered by how often you open them and the saved hosts, with the way into
+  the full shell and host lists at the bottom. Enter on the home view and the
+  ⌘T chord still open the default shell straight away.
+
 ## [26.10.0] - 2026-10-12
 
 ### Added

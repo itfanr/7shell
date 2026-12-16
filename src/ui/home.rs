@@ -1,12 +1,14 @@
 use std::time::Duration;
 
 use gpui::{
-    Animation, AnimationExt as _, App, Context, KeyDownEvent, Keystroke, div, prelude::*, px,
+    Animation, AnimationExt as _, App, Context, Div, Interactivity, KeyDownEvent, Keystroke,
+    Stateful, StyleRefinement, div, prelude::*, px,
 };
 use gpui_component::kbd::Kbd;
-use gpui_component::{ActiveTheme as _, h_flex, v_flex};
+use gpui_component::menu::DropdownMenu;
+use gpui_component::{ActiveTheme as _, Selectable, h_flex, v_flex};
 
-use crate::core::actions::{NewTab, OpenSettings, ReopenClosedTab, TogglePalette};
+use crate::core::actions::{OpenSettings, ReopenClosedTab, TogglePalette};
 use crate::core::session::{SessionPane, SessionTab};
 use crate::ui::app::Tty7App;
 use crate::ui::i18n::{L10nKey, t, t_fmt, t_plural};
@@ -186,6 +188,45 @@ fn home_shortcut_label(action: &str, closed: Option<&str>) -> String {
     label.to_string()
 }
 
+/// A home row that carries the New Tab menu. gpui-component's dropdown
+/// machinery is only implemented for its own widgets, and the row is a plain
+/// div — foreign trait, foreign element — so this wrapper carries the traits
+/// over without touching how the row is built or styled. A row never renders
+/// a selected state, so `Selectable` is a no-op the popover ignores.
+struct MenuRow(Stateful<Div>);
+
+impl Styled for MenuRow {
+    fn style(&mut self) -> &mut StyleRefinement {
+        self.0.style()
+    }
+}
+
+impl InteractiveElement for MenuRow {
+    fn interactivity(&mut self) -> &mut Interactivity {
+        self.0.interactivity()
+    }
+}
+
+impl IntoElement for MenuRow {
+    type Element = Stateful<Div>;
+
+    fn into_element(self) -> Self::Element {
+        self.0
+    }
+}
+
+impl Selectable for MenuRow {
+    fn selected(self, _selected: bool) -> Self {
+        self
+    }
+
+    fn is_selected(&self) -> bool {
+        false
+    }
+}
+
+impl DropdownMenu for MenuRow {}
+
 impl Tty7App {
     pub(crate) fn render_home(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = cx.theme();
@@ -232,34 +273,48 @@ impl Tty7App {
             }
             let emphasized = closed_hint.is_some() && action == "ReopenClosedTab";
             let label = home_shortcut_label(action, closed_hint.as_deref());
-            list = list.child(
-                h_flex()
-                    .id(action)
-                    .w_full()
-                    .h(px(HOME_ROW_H))
-                    .px(px(HOME_ROW_PAD))
-                    .gap(px(12.))
-                    .items_center()
-                    .justify_between()
-                    .rounded(crate::ui::rounding::ROW_RADIUS)
-                    .cursor_pointer()
-                    .hover(move |row| row.bg(hover))
-                    .when(emphasized || action == "NewTab", |row| {
-                        row.text_color(foreground)
-                    })
-                    .child(div().min_w_0().truncate().child(label))
-                    .children(key_tokens(action, cx).map(|keys| crate::ui::dialog::chord(keys, cx)))
-                    .on_click(move |_, window, cx| {
-                        let command: Box<dyn gpui::Action> = match action {
-                            "NewTab" => Box::new(NewTab),
-                            "ReopenClosedTab" => Box::new(ReopenClosedTab),
-                            "TogglePalette" => Box::new(TogglePalette),
-                            "OpenSettings" => Box::new(OpenSettings),
-                            _ => return,
-                        };
-                        window.dispatch_action(command, cx);
-                    }),
-            );
+            let row = h_flex()
+                .id(action)
+                .w_full()
+                .h(px(HOME_ROW_H))
+                .px(px(HOME_ROW_PAD))
+                .gap(px(12.))
+                .items_center()
+                .justify_between()
+                .rounded(crate::ui::rounding::ROW_RADIUS)
+                .cursor_pointer()
+                .hover(move |row| row.bg(hover))
+                .when(emphasized || action == "NewTab", |row| {
+                    row.text_color(foreground)
+                })
+                .child(div().min_w_0().truncate().child(label))
+                .children(key_tokens(action, cx).map(|keys| crate::ui::dialog::chord(keys, cx)));
+            if action == "NewTab" {
+                // The same picker the tab strip's `+` hangs off: shells by
+                // how often they open, then the saved hosts. The chord
+                // beside this row (and Enter) still skips the menu and
+                // opens the default shell straight away.
+                let app = cx.entity().downgrade();
+                let row = row.when(cfg!(test), |row| row.debug_selector(|| "NewTab".into()));
+                list = list.child(MenuRow(row).dropdown_menu(move |menu, window, cx| {
+                    let Some(this) = app.upgrade() else {
+                        return menu;
+                    };
+                    this.read(cx)
+                        .new_tab_menu_rows(app.clone(), cx)
+                        .build(menu, window)
+                }));
+            } else {
+                list = list.child(row.on_click(move |_, window, cx| {
+                    let command: Box<dyn gpui::Action> = match action {
+                        "ReopenClosedTab" => Box::new(ReopenClosedTab),
+                        "TogglePalette" => Box::new(TogglePalette),
+                        "OpenSettings" => Box::new(OpenSettings),
+                        _ => return,
+                    };
+                    window.dispatch_action(command, cx);
+                }));
+            }
         }
 
         let failure = self.startup_error.clone().map(|text| {
