@@ -928,7 +928,6 @@ struct Sx {
 
 struct SxFile {
     file: std::fs::File,
-    name: String,
     written: u64,
     size: u64,
     /// The encoded `ZFILE` offer, for one tick-driven resend.
@@ -1560,7 +1559,6 @@ impl Sx {
         let total_left = self.files.len() as u32;
         let mut sxf = SxFile {
             file,
-            name: name.clone(),
             written: 0,
             size,
             offer: Vec::new(),

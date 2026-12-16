@@ -140,7 +140,6 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::NewFileName => "新しいファイル名",
         L10nKey::HomeNewTab => "新規タブ",
         L10nKey::HomeReopenClosedTab => "閉じたタブをもう一度開く",
-        L10nKey::HomeSwitchWorkspace => "ワークスペースを切り替える…",
         L10nKey::HomeSearchEverywhere => "どこでも検索…",
         L10nKey::HomeSplitRight => "右に分割",
         L10nKey::HomeSplitDown => "下に分割",

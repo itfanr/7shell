@@ -3627,7 +3627,7 @@ impl TerminalView {
         transfer.tick(std::time::Instant::now());
         for event in transfer.take_events() {
             match event {
-                crate::terminal::transfer::TransferEvent::Started { needs_files, .. } => {
+                crate::terminal::transfer::TransferEvent::Started { needs_files } => {
                     // trz asks for its files as soon as it has answered
                     // the far end; raising the picker here is what a
                     // terminal that speaks trzsz does. The drop target

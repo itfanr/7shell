@@ -192,7 +192,6 @@ l10n_keys! {
     NewFileName,
     HomeNewTab,
     HomeReopenClosedTab,
-    HomeSwitchWorkspace,
     HomeSearchEverywhere,
     HomeSplitRight,
     HomeSplitDown,

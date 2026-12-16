@@ -139,7 +139,6 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::NewFileName => "Имя нового файла",
         L10nKey::HomeNewTab => "Новая вкладка",
         L10nKey::HomeReopenClosedTab => "Снова открыть закрытую вкладку",
-        L10nKey::HomeSwitchWorkspace => "Сменить рабочую область…",
         L10nKey::HomeSearchEverywhere => "Поиск…",
         L10nKey::HomeSplitRight => "Разделить вправо",
         L10nKey::HomeSplitDown => "Разделить вниз",

@@ -257,6 +257,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **With "Restore previous session" off, a launch comes back to nothing.** No
+  window reattaches and no terminal opens on its own: the window starts on
+  the home view, with the left rail of saved hosts beside it, and what opens
+  from there is what you ask for. An explicit folder — `7shell D:\code`,
+  Explorer's "Open in 7shell" — still opens its terminal in that folder.
+
+- **The home page no longer offers Switch Workspace.** The workspace concept
+  is gone, so its shortcut row went with it; the switcher itself stays in the
+  command palette and on its chord.
+
 - **A tab's right-click menu keeps tab actions.** Edit Host, Copy Working
   Directory, Split Right and Split Down are gone from it — they belong to a
   pane or a connection, and both still offer them (the pane's own right-click

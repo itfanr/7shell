@@ -428,6 +428,12 @@ pub type RestoreTarget = (WorkspaceId, usize);
 /// way came back as one blank terminal with the previous tabs nowhere — still
 /// live on the machine, but reachable only through the switcher.
 pub fn restore_target(cx: &mut App, path: Option<&std::path::Path>) -> Option<RestoreTarget> {
+    // The restore switch off: a window comes back to nothing. The layout —
+    // and the machine tree behind it — stay retired; whatever window opens
+    // next starts fresh, on the home view with the host rail beside it.
+    if !cx.global::<Config>().restore_session {
+        return None;
+    }
     if path.is_some() {
         let views = WorkspaceStore::all(cx);
         views.workspace_to_restore()?;
@@ -887,6 +893,7 @@ mod tests {
         let mut opened = None;
 
         cx.update(|cx| {
+            cx.set_global(Config(CoreConfig::default()));
             WorkspaceStore::install_for_test(
                 cx,
                 WindowViews {
@@ -902,6 +909,47 @@ mod tests {
         assert_eq!(opened, Some((Some(restored), None)));
     }
 
+    /// The restore switch off: nothing comes back, however much the store
+    /// would gladly reattach — the switch is the user's "start clean", and a
+    /// window opened by hand onto a workspace still shows what it holds.
+    #[gpui::test]
+    fn restore_target_honors_the_restore_switch(cx: &mut gpui::TestAppContext) {
+        crate::core::config::pin_test_config_dir();
+        let view = WindowView::default();
+        let open = view.id;
+
+        cx.update(|cx| {
+            WorkspaceStore::install_for_test(
+                cx,
+                WindowViews {
+                    views: vec![view],
+                    active: Some(open),
+                },
+            );
+            cx.set_global(Config(CoreConfig {
+                restore_session: false,
+                ..CoreConfig::default()
+            }));
+            assert_eq!(
+                restore_target(cx, None),
+                None,
+                "the switch off restores nothing, path or no path"
+            );
+            assert_eq!(
+                restore_target(cx, Some(std::path::Path::new("/tmp"))),
+                None,
+                "an explicit folder still opens a terminal, in a fresh window"
+            );
+        });
+
+        cx.update(|cx| {
+            cx.set_global(Config(CoreConfig::default()));
+            let restored = restore_target(cx, None)
+                .expect("the switch on restores the workspace the store holds open");
+            assert_eq!(restored.0, open);
+        });
+    }
+
     #[gpui::test]
     fn a_pathless_cli_request_creates_a_default_window_without_history(
         cx: &mut gpui::TestAppContext,
@@ -909,6 +957,7 @@ mod tests {
         let mut opened = None;
 
         cx.update(|cx| {
+            cx.set_global(Config(CoreConfig::default()));
             WorkspaceStore::install_for_test(cx, WindowViews::default());
             open_missing_cli_window_with(cx, None, |_, workspace, path| {
                 opened = Some((workspace, path));
@@ -934,6 +983,7 @@ mod tests {
 
         cx.update(|cx| {
             WindowRegistry::init(cx);
+            cx.set_global(Config(CoreConfig::default()));
             WorkspaceStore::install_for_test(
                 cx,
                 WindowViews {
@@ -993,6 +1043,7 @@ mod tests {
         let mut opened = None;
 
         cx.update(|cx| {
+            cx.set_global(Config(CoreConfig::default()));
             WorkspaceStore::install_for_test(
                 cx,
                 WindowViews {

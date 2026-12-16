@@ -149,11 +149,9 @@ impl TransferStatus {
 #[derive(Debug, Clone)]
 pub(crate) enum TransferEvent {
     /// A session armed: show the transfer bar. Uploads with `needs_files`
-    /// want the file picker raised at once.
-    Started {
-        status: TransferStatus,
-        needs_files: bool,
-    },
+    /// want the file picker raised at once. The bar reads the live snapshot
+    /// off [`TransferHub::status`], so no copy rides the event.
+    Started { needs_files: bool },
     /// The session ended. `message` is a plain-language line for the
     /// pane's notice; `status.saved` names the downloads that landed.
     Finished {
@@ -331,12 +329,10 @@ impl TransferHub {
                 let mut out = Emitted::default();
                 engine.feed(&armed, now, &mut out);
                 let needs_files = engine.status().phase == Phase::WaitingFiles;
-                let status = engine.status().clone();
                 inner.engine = Some(engine);
-                inner.events.push_back(TransferEvent::Started {
-                    status,
-                    needs_files,
-                });
+                inner
+                    .events
+                    .push_back(TransferEvent::Started { needs_files });
                 queue_emitted(&mut inner, out);
                 true
             }

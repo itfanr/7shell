@@ -1299,6 +1299,14 @@ impl Tty7App {
         set_menus(cx);
         let mut startup_error: Option<gpui::SharedString> = None;
         let (tabs, active) = match session {
+            None
+                // The restore switch off means a window starts on the home
+                // view — the host rail beside it is the way in, and no
+                // terminal opens until the user asks. A folder handed to
+                // this window is an explicit ask, so it still opens there.
+                if !cx.global::<Config>().restore_session && initial_cwd.is_none() => {
+                (Vec::new(), 0)
+            }
             None => match new_terminal(
                 Some(workspace),
                 font_size,
@@ -11470,6 +11478,76 @@ mod new_window_action_tests {
                 WindowRegistry::count(cx),
                 1,
                 "NewWindow has to reach windows::open with no window to bubble through"
+            );
+        });
+    }
+}
+
+#[cfg(test)]
+mod cold_start_tests {
+    use crate::core::config::{Config, CoreConfig};
+    use crate::ui::app::Tty7App;
+    use gpui::{AppContext as _, TestAppContext};
+
+    /// The restore switch off means a cold start lands on the home view: no
+    /// terminal opens on its own and no error banner claims one failed — the
+    /// host rail beside the home view is the way in. A window with a session
+    /// to restore is the other shape entirely; this is the bare one.
+    #[gpui::test]
+    fn the_restore_switch_off_starts_a_bare_window_on_the_home_view(cx: &mut TestAppContext) {
+        crate::core::config::pin_test_config_dir();
+        cx.executor().allow_parking();
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            cx.set_global(Config(CoreConfig {
+                restore_session: false,
+                ..CoreConfig::default()
+            }));
+            crate::ui::keymap::init(cx);
+        });
+        let window = cx.add_window(|window, cx| {
+            let app = cx.new(|cx| Tty7App::with_session(None, None, window, cx));
+            gpui_component::Root::new(app, window, cx)
+        });
+        let app = window
+            .update(cx, |root, _, _| {
+                root.view()
+                    .clone()
+                    .downcast::<Tty7App>()
+                    .expect("window root wraps a Tty7App")
+            })
+            .unwrap();
+        app.update(cx, |app, _| {
+            assert!(
+                app.tabs.is_empty(),
+                "the restore switch off opens no terminal at startup"
+            );
+            assert!(
+                app.startup_error.is_none(),
+                "an empty start is the switch's doing, not a failed spawn"
+            );
+        });
+        // The contrast arm: the switch on (the default) still tries to give
+        // the window its first terminal.
+        cx.update(|cx| {
+            cx.set_global(Config::default());
+        });
+        let window = cx.add_window(|window, cx| {
+            let app = cx.new(|cx| Tty7App::with_session(None, None, window, cx));
+            gpui_component::Root::new(app, window, cx)
+        });
+        let app = window
+            .update(cx, |root, _, _| {
+                root.view()
+                    .clone()
+                    .downcast::<Tty7App>()
+                    .expect("window root wraps a Tty7App")
+            })
+            .unwrap();
+        app.update(cx, |app, _| {
+            assert!(
+                app.startup_error.is_some() || !app.tabs.is_empty(),
+                "with the switch on the window still asks for its first terminal"
             );
         });
     }

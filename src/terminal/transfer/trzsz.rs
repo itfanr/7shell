@@ -279,7 +279,6 @@ pub(crate) struct Session {
 
 struct UpFile {
     file: std::fs::File,
-    name: String,
     size: u64,
     /// Bytes of this file not yet read+sent.
     left: u64,
@@ -816,7 +815,6 @@ impl Session {
         *file_idx += 1;
         *up = Some(UpFile {
             file,
-            name: name.clone(),
             size,
             left: size,
             sent: 0,

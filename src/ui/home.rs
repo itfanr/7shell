@@ -6,7 +6,7 @@ use gpui::{
 use gpui_component::kbd::Kbd;
 use gpui_component::{ActiveTheme as _, h_flex, v_flex};
 
-use crate::core::actions::{NewTab, OpenSettings, ReopenClosedTab, TogglePalette, ToggleSwitcher};
+use crate::core::actions::{NewTab, OpenSettings, ReopenClosedTab, TogglePalette};
 use crate::core::session::{SessionPane, SessionTab};
 use crate::ui::app::Tty7App;
 use crate::ui::i18n::{L10nKey, t, t_fmt, t_plural};
@@ -24,17 +24,12 @@ const LOGO_PX: f32 = 20.0;
 /// were listed here too, but both need a pane to split and return without a
 /// word when there is none — the home page was advertising two chords that do
 /// nothing from the only screen that offers them. `ReopenClosedTab` earns its
-/// row only while something is on the closed stack.
-const HOME_SHORTCUTS: [&str; 5] = [
-    "NewTab",
-    "ReopenClosedTab",
-    "ToggleSwitcher",
-    "TogglePalette",
-    "OpenSettings",
-];
+/// row only while something is on the closed stack. `ToggleSwitcher` had a row
+/// back when workspaces were a thing the user picked between.
+const HOME_SHORTCUTS: [&str; 4] = ["NewTab", "ReopenClosedTab", "TogglePalette", "OpenSettings"];
 
 /// The shortcut list under the logo. Rows are the sidebar's 28px step rather
-/// than the old 42px buttons: five of them stacked at that height read as a
+/// than the old 42px buttons: four of them stacked at that height read as a
 /// wall of controls on a page whose only job is to say "press ⌘T".
 const HOME_LIST_W: f32 = 340.;
 const HOME_ROW_H: f32 = 28.;
@@ -177,7 +172,6 @@ fn home_shortcut_label(action: &str, closed: Option<&str>) -> String {
     let label = match action {
         "NewTab" => crate::ui::i18n::t(crate::ui::i18n::L10nKey::HomeNewTab),
         "ReopenClosedTab" => crate::ui::i18n::t(crate::ui::i18n::L10nKey::HomeReopenClosedTab),
-        "ToggleSwitcher" => crate::ui::i18n::t(crate::ui::i18n::L10nKey::HomeSwitchWorkspace),
         "TogglePalette" => crate::ui::i18n::t(crate::ui::i18n::L10nKey::HomeSearchEverywhere),
         "SplitRight" => crate::ui::i18n::t(crate::ui::i18n::L10nKey::HomeSplitRight),
         "SplitDown" => crate::ui::i18n::t(crate::ui::i18n::L10nKey::HomeSplitDown),
@@ -259,7 +253,6 @@ impl Tty7App {
                         let command: Box<dyn gpui::Action> = match action {
                             "NewTab" => Box::new(NewTab),
                             "ReopenClosedTab" => Box::new(ReopenClosedTab),
-                            "ToggleSwitcher" => Box::new(ToggleSwitcher),
                             "TogglePalette" => Box::new(TogglePalette),
                             "OpenSettings" => Box::new(OpenSettings),
                             _ => return,
@@ -538,6 +531,9 @@ mod tests {
                 "{action} needs a pane, and the home page is what a window shows without one"
             );
         }
+        // The switcher was a workspace picker, and workspaces are gone; the
+        // chord survives in the palette, but the home page no longer offers it.
+        assert!(!HOME_SHORTCUTS.contains(&"ToggleSwitcher"));
     }
 
     #[test]

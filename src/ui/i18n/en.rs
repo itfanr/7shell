@@ -137,7 +137,6 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::NewFileName => "New file name",
         L10nKey::HomeNewTab => "New Tab",
         L10nKey::HomeReopenClosedTab => "Reopen Closed Tab",
-        L10nKey::HomeSwitchWorkspace => "Switch Workspace…",
         L10nKey::HomeSearchEverywhere => "Search…",
         L10nKey::HomeSplitRight => "Split Right",
         L10nKey::HomeSplitDown => "Split Down",
