@@ -1,9 +1,11 @@
 <svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
   <!-- "Seven" mark: the numeral 7 drawn as a prompt caret with a block
-       cursor, on a single dark session pane. Tile inset + radius follow the
-       macOS Big Sur icon grid (824pt tile @1024). -->
-  <rect x="100" y="100" width="824" height="824" rx="185" fill="#ECEAE4"/>
-  <rect x="252" y="252" width="520" height="520" rx="128" fill="#17171A"/>
-  <path d="M354 344 L670 344 L510 680" fill="none" stroke="#ECEAE4" stroke-width="100" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="340" y="572" width="104" height="108" rx="26" fill="#3FDD8C"/>
+       cursor, on a single dark session pane. The tile fills the canvas
+       almost to the edge: the app icon shows whole on Windows taskbars
+       and Linux docks, where nothing clips the corners the way macOS
+       does, and a Big Sur inset read as a small, blurry mark there. -->
+  <rect x="42" y="42" width="940" height="940" rx="210" fill="#ECEAE4"/>
+  <rect x="168" y="168" width="688" height="688" rx="170" fill="#17171A"/>
+  <path d="M303 290 L721 290 L509 734" fill="none" stroke="#ECEAE4" stroke-width="132" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="284" y="591" width="138" height="143" rx="34" fill="#3FDD8C"/>
 </svg>

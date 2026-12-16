@@ -331,6 +331,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the full shell and host lists at the bottom. Enter on the home view and the
   ⌘T chord still open the default shell straight away.
 
+- **The app icon reads bigger on the taskbar.** The mark filled roughly half
+  of the icon canvas, the way the Big Sur grid insets a tile for macOS's
+  corner clipping — a margin Windows taskbars, Alt-Tab and the tray render
+  whole, so 7shell looked like a small, blurry badge next to every other
+  app. The tile now runs nearly edge to edge, with the pane, the seven and
+  the cursor scaled to match, in every size from 16 px to 256 px of the
+  `ico`, the `icns` and the PNG. Same mark, same palette; the tray icon
+  rides along because it is rendered from the same artwork.
+
 ## [26.10.0] - 2026-10-12
 
 ### Added
