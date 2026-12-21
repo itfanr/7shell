@@ -1476,6 +1476,7 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::TerminalContextRzUpload => "rz でアップロード…",
         L10nKey::TransferBarWaitingFiles => "ファイルを待っています",
         L10nKey::TransferBarPickFiles => "ファイルを選択…",
+        L10nKey::TransferPickDirTitle => "ダウンロードの保存先を選択",
         L10nKey::TransferDone => "転送が完了しました",
         L10nKey::TransferFailed => "転送に失敗しました",
         L10nKey::TransferCancelled => "転送をキャンセルしました",

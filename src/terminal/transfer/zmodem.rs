@@ -830,9 +830,14 @@ impl Decoder {
                 });
                 // A frame keeps streaming after `ZCRCG` and `ZCRCQ`;
                 // `ZCRCE` and `ZCRCW` close it, so the next thing is a
-                // header.
+                // header. The next subpacket's length and CRC start
+                // from zero — reuse the buffer here and every later
+                // subpacket in the frame fails its check.
                 self.st = if matches!(end, ZCRCG | ZCRCQ) {
-                    St::Data { crc32, out }
+                    St::Data {
+                        crc32,
+                        out: Vec::new(),
+                    }
                 } else {
                     St::Hunt
                 };
@@ -2136,6 +2141,147 @@ mod tests {
         );
         let content = std::fs::read(&status.saved[0]).unwrap();
         assert_eq!(content, b"hello world!\n");
+        let _ = std::fs::remove_file(&status.saved[0]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Ten megabytes of the exact shape a real `sz` streams against us —
+    /// CRC-32 subpackets, 1024 bytes each, `ZCRCG` so nothing is acked —
+    /// arriving in ordinary 64 KiB batches. The point is the clock: the
+    /// decode-to-disk path must keep up with a fast link, or every
+    /// download feels like a modem.
+    #[test]
+    fn ten_megabytes_stream_at_wire_speed() {
+        let dir = scratch_dir("speed");
+        let mut session = Session::new_receiver(12, dir.clone());
+        let t = now();
+        let _ = replies(&mut session, &test_support::hex_header(ZRQINIT, &[0; 4]), t);
+        let mut wire = test_support::bin_header32(ZSINIT, &[0; 4]);
+        wire.extend_from_slice(&test_support::subpacket32(b"", ZCRCE));
+        let out = replies(&mut session, &wire, t);
+        assert!(!out.is_empty(), "ZACK for the attention string: {out:?}");
+        let total = 10 * 1024 * 1024usize;
+        let mut wire = test_support::bin_header32(ZFILE, &[0, 0, 0, ZCBIN]);
+        wire.extend_from_slice(&test_support::subpacket32(
+            format!("big.bin\x00{total} 0 0 0 1 1").as_bytes(),
+            ZCRCW,
+        ));
+        let out = replies(&mut session, &wire, t);
+        assert!(
+            out.iter().any(|w| w.starts_with(&[ZPAD, ZDLE, ZBIN])),
+            "binary ZRPOS 0: {out:?}"
+        );
+
+        // The stream: each 1024-byte subpacket carries one pseudo-random
+        // pattern byte repeated, so the file can be checked afterwards
+        // without holding a second copy of the payload... the wire itself
+        // is what the sender would have put on the link.
+        let block = 1024usize;
+        let subpackets = total / block;
+        let mut expected = Vec::with_capacity(total);
+        let mut state = 0x1234_5678u32;
+        let mut next = || {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (state >> 16) as u8
+        };
+        let started = Instant::now();
+        let mut fed = 0usize;
+        // One ZDATA header opens the stream; every block after it is a
+        // `ZCRCG`/`ZCRCE` subpacket, exactly what lrzsz's `zsendfdata`
+        // puts on the wire.
+        let out = replies(
+            &mut session,
+            &test_support::bin_header32(ZDATA, &pos_hdr(0)),
+            t,
+        );
+        assert!(out.is_empty(), "a ZDATA header draws no answer: {out:?}");
+        for j in 0..subpackets {
+            let fill = next();
+            let mut chunk = vec![fill; block];
+            expected.append(&mut chunk);
+            let end = if j + 1 == subpackets { ZCRCE } else { ZCRCG };
+            let wire = test_support::subpacket32(&expected[fed..fed + block], end);
+            fed += block;
+            let out = replies(&mut session, &wire, t);
+            // `ZCRCG` draws no answer; only a stray `ZNAK` would show.
+            assert!(
+                out.iter().all(|w| !w.starts_with(&[ZPAD, ZDLE, ZBIN])),
+                "nothing to answer while streaming: {out:?}"
+            );
+        }
+        let elapsed = started.elapsed();
+        let mbps = (total as f64 / elapsed.as_secs_f64()) / (1024.0 * 1024.0);
+        eprintln!("10 MiB received in {elapsed:?} ({mbps:.1} MiB/s)");
+        assert!(
+            elapsed.as_millis() < 15_000,
+            "the decode-to-disk path is the bottleneck: {elapsed:?}"
+        );
+
+        let out = replies(
+            &mut session,
+            &test_support::bin_header32(ZEOF, &pos_hdr(total as u64)),
+            t,
+        );
+        assert!(
+            out.iter().any(|w| w.starts_with(SYNC_WORD)),
+            "re-arming ZRINIT: {out:?}"
+        );
+        let out = replies(&mut session, &test_support::hex_header(ZFIN, &[0; 4]), t);
+        assert!(out.iter().any(|w| w.starts_with(SYNC_WORD)), "ZFIN reply");
+        let _ = replies(&mut session, b"OO", t);
+        let (status, message) = session.finished().expect("the session is over");
+        assert!(matches!(status.phase, Phase::Done));
+        assert_eq!(message, "1 file(s) received");
+        let content = std::fs::read(&status.saved[0]).unwrap();
+        assert_eq!(content.len(), total);
+        assert!(content == expected, "every byte survived the round trip");
+        let _ = std::fs::remove_file(&status.saved[0]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Three streamed CRC-32 blocks, the shape `sz` keeps up for a whole
+    /// file: the parser must start every subpacket's length and CRC from
+    /// zero, not carry the last one's bytes into the next.
+    #[test]
+    fn three_streamed_crc32_blocks_land_one_by_one() {
+        let dir = scratch_dir("stream3");
+        let mut session = Session::new_receiver(13, dir.clone());
+        let t = now();
+        let _ = replies(&mut session, &test_support::hex_header(ZRQINIT, &[0; 4]), t);
+        let mut wire = test_support::bin_header32(ZFILE, &[0, 0, 0, ZCBIN]);
+        wire.extend_from_slice(&test_support::subpacket32(b"s.bin\x0036 0 0 0 1 1", ZCRCW));
+        let _ = replies(&mut session, &wire, t);
+        let mut wire = test_support::bin_header32(ZDATA, &[0, 0, 0, 0]);
+        wire.extend_from_slice(&test_support::subpacket32(&[b'a'; 12], ZCRCG));
+        wire.extend_from_slice(&test_support::subpacket32(&[b'b'; 12], ZCRCG));
+        wire.extend_from_slice(&test_support::subpacket32(&[b'c'; 12], ZCRCE));
+        let out = replies(&mut session, &wire, t);
+        assert!(out.is_empty(), "streaming blocks draw no answer: {out:?}");
+        let out = replies(
+            &mut session,
+            &test_support::bin_header32(ZEOF, &[36, 0, 0, 0]),
+            t,
+        );
+        assert!(
+            out.iter().any(|w| w.starts_with(SYNC_WORD)),
+            "ZEOF closes the file and re-arms, got {out:?}"
+        );
+        // sz says goodbye and we do too.
+        let out = replies(&mut session, &test_support::hex_header(ZFIN, &[0; 4]), t);
+        assert!(
+            out.iter().any(|w| w.starts_with(SYNC_WORD)),
+            "ZFIN reply: {out:?}"
+        );
+        let out = replies(&mut session, b"OO", t);
+        assert!(out.is_empty(), "nothing left to say: {out:?}");
+        let (status, message) = session.finished().expect("the session is over");
+        assert!(matches!(status.phase, Phase::Done));
+        assert_eq!(message, "1 file(s) received");
+        let content = std::fs::read(&status.saved[0]).unwrap();
+        let mut expected = vec![b'a'; 12];
+        expected.extend_from_slice(&[b'b'; 12]);
+        expected.extend_from_slice(&[b'c'; 12]);
+        assert_eq!(content, expected);
         let _ = std::fs::remove_file(&status.saved[0]);
         let _ = std::fs::remove_dir_all(&dir);
     }

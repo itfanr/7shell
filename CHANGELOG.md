@@ -7,7 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **A tab on a dialled host keeps its host's name.** A remote tab used to
+  follow whatever the shell on the far side wrote into its title, so it
+  renamed itself at every prompt — with the directory the prompt chain last
+  saw. The tab now holds the name 7shell opened it with: the saved host's
+  name, or the `user@host[:port]` address a hand-dialled connection carries.
+  It moves only when the tab is renamed by hand. Local tabs keep naming
+  themselves after their directory and process as before.
+
 ### Added
+
+- **Downloads ask where to land** — A `sz` or `tsz` download used to write
+  straight into the Downloads folder without a word. The pane now raises a
+  folder picker the moment the transfer announces itself; nothing of the
+  transfer reaches the grid while the dialog is open, the session starts
+  the instant the folder is chosen (the dialog opens there by default),
+  and declining it aborts the transfer in the protocol's own words — the
+  same as the bar's Cancel. Uploads keep their existing file picker.
 
 - **File transfers in the pane: trzsz (trz / tsz) and ZMODEM (rz / sz)** — A
   program that starts a transfer on the pane now gets an answer. 7shell spots
@@ -87,6 +105,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   readers see no change.
 
 ### Fixed
+
+- **`sz` downloads run at link speed again.** The ZMODEM decoder carried each
+  finished subpacket's bytes into the next one's buffer, so from the third
+  block of a streamed CRC-32 frame every length and checksum check failed,
+  the parser lost sync and answered with `ZRPOS` resyncs — the sender kept
+  re-reading the file from the same spot while a trickle of bytes made it
+  through. Real `sz` streams exactly this shape (CRC-32, blocks, nothing
+  acked per block), which is what made every download crawl. Each subpacket
+  now starts its length and checksum from zero; a 10 MiB stream lands
+  byte-exact at full decode speed.
+
+- **`tsz` downloads no longer stall.** The trzsz client misread two shapes
+  the wire really carries: a Unix server's pty turns every newline it writes
+  into `\r\n`, and the `\r` riding behind each frame's payload made every
+  decode fail — so the transfer sat waiting for a frame it had already
+  received; and a Windows server reads our answers by scanning for the `!`
+  before the newline, which we never sent. Both are handled now — the pty's
+  `\r` comes off every payload, the announce's platform code switches our
+  framing to `!\n` for a Windows server, and the ACT carries the
+  `newline`/`binary` keys the reference client sends from Windows. Verified
+  against the real `trzsz` server code over a pty-shaped wire and against a
+  real Windows `tsz.exe`.
 
 - **Clicking a path an agent printed from another folder opens it** - A
   relative path was only looked up under the pane's directory and its

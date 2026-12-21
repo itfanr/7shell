@@ -1346,6 +1346,7 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::TerminalContextRzUpload => "通过 rz 上传…",
         L10nKey::TransferBarWaitingFiles => "等待选择文件",
         L10nKey::TransferBarPickFiles => "选择文件…",
+        L10nKey::TransferPickDirTitle => "选择下载保存位置",
         L10nKey::TransferDone => "传输完成",
         L10nKey::TransferFailed => "传输失败",
         L10nKey::TransferCancelled => "传输已取消",

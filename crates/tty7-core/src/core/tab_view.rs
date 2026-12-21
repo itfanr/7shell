@@ -21,6 +21,11 @@ pub struct TabView {
     /// window that owns it puts on its tab. See
     /// [`PaneRecord::osc_title`](crate::core::machine::PaneRecord::osc_title).
     pub osc_title: Option<String>,
+    /// The machine this pane runs on, as 7shell named it when it dialled: the
+    /// saved host's name, or the address a hand-dialled connection carries.
+    /// It is set once for the pane's whole life, so it steadies the tab while
+    /// the shell on the far side keeps rewriting its own title.
+    pub host: Option<String>,
     pub cwd: Option<String>,
     pub live: bool,
     pub panes: usize,
@@ -34,10 +39,16 @@ pub struct TabView {
 pub enum TabLabel<'a> {
     /// Someone named this tab, so nothing else gets a say.
     Named(&'a str),
-    /// The terminal's own title. Second only to a given name because it is what
-    /// the window owning the tab is showing: a shell writes where it is, and
-    /// disagreeing with the tab strip would be worse than any ranking of our
-    /// own.
+    /// The machine the pane runs on. Second only to a given name because it
+    /// is what 7shell called the tab when it opened, and it holds still: the
+    /// shell on the far side rewrites its own title at every prompt, and a
+    /// tab that follows that chatter renames itself under the user's eyes.
+    Host(&'a str),
+    /// The terminal's own title. Under [`Host`](Self::Host) because the host
+    /// is what the tab was opened as, and a shell rewrites its title at every
+    /// prompt — a pane on a dialled host keeps its host's name.
+    ///
+    /// A tab with no host shows the title: for it this is what the window
     ///
     /// It may well be a path (`user@host:~/dir` is what the shell integration
     /// sets), so a caller that abbreviates [`Cwd`](Self::Cwd) has to abbreviate
@@ -95,6 +106,14 @@ impl TabView {
         {
             return TabLabel::Named(name);
         }
+        if let Some(host) = self
+            .host
+            .as_deref()
+            .map(str::trim)
+            .filter(|h| !h.is_empty())
+        {
+            return TabLabel::Host(host);
+        }
         if let Some(title) = self
             .osc_title
             .as_deref()
@@ -130,6 +149,7 @@ pub fn tab_views_of(ws: &Workspace, panes: &[PaneRecord]) -> Vec<TabView> {
                 name: tab.name.clone(),
                 title: head.map(|p| p.title.clone()).unwrap_or_default(),
                 osc_title: head.and_then(|p| p.osc_title.clone()),
+                host: head.and_then(|p| p.ssh_spec.as_ref().and_then(|s| s.display_name.clone())),
                 cwd: head.and_then(|p| p.cwd.clone()),
                 live: records.iter().any(|p| p.live),
                 panes: ids.len(),
@@ -149,6 +169,7 @@ mod tests {
             name: None,
             title: String::new(),
             osc_title: None,
+            host: None,
             cwd: None,
             live: true,
             panes: 1,
@@ -182,6 +203,35 @@ mod tests {
         assert_eq!(plain.label(), TabLabel::Cwd("/work"));
     }
 
+    /// A dialled host steadies the tab above whatever the far shell writes
+    /// into its title, and a name the user gave still wins over the host.
+    #[test]
+    fn a_pane_on_a_dialled_host_shows_the_host_over_the_title_chatter() {
+        let steady = TabView {
+            host: Some("deploy@10.0.0.5:2222".into()),
+            osc_title: Some("fixing the switcher".into()),
+            cwd: Some("/work".into()),
+            title: "zsh".into(),
+            ..view()
+        };
+        assert_eq!(steady.label(), TabLabel::Host("deploy@10.0.0.5:2222"));
+
+        // A blank host is no host: the tab falls through to the title.
+        let blank = TabView {
+            host: Some("   ".into()),
+            osc_title: Some("fixing the switcher".into()),
+            ..view()
+        };
+        assert_eq!(blank.label(), TabLabel::Osc("fixing the switcher"));
+
+        let renamed = TabView {
+            name: Some("release".into()),
+            host: Some("deploy@10.0.0.5:2222".into()),
+            ..steady
+        };
+        assert_eq!(renamed.label(), TabLabel::Named("release"));
+    }
+
     #[test]
     fn a_blank_name_is_no_name_and_a_bare_shell_falls_back_to_its_process() {
         let blank = TabView {
@@ -200,6 +250,7 @@ mod tests {
             name: Some("release".to_string()),
             title: "zsh".to_string(),
             osc_title: Some("fixing the switcher".to_string()),
+            host: None,
             cwd: None,
             live: true,
             panes: 1,

@@ -510,6 +510,9 @@ pub struct TerminalView {
     /// A native file picker is open for this pane. The one `trz` asks for
     /// and the one the context menu raises must not stack into two.
     transfer_picking: bool,
+    /// A native folder picker is open for a download's landing spot. One
+    /// per pane at a time, like the file picker.
+    transfer_dir_picking: bool,
     created_at: std::time::Instant,
     editor_selecting: bool,
     editor_select_gesture: bool,
@@ -1912,6 +1915,7 @@ impl TerminalView {
             transfer_last: None,
             transfer_painted: None,
             transfer_picking: false,
+            transfer_dir_picking: false,
             created_at: std::time::Instant::now(),
             editor_selecting: false,
             editor_select_gesture: false,
@@ -1981,6 +1985,15 @@ impl TerminalView {
     /// way.
     pub(crate) fn stated_title(&self) -> Option<&str> {
         stated_title(&self.title)
+    }
+
+    /// The name 7shell gave this pane on purpose — the host it dialled, as
+    /// its saved profile spells it — when it has one. Where
+    /// [`Self::stated_title`] follows whatever the shell last said about
+    /// itself, this holds still for the pane's whole life, and it is what
+    /// the tab strip answers to before any of that chatter.
+    pub(crate) fn deliberate_title(&self) -> Option<&str> {
+        stated_title(&self.default_title)
     }
 
     /// `name` with the suffix that says how this pane ended.
@@ -3638,6 +3651,15 @@ impl TerminalView {
                         self.pick_transfer_files(cx);
                     }
                 }
+                crate::terminal::transfer::TransferEvent::NeedsDir => {
+                    // A download's first byte would land on this machine;
+                    // the session stays held until this dialog is answered.
+                    // Declining aborts the transfer in the protocol's own
+                    // words, the same as the bar's Cancel.
+                    if !self.transfer_dir_picking {
+                        self.pick_download_dir(cx);
+                    }
+                }
                 crate::terminal::transfer::TransferEvent::Finished { status, message } => {
                     self.transfer_last = Some((status, message));
                     // Whatever was parked for the session is stale now;
@@ -3710,6 +3732,52 @@ impl TerminalView {
             let _ = this.update(cx, |this, cx| {
                 this.transfer_picking = false;
                 this.queue_transfer_files(picked, cx);
+            });
+        })
+        .detach();
+    }
+
+    /// Raise the native folder dialog for this pane's held download —
+    /// where its files should land. Mirrors the upload's file picker:
+    /// the dialog blocks its own OS thread, the UI keeps painting, and
+    /// the answer comes back through a channel. Choosing arms the held
+    /// session with that folder; dismissing aborts the transfer.
+    fn pick_download_dir(&mut self, cx: &mut Context<Self>) {
+        self.transfer_dir_picking = true;
+        let start = self.terminal.transfer.download_dir_hint();
+        let title = t(L10nKey::TransferPickDirTitle).to_string();
+        let (tx, rx) = smol::channel::bounded::<Option<std::path::PathBuf>>(1);
+        let spawned = std::thread::Builder::new()
+            .name("transfer-dir-picker".into())
+            .spawn(move || {
+                let picked = rfd::FileDialog::new()
+                    .set_title(title)
+                    .set_directory(&start)
+                    .pick_folder();
+                let _ = smol::block_on(tx.send(picked));
+            });
+        if spawned.is_err() {
+            self.transfer_dir_picking = false;
+            self.terminal
+                .transfer
+                .dismiss_download_dir(std::time::Instant::now());
+            return;
+        }
+        cx.spawn(async move |this, cx| {
+            let picked = rx.recv().await.ok().flatten();
+            let _ = this.update(cx, |this, cx| {
+                this.transfer_dir_picking = false;
+                match picked {
+                    Some(dir) => this
+                        .terminal
+                        .transfer
+                        .choose_download_dir(dir, std::time::Instant::now()),
+                    None => this
+                        .terminal
+                        .transfer
+                        .dismiss_download_dir(std::time::Instant::now()),
+                }
+                cx.notify();
             });
         })
         .detach();

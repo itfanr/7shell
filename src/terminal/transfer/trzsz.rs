@@ -81,36 +81,58 @@ fn decode_payload(payload: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// One newline-framed message, as `#TYPE:payload`.
-fn send_frame(out: &mut Emitted, typ: &str, payload: &str) {
-    let mut line = String::with_capacity(typ.len() + payload.len() + 3);
+/// One newline-framed message, as `#TYPE:payload`. `term` is the line
+/// ending the remote reads us by: `\n` from a Unix server, `!\n` from a
+/// Windows one, whose reader scans for the `!` before the newline.
+fn send_frame(out: &mut Emitted, term: &str, typ: &str, payload: &str) {
+    let mut line = String::with_capacity(typ.len() + payload.len() + term.len() + 2);
     line.push('#');
     line.push_str(typ);
     line.push(':');
     line.push_str(payload);
-    line.push('\n');
+    line.push_str(term);
     out.send(line.as_bytes());
 }
 
 /// A decimal answer — `SUCC` counts and lengths ride as text.
-fn send_int(out: &mut Emitted, typ: &str, value: u64) {
-    send_frame(out, typ, &value.to_string());
+fn send_int(out: &mut Emitted, term: &str, typ: &str, value: u64) {
+    send_frame(out, term, typ, &value.to_string());
 }
 
 /// Anything but an integer — strings, JSON, digests — rides zlib+base64.
-fn send_bytes(out: &mut Emitted, typ: &str, bytes: &[u8]) {
-    send_frame(out, typ, &encode_payload(bytes));
+fn send_bytes(out: &mut Emitted, term: &str, typ: &str, bytes: &[u8]) {
+    send_frame(out, term, typ, &encode_payload(bytes));
 }
 
 /// Split a line into its frame. Junk around the frame is tolerated the
 /// way the reference reads it: the last `#` opens the real frame.
+///
+/// A pty on the far side turns every newline into `\r\n`, and a
+/// Windows-protocol remote puts an extra `!` before the newline — both
+/// ride behind the payload, and neither is payload. The reference
+/// decoder tolerates them by discarding off-alphabet characters before
+/// the padding check; ours refuses them, so they come off here.
 fn parse_frame(line: &[u8]) -> Option<(String, String)> {
     let at = line.iter().rposition(|b| *b == b'#')?;
     let rest = &line[at + 1..];
     let colon = rest.iter().position(|b| *b == b':')?;
     let typ = std::str::from_utf8(&rest[..colon]).ok()?.to_string();
-    let payload = std::str::from_utf8(&rest[colon + 1..]).ok()?.to_string();
-    Some((typ, payload))
+    let payload = std::str::from_utf8(&rest[colon + 1..]).ok()?;
+    Some((typ, payload.trim_end_matches(['\r', '!']).to_string()))
+}
+
+/// The platform code riding the announce. The unique id the server picks
+/// ends in a two-digit marker of its own circumstances — `10` says it
+/// runs on Windows, `20` says tmux wraps its output — and the reference
+/// client reads the same digits to decide how to frame its answers.
+fn announce_platform_code(line: &[u8]) -> Option<u64> {
+    let text = std::str::from_utf8(line).ok()?;
+    const HEAD: &str = "::TRZSZ:TRANSFER:";
+    let at = text.find(HEAD)?;
+    let fields: Vec<&str> = text[at + HEAD.len()..].split(':').collect();
+    // fields[0] is the direction letter, fields[1] the version.
+    let unique = fields.get(2)?.trim_end_matches(['\r', '\n']);
+    Some(unique.parse::<u64>().ok()? % 100)
 }
 
 /// End the session in failure. A `FAIL` frame goes back so a remote
@@ -119,12 +141,13 @@ fn fail(
     status: &mut TransferStatus,
     finished: &mut Option<(TransferStatus, String)>,
     message: String,
+    term: &str,
     out: &mut Emitted,
 ) {
     if finished.is_some() {
         return;
     }
-    send_bytes(out, "FAIL", message.as_bytes());
+    send_bytes(out, term, "FAIL", message.as_bytes());
     status.phase = Phase::Failed;
     status.error = Some(message.clone());
     *finished = Some((status.clone(), message));
@@ -172,6 +195,7 @@ fn send_chunk(
     buf_size: usize,
     status: &mut TransferStatus,
     finished: &mut Option<(TransferStatus, String)>,
+    term: &str,
     out: &mut Emitted,
 ) {
     let want = buf_size.min(up.left.min(usize::MAX as u64) as usize);
@@ -183,6 +207,7 @@ fn send_chunk(
                 status,
                 finished,
                 String::from("could not read the file to send"),
+                term,
                 out,
             );
             return;
@@ -194,6 +219,7 @@ fn send_chunk(
             status,
             finished,
             String::from("the file shrank while it was being sent"),
+            term,
             out,
         );
         return;
@@ -203,7 +229,7 @@ fn send_chunk(
     up.last_len = read;
     up.sent += read as u64;
     status.bytes_done = up.sent;
-    send_bytes(out, "DATA", &buf);
+    send_bytes(out, term, "DATA", &buf);
 }
 
 /// Open the next upload file and put its `NAME` frame on the wire. In
@@ -215,6 +241,7 @@ fn open_upload_file(
     dir_mode: bool,
     status: &mut TransferStatus,
     finished: &mut Option<(TransferStatus, String)>,
+    term: &str,
     out: &mut Emitted,
 ) -> Option<(std::fs::File, String, u64)> {
     let path = &files[idx];
@@ -223,6 +250,7 @@ fn open_upload_file(
             status,
             finished,
             String::from("could not open one of the files to send"),
+            term,
             out,
         );
         return None;
@@ -239,9 +267,9 @@ fn open_upload_file(
             "is_dir": false,
         })
         .to_string();
-        send_bytes(out, "NAME", name_json.as_bytes());
+        send_bytes(out, term, "NAME", name_json.as_bytes());
     } else {
-        send_bytes(out, "NAME", name.as_bytes());
+        send_bytes(out, term, "NAME", name.as_bytes());
     }
     Some((file, name, size))
 }
@@ -258,6 +286,13 @@ pub(crate) struct Session {
     buf: Vec<u8>,
     /// The remote runs `trz -d`/`tsz -d`: `NAME` frames are JSON.
     dir_mode: bool,
+    /// What the announce said about the server's platform: a Windows
+    /// server reads our frames by scanning for the `!` before the
+    /// newline, so ours end `!\n` for it.
+    remote_windows: bool,
+    /// The line ending our frames carry — [`Session::remote_windows`]'s
+    /// reading, held where every send can reach it.
+    term: &'static str,
     // Download.
     expect_num: u32,
     expect_size: u64,
@@ -323,6 +358,8 @@ impl Session {
             last_peer_byte_at: Instant::now(),
             buf: Vec::new(),
             dir_mode: false,
+            remote_windows: false,
+            term: "\n",
             expect_num: 0,
             expect_size: 0,
             step: 0,
@@ -359,6 +396,8 @@ impl Session {
 
     /// One answered frame, dispatched on the lockstep state.
     fn handle_frame(&mut self, typ: &str, payload: &str, out: &mut Emitted) {
+        // A plain value, so the arms can send alongside the field borrows.
+        let term = self.term;
         // `CFG` decides parameters in every state; the lockstep never
         // makes it a per-state answer. In a download it is also the
         // handshake's last step: after it the `NUM` frame opens.
@@ -381,7 +420,13 @@ impl Session {
                 .and_then(|bytes| String::from_utf8(bytes).ok())
                 .map(|text| format!("the remote reported: {text}"))
                 .unwrap_or_else(|| String::from("the remote reported a failure"));
-            fail(&mut self.status, &mut self.finished, message, out);
+            fail(
+                &mut self.status,
+                &mut self.finished,
+                message,
+                self.term,
+                out,
+            );
             return;
         }
         let status = &mut self.status;
@@ -397,20 +442,21 @@ impl Session {
                             status,
                             finished,
                             String::from("the remote sent a file count that is not a number"),
+                            term,
                             out,
                         );
                         return;
                     };
                     self.expect_num = num;
-                    send_int(out, "SUCC", num as u64);
+                    send_int(out, self.term, "SUCC", num as u64);
                     if num == 0 {
-                        send_bytes(out, "EXIT", b"");
+                        send_bytes(out, self.term, "EXIT", b"");
                         finish_done(status, finished, String::from("0 file(s) downloaded"));
                         return;
                     }
                     self.st = St::DlName;
                 }
-                _ => unexpected(status, finished, typ, out),
+                _ => unexpected(status, finished, typ, self.term, out),
             },
             St::DlName => match typ {
                 "NAME" => {
@@ -425,6 +471,7 @@ impl Session {
                             payload,
                             status,
                             finished,
+                            term,
                             out,
                         );
                     } else {
@@ -437,11 +484,12 @@ impl Session {
                             payload,
                             status,
                             finished,
+                            term,
                             out,
                         );
                     }
                 }
-                _ => unexpected(status, finished, typ, out),
+                _ => unexpected(status, finished, typ, self.term, out),
             },
             St::DlSize => match typ {
                 "SIZE" => {
@@ -450,6 +498,7 @@ impl Session {
                             status,
                             finished,
                             String::from("the remote sent a file size that is not a number"),
+                            term,
                             out,
                         );
                         return;
@@ -459,7 +508,7 @@ impl Session {
                     self.hash = Md5::new();
                     status.bytes_total = size;
                     status.bytes_done = 0;
-                    send_int(out, "SUCC", size);
+                    send_int(out, self.term, "SUCC", size);
                     if size == 0 {
                         // An empty file: no DATA frames follow.
                         finish_download_file(&mut self.target, &mut self.files_done, status);
@@ -473,13 +522,14 @@ impl Session {
                             self.dir_mode,
                             status,
                             finished,
+                            term,
                             out,
                         );
                     } else {
                         self.st = St::DlData;
                     }
                 }
-                _ => unexpected(status, finished, typ, out),
+                _ => unexpected(status, finished, typ, self.term, out),
             },
             St::DlData => match typ {
                 "DATA" => {
@@ -488,6 +538,7 @@ impl Session {
                             status,
                             finished,
                             String::from("the remote sent a data frame that does not decode"),
+                            term,
                             out,
                         );
                         return;
@@ -497,6 +548,7 @@ impl Session {
                             status,
                             finished,
                             String::from("the file data ran past its size"),
+                            term,
                             out,
                         );
                         return;
@@ -506,6 +558,7 @@ impl Session {
                             status,
                             finished,
                             String::from("no file is open for the data"),
+                            term,
                             out,
                         );
                         return;
@@ -518,6 +571,7 @@ impl Session {
                             status,
                             finished,
                             String::from("could not write the received bytes to disk"),
+                            term,
                             out,
                         );
                         return;
@@ -525,12 +579,12 @@ impl Session {
                     self.hash.update(&bytes);
                     self.step += bytes.len() as u64;
                     status.bytes_done = self.step;
-                    send_int(out, "SUCC", bytes.len() as u64);
+                    send_int(out, self.term, "SUCC", bytes.len() as u64);
                     if self.step == self.expect_size {
                         self.st = St::DlMd5;
                     }
                 }
-                _ => unexpected(status, finished, typ, out),
+                _ => unexpected(status, finished, typ, self.term, out),
             },
             St::DlMd5 => match typ {
                 "MD5" => {
@@ -539,6 +593,7 @@ impl Session {
                             status,
                             finished,
                             String::from("the remote sent a checksum frame that does not decode"),
+                            term,
                             out,
                         );
                         return;
@@ -549,11 +604,12 @@ impl Session {
                             status,
                             finished,
                             String::from("the checksum did not match"),
+                            term,
                             out,
                         );
                         return;
                     }
-                    send_bytes(out, "SUCC", &got);
+                    send_bytes(out, self.term, "SUCC", &got);
                     finish_download_file(&mut self.target, &mut self.files_done, status);
                     Self::after_file(
                         &mut self.st,
@@ -565,10 +621,11 @@ impl Session {
                         self.dir_mode,
                         status,
                         finished,
+                        term,
                         out,
                     );
                 }
-                _ => unexpected(status, finished, typ, out),
+                _ => unexpected(status, finished, typ, self.term, out),
             },
             // ---------------------------------------------------------
             // Upload: the remote answers every frame with SUCC.
@@ -584,6 +641,7 @@ impl Session {
                             status,
                             finished,
                             String::from("the remote's answer is not a number"),
+                            term,
                             out,
                         );
                         return;
@@ -593,6 +651,7 @@ impl Session {
                             status,
                             finished,
                             String::from("the remote disagreed about the file count"),
+                            term,
                             out,
                         );
                         return;
@@ -605,23 +664,30 @@ impl Session {
                         self.dir_mode,
                         status,
                         finished,
+                        term,
                         out,
                     );
                 }
-                _ => unexpected(status, finished, typ, out),
+                _ => unexpected(status, finished, typ, self.term, out),
             },
             St::UpName => match typ {
                 // The payload is the name the remote chose; only the ack
                 // matters here.
                 "SUCC" => {
                     let Some(up) = self.up.as_ref() else {
-                        fail(status, finished, String::from("no file is in flight"), out);
+                        fail(
+                            status,
+                            finished,
+                            String::from("no file is in flight"),
+                            term,
+                            out,
+                        );
                         return;
                     };
-                    send_int(out, "SIZE", up.size);
+                    send_int(out, self.term, "SIZE", up.size);
                     self.st = St::UpSize;
                 }
-                _ => unexpected(status, finished, typ, out),
+                _ => unexpected(status, finished, typ, self.term, out),
             },
             St::UpSize => match typ {
                 "SUCC" => {
@@ -630,12 +696,19 @@ impl Session {
                             status,
                             finished,
                             String::from("the remote's answer is not a number"),
+                            term,
                             out,
                         );
                         return;
                     };
                     let Some(up) = self.up.as_ref() else {
-                        fail(status, finished, String::from("no file is in flight"), out);
+                        fail(
+                            status,
+                            finished,
+                            String::from("no file is in flight"),
+                            term,
+                            out,
+                        );
                         return;
                     };
                     if n != up.size {
@@ -643,6 +716,7 @@ impl Session {
                             status,
                             finished,
                             String::from("the remote disagreed about the file size"),
+                            term,
                             out,
                         );
                         return;
@@ -652,11 +726,12 @@ impl Session {
                         self.buf_size,
                         status,
                         finished,
+                        term,
                         out,
                     );
                     self.st = St::UpData;
                 }
-                _ => unexpected(status, finished, typ, out),
+                _ => unexpected(status, finished, typ, self.term, out),
             },
             St::UpData => match typ {
                 "SUCC" => {
@@ -665,12 +740,19 @@ impl Session {
                             status,
                             finished,
                             String::from("the remote's answer is not a number"),
+                            term,
                             out,
                         );
                         return;
                     };
                     let Some(up) = self.up.as_ref() else {
-                        fail(status, finished, String::from("no file is in flight"), out);
+                        fail(
+                            status,
+                            finished,
+                            String::from("no file is in flight"),
+                            term,
+                            out,
+                        );
                         return;
                     };
                     if n != up.last_len as u64 {
@@ -678,6 +760,7 @@ impl Session {
                             status,
                             finished,
                             String::from("the remote acknowledged a different length"),
+                            term,
                             out,
                         );
                         return;
@@ -685,7 +768,7 @@ impl Session {
                     if up.left == 0 {
                         let digest = self.up.as_ref().map(|u| u.hash.clone().finalize());
                         if let Some(digest) = digest {
-                            send_bytes(out, "MD5", &digest);
+                            send_bytes(out, self.term, "MD5", &digest);
                         }
                         self.st = St::UpMd5;
                     } else {
@@ -696,11 +779,12 @@ impl Session {
                             self.buf_size,
                             status,
                             finished,
+                            term,
                             out,
                         );
                     }
                 }
-                _ => unexpected(status, finished, typ, out),
+                _ => unexpected(status, finished, typ, self.term, out),
             },
             St::UpMd5 => match typ {
                 "SUCC" => {
@@ -709,12 +793,19 @@ impl Session {
                             status,
                             finished,
                             String::from("the remote's answer does not decode"),
+                            term,
                             out,
                         );
                         return;
                     };
                     let Some(up) = self.up.take() else {
-                        fail(status, finished, String::from("no file is in flight"), out);
+                        fail(
+                            status,
+                            finished,
+                            String::from("no file is in flight"),
+                            term,
+                            out,
+                        );
                         return;
                     };
                     let got = up.hash.finalize();
@@ -723,6 +814,7 @@ impl Session {
                             status,
                             finished,
                             String::from("the remote disagrees about the checksum"),
+                            term,
                             out,
                         );
                         return;
@@ -741,14 +833,15 @@ impl Session {
                         self.dir_mode,
                         status,
                         finished,
+                        term,
                         out,
                     );
                 }
-                _ => unexpected(status, finished, typ, out),
+                _ => unexpected(status, finished, typ, self.term, out),
             },
             // Download: `ACT` is out; only the remote's `CFG` is legal,
             // and it was handled above.
-            St::WaitCfg => unexpected(status, finished, typ, out),
+            St::WaitCfg => unexpected(status, finished, typ, self.term, out),
             // Only reachable before the announce letter landed, which
             // `feed` settles before any frame is parsed.
             St::ArmWait => {}
@@ -770,13 +863,14 @@ impl Session {
         dir_mode: bool,
         status: &mut TransferStatus,
         finished: &mut Option<(TransferStatus, String)>,
+        term: &str,
         out: &mut Emitted,
     ) {
         let done = *files_done;
         match st {
             St::DlMd5 | St::DlSize => {
                 if done >= expect_num {
-                    send_bytes(out, "EXIT", b"");
+                    send_bytes(out, term, "EXIT", b"");
                     finish_done(status, finished, format!("{done} file(s) downloaded"));
                     return;
                 }
@@ -784,11 +878,13 @@ impl Session {
             }
             _ => {
                 if *file_idx >= files.len() {
-                    send_bytes(out, "EXIT", b"");
+                    send_bytes(out, term, "EXIT", b"");
                     finish_done(status, finished, format!("{done} file(s) uploaded"));
                     return;
                 }
-                Self::send_next_file(st, files, file_idx, up, dir_mode, status, finished, out);
+                Self::send_next_file(
+                    st, files, file_idx, up, dir_mode, status, finished, term, out,
+                );
             }
         }
     }
@@ -804,11 +900,12 @@ impl Session {
         dir_mode: bool,
         status: &mut TransferStatus,
         finished: &mut Option<(TransferStatus, String)>,
+        term: &str,
         out: &mut Emitted,
     ) {
         let idx = *file_idx;
         let Some((file, name, size)) =
-            open_upload_file(files, idx, dir_mode, status, finished, out)
+            open_upload_file(files, idx, dir_mode, status, finished, term, out)
         else {
             return;
         };
@@ -839,6 +936,7 @@ impl Session {
         payload: &str,
         status: &mut TransferStatus,
         finished: &mut Option<(TransferStatus, String)>,
+        term: &str,
         out: &mut Emitted,
     ) {
         let Some(bytes) = decode_payload(payload) else {
@@ -846,6 +944,7 @@ impl Session {
                 status,
                 finished,
                 String::from("the remote sent a name frame that does not decode"),
+                term,
                 out,
             );
             return;
@@ -857,6 +956,7 @@ impl Session {
                 status,
                 finished,
                 String::from("could not find a free name for the download"),
+                term,
                 out,
             );
             return;
@@ -866,6 +966,7 @@ impl Session {
                 status,
                 finished,
                 String::from("could not create the download file on this machine"),
+                term,
                 out,
             );
             return;
@@ -876,7 +977,7 @@ impl Session {
         status.bytes_total = 0;
         status.bytes_done = 0;
         status.phase = Phase::Running;
-        send_bytes(out, "SUCC", name.as_bytes());
+        send_bytes(out, term, "SUCC", name.as_bytes());
         *st = St::DlSize;
     }
 
@@ -895,6 +996,7 @@ impl Session {
         payload: &str,
         status: &mut TransferStatus,
         finished: &mut Option<(TransferStatus, String)>,
+        term: &str,
         out: &mut Emitted,
     ) {
         let Some(bytes) = decode_payload(payload) else {
@@ -902,6 +1004,7 @@ impl Session {
                 status,
                 finished,
                 String::from("the remote sent a name frame that does not decode"),
+                term,
                 out,
             );
             return;
@@ -911,6 +1014,7 @@ impl Session {
                 status,
                 finished,
                 String::from("the remote sent a name frame that is not JSON"),
+                term,
                 out,
             );
             return;
@@ -920,6 +1024,7 @@ impl Session {
                 status,
                 finished,
                 String::from("the remote's name frame has no path"),
+                term,
                 out,
             );
             return;
@@ -934,6 +1039,7 @@ impl Session {
                 status,
                 finished,
                 String::from("the remote's name frame has no path"),
+                term,
                 out,
             );
             return;
@@ -948,6 +1054,7 @@ impl Session {
                         status,
                         finished,
                         String::from("could not find a free name for the download"),
+                        term,
                         out,
                     );
                     return;
@@ -973,13 +1080,14 @@ impl Session {
                     status,
                     finished,
                     String::from("could not create the download directory on this machine"),
+                    term,
                     out,
                 );
                 return;
             }
             status.file = names.last().cloned().unwrap_or_default();
             status.phase = Phase::Running;
-            send_bytes(out, "SUCC", names[0].as_bytes());
+            send_bytes(out, term, "SUCC", names[0].as_bytes());
             *st = St::DlName;
             return;
         }
@@ -989,6 +1097,7 @@ impl Session {
                     status,
                     finished,
                     String::from("the download path has no parent"),
+                    term,
                     out,
                 );
                 return;
@@ -998,6 +1107,7 @@ impl Session {
                     status,
                     finished,
                     String::from("could not create the download directory on this machine"),
+                    term,
                     out,
                 );
                 return;
@@ -1008,6 +1118,7 @@ impl Session {
                 status,
                 finished,
                 String::from("could not create the download file on this machine"),
+                term,
                 out,
             );
             return;
@@ -1018,7 +1129,7 @@ impl Session {
         status.bytes_total = 0;
         status.bytes_done = 0;
         status.phase = Phase::Running;
-        send_bytes(out, "SUCC", names[0].as_bytes());
+        send_bytes(out, term, "SUCC", names[0].as_bytes());
         *st = St::DlSize;
     }
 }
@@ -1028,12 +1139,14 @@ fn unexpected(
     status: &mut TransferStatus,
     finished: &mut Option<(TransferStatus, String)>,
     typ: &str,
+    term: &str,
     out: &mut Emitted,
 ) {
     fail(
         status,
         finished,
         format!("unexpected frame from the remote: {typ}"),
+        term,
         out,
     );
 }
@@ -1052,6 +1165,7 @@ impl Engine for Session {
                         &mut self.status,
                         &mut self.finished,
                         String::from("not a trzsz transfer announce"),
+                        self.term,
                         out,
                     );
                 }
@@ -1063,6 +1177,7 @@ impl Engine for Session {
                     &mut self.status,
                     &mut self.finished,
                     String::from("not a trzsz transfer announce"),
+                    self.term,
                     out,
                 );
                 return;
@@ -1075,14 +1190,20 @@ impl Engine for Session {
                         &mut self.status,
                         &mut self.finished,
                         String::from("not a trzsz transfer announce"),
+                        self.term,
                         out,
                     );
                     return;
                 }
             };
             self.status.direction = direction;
+            // What the announce said about the server decides how the
+            // rest of the conversation is framed, so it settles before
+            // anything goes out.
+            self.remote_windows = announce_platform_code(&line) == Some(10);
+            self.term = if self.remote_windows { "!\n" } else { "\n" };
             // The remote sits in `recv_action`; the ACT goes out at once.
-            let act = serde_json::json!({
+            let mut act = serde_json::json!({
                 "lang": "rust",
                 "confirm": true,
                 "version": "1.1.2",
@@ -1091,9 +1212,17 @@ impl Engine for Session {
                 // One encoding, always: the remote stays in base64 mode
                 // even under -b.
                 "binary": false,
-            })
-            .to_string();
-            send_bytes(out, "ACT", act.as_bytes());
+            });
+            // A client on Windows says so: its frames end `!\n` and it
+            // cannot take binary mode — the reference client sends the
+            // same two keys from Windows (`send_action`). The Windows
+            // remote needs the same heads-up to read us at all: its
+            // reader scans for the `!`.
+            if cfg!(windows) || self.remote_windows {
+                act["newline"] = serde_json::json!("!\n");
+            }
+            let act = act.to_string();
+            send_bytes(out, self.term, "ACT", act.as_bytes());
             if direction == Direction::Upload {
                 self.st = St::WaitingFiles;
                 self.status.phase = Phase::WaitingFiles;
@@ -1122,6 +1251,7 @@ impl Engine for Session {
                 &mut self.status,
                 &mut self.finished,
                 String::from("the remote sent a frame that is too large"),
+                self.term,
                 out,
             );
         }
@@ -1144,7 +1274,13 @@ impl Engine for Session {
             } else {
                 String::from("the transfer stalled")
             };
-            fail(&mut self.status, &mut self.finished, message, out);
+            fail(
+                &mut self.status,
+                &mut self.finished,
+                message,
+                self.term,
+                out,
+            );
         }
     }
 
@@ -1161,7 +1297,7 @@ impl Engine for Session {
         }
         self.files = wanted;
         self.file_idx = 0;
-        send_int(out, "NUM", self.files.len() as u64);
+        send_int(out, self.term, "NUM", self.files.len() as u64);
         self.st = St::UpNum;
         self.status.phase = Phase::Running;
         self.last_peer_byte_at = now;
@@ -1516,6 +1652,66 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// A pty on the far side turns every newline the server wrote into
+    /// `\r\n` before it reaches the pane, so every frame arrives with a
+    /// `\r` riding behind its payload. The payload must lose it before
+    /// anyone decodes anything.
+    #[test]
+    fn a_pty_added_cr_is_stripped_from_payloads() {
+        let dir = scratch_dir("pty-cr");
+        let mut session = Session::new(10, dir.clone());
+        let t = now();
+        let _ = replies(&mut session, &announce('S'), t);
+        let out = replies(&mut session, b"#NUM:1\r\n", t);
+        assert_eq!(out, vec![b"#SUCC:1\n".to_vec()]);
+
+        // Encoded payloads take the same ride: base64 never ends in `\r`,
+        // so a trailing one is always the pty's.
+        let name = encode_payload(b"hello.txt");
+        let out = replies(
+            &mut session,
+            format!("#NAME:{name}\r\n#SIZE:5\r\n").as_bytes(),
+            t,
+        );
+        assert_eq!(out.len(), 2, "name and size each get their SUCC");
+        assert!(
+            std::fs::read(dir.join("hello.txt")).is_ok(),
+            "the name decoded and the file was opened"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The announce's unique id ends in a code the server chose for its own
+    /// platform: `10` is Windows, whose reader scans for the `!` before the
+    /// newline. Our answers then end `!\n`, and the ACT says so too.
+    #[test]
+    fn a_windows_server_gets_bang_framed_answers() {
+        let dir = scratch_dir("win-remote");
+        let announce =
+            format!("\x1b7::TRZSZ:TRANSFER:S:1.1.8:9757741875410:56480\r\r\n").into_bytes();
+        let mut session = Session::new(11, dir.clone());
+        let t = now();
+        let out = replies(&mut session, &announce, t);
+        assert!(out[0].starts_with(b"#ACT:"), "the ACT frame: {:?}", out[0]);
+        assert!(
+            out[0].ends_with(b"!\n"),
+            "the ACT ends the Windows peer's newline: {:?}",
+            out[0]
+        );
+        let act =
+            decode_payload(core::str::from_utf8(&out[0][5..out[0].len() - 2]).unwrap()).unwrap();
+        let act: Json = serde_json::from_slice(&act).unwrap();
+        assert_eq!(
+            act.get("newline").and_then(Json::as_str),
+            Some("!\n"),
+            "the ACT tells the remote how we are framed"
+        );
+
+        let out = replies(&mut session, b"#NUM:1!\n", t);
+        assert_eq!(out, vec![b"#SUCC:1!\n".to_vec()]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn a_fail_frame_carries_the_remote_message() {
         let dir = scratch_dir("fail");
@@ -1558,5 +1754,231 @@ mod tests {
         assert!(matches!(status.phase, Phase::Cancelled));
         assert_eq!(message, "cancelled");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The real `tsz` binary, found on `PATH` the way `pip install trzsz`
+    /// lays it down.
+    fn find_real_tsz() -> Option<PathBuf> {
+        let out = std::process::Command::new("where")
+            .arg("tsz")
+            .output()
+            .ok()?;
+        let text = String::from_utf8(out.stdout).ok()?;
+        text.lines()
+            .next()
+            .map(|line| PathBuf::from(line.trim()))
+            .filter(|path| path.exists())
+    }
+
+    /// The `python` that `pip install trzsz` installed the server code
+    /// into, when there is one.
+    fn find_real_python() -> Option<PathBuf> {
+        let out = std::process::Command::new("where")
+            .arg("python")
+            .output()
+            .ok()?;
+        let text = String::from_utf8(out.stdout).ok()?;
+        text.lines()
+            .next()
+            .map(|line| PathBuf::from(line.trim()))
+            .filter(|path| path.exists())
+    }
+
+    /// The download loop a pane runs, minus the wire: the server's stdout
+    /// is fed to the session from its sync word on, the session's replies
+    /// go back to the server's stdin, and everything stops when the
+    /// session does. `pty_newlines` turns every newline the server wrote
+    /// into `\r\n` on the wire, the way a Unix pty hands a remote's
+    /// output to us over SSH.
+    fn drive_real_download(
+        mut child: std::process::Child,
+        pty_newlines: bool,
+        save_dir: &PathBuf,
+    ) -> (
+        Option<(TransferStatus, String)>,
+        TransferStatus,
+        std::time::Duration,
+    ) {
+        use std::io::Write as _;
+        use std::sync::mpsc::RecvTimeoutError;
+
+        let mut stdin = child.stdin.take().expect("server stdin");
+        let mut stdout = child.stdout.take().expect("server stdout");
+
+        let (tx, rx) = std::sync::mpsc::channel::<Vec<u8>>();
+        std::thread::spawn(move || {
+            let mut buf = [0u8; 8192];
+            loop {
+                let read = match std::io::Read::read(&mut stdout, &mut buf) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => n,
+                };
+                let chunk: Vec<u8> = if pty_newlines {
+                    buf[..read]
+                        .iter()
+                        .flat_map(|b| {
+                            if *b == b'\n' {
+                                vec![b'\r', b'\n']
+                            } else {
+                                vec![*b]
+                            }
+                        })
+                        .collect()
+                } else {
+                    buf[..read].to_vec()
+                };
+                if tx.send(chunk).is_err() {
+                    break;
+                }
+            }
+        });
+
+        let mut session = Session::new(1, save_dir.clone());
+        // The pane's hunt hands the session bytes starting at the sync
+        // word; `tsz` writes terminal setup escapes before it. Same strip.
+        let mut armed = false;
+        let start = std::time::Instant::now();
+        let mut eof = false;
+        while session.finished().is_none() && start.elapsed() < std::time::Duration::from_secs(60) {
+            let mut batch = Vec::new();
+            match rx.recv_timeout(std::time::Duration::from_millis(250)) {
+                Ok(chunk) => batch.extend_from_slice(&chunk),
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => eof = true,
+            }
+            while let Ok(chunk) = rx.try_recv() {
+                batch.extend_from_slice(&chunk);
+            }
+            if !batch.is_empty() {
+                if !armed {
+                    let Some(at) = batch
+                        .windows(19)
+                        .position(|window| window == b"\x1b7::TRZSZ:TRANSFER:")
+                    else {
+                        continue;
+                    };
+                    batch.drain(..at);
+                    armed = true;
+                }
+                let mut out = Emitted { writes: Vec::new() };
+                session.feed(&batch, std::time::Instant::now(), &mut out);
+                for write in out.writes {
+                    if stdin.write_all(&write).is_err() {
+                        break;
+                    }
+                }
+                let _ = stdin.flush();
+            }
+            session.tick(
+                std::time::Instant::now(),
+                &mut Emitted { writes: Vec::new() },
+            );
+            if eof && session.finished().is_none() {
+                // The remote closed its end without finishing us; one more
+                // pump of any buffered frame, then give up on the loop.
+                if rx
+                    .recv_timeout(std::time::Duration::from_millis(500))
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        }
+        let finished = session.finished();
+        let status = session.status().clone();
+        let elapsed = start.elapsed();
+        let _ = child.kill();
+        let _ = child.wait();
+        (finished, status, elapsed)
+    }
+
+    fn assert_download_landed(
+        dir: &PathBuf,
+        save_dir: &PathBuf,
+        payload: &[u8],
+        finished: Option<(TransferStatus, String)>,
+        status: &TransferStatus,
+        elapsed: std::time::Duration,
+    ) {
+        assert!(
+            finished.is_some(),
+            "the download never finished (elapsed {elapsed:?}): {status:?}"
+        );
+        let got = std::fs::read(save_dir.join("real.bin")).expect("the file landed");
+        assert_eq!(got.len(), payload.len(), "the whole file landed");
+        assert!(got == payload, "the bytes match");
+        let _ = std::fs::remove_dir_all(dir);
+        let _ = std::fs::remove_dir_all(save_dir);
+    }
+
+    /// The download state machine against the real `tsz`: the file must
+    /// land whole over a plain pipe. Needs `pip install trzsz` on the
+    /// machine, so it waits to be asked.
+    #[test]
+    #[ignore = "drives the real `tsz` binary; needs `pip install trzsz`"]
+    fn the_real_tsz_download_lands_the_file() {
+        let Some(tsz) = find_real_tsz() else {
+            panic!("no tsz on PATH; run: pip install trzsz");
+        };
+        let dir = scratch_dir("real-tsz");
+        let save_dir = scratch_dir("real-tsz-save");
+        let src = dir.join("real.bin");
+        let payload: Vec<u8> = (0..200_000u32)
+            .map(|i| (i.wrapping_mul(2654435761) >> 16) as u8)
+            .collect();
+        std::fs::write(&src, &payload).expect("write the source file");
+
+        let child = std::process::Command::new(&tsz)
+            .arg(&src)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::inherit())
+            .spawn()
+            .expect("spawn the real tsz");
+
+        let (finished, status, elapsed) = drive_real_download(child, false, &save_dir);
+        assert_download_landed(&dir, &save_dir, &payload, finished, &status, elapsed);
+    }
+
+    /// The same download as a **Linux** server runs it: the real `tsz`
+    /// server code driven through Python with its Windows paths switched
+    /// off, on a wire where the pty turns every newline the server writes
+    /// into `\r\n`. This is the shape a pane meets over SSH — frames whose
+    /// payloads end in a `\r` the pty added — and it is what a transfer
+    /// that cannot read those frames looks like: it stalls.
+    #[test]
+    #[ignore = "drives the real `tsz` server code; needs `pip install trzsz`"]
+    fn the_real_linux_tsz_download_lands_the_file() {
+        let Some(python) = find_real_python() else {
+            panic!("no python on PATH; run: pip install trzsz");
+        };
+        let dir = scratch_dir("real-linux-tsz");
+        let save_dir = scratch_dir("real-linux-tsz-save");
+        let src = dir.join("real.bin");
+        let payload: Vec<u8> = (0..200_000u32)
+            .map(|i| (i.wrapping_mul(2654435761) >> 16) as u8)
+            .collect();
+        std::fs::write(&src, &payload).expect("write the source file");
+
+        // The server's own entry point, with the platform flag it reads
+        // switched to Linux before anything imports it.
+        let driver = "import sys\n\
+            import trzsz.libs.utils as utils\n\
+            utils.IS_RUNNING_ON_WINDOWS = False\n\
+            sys.argv = ['tsz'] + sys.argv[1:]\n\
+            from trzsz.svr.send import main\n\
+            main()\n";
+        let child = std::process::Command::new(&python)
+            .arg("-c")
+            .arg(driver)
+            .arg(&src)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::inherit())
+            .spawn()
+            .expect("spawn the real tsz server code");
+
+        let (finished, status, elapsed) = drive_real_download(child, true, &save_dir);
+        assert_download_landed(&dir, &save_dir, &payload, finished, &status, elapsed);
     }
 }

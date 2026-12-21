@@ -1171,6 +1171,7 @@ l10n_keys! {
     TerminalContextRzUpload,
     TransferBarWaitingFiles,
     TransferBarPickFiles,
+    TransferPickDirTitle,
     TransferDone,
     TransferFailed,
     TransferCancelled,

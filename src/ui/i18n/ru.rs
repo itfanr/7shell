@@ -1496,6 +1496,7 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::TerminalContextRzUpload => "Отправить через rz…",
         L10nKey::TransferBarWaitingFiles => "Ожидание файлов",
         L10nKey::TransferBarPickFiles => "Выбрать файлы…",
+        L10nKey::TransferPickDirTitle => "Выберите, куда сохранить загрузку",
         L10nKey::TransferDone => "Передача завершена",
         L10nKey::TransferFailed => "Передача не удалась",
         L10nKey::TransferCancelled => "Передача отменена",

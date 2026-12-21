@@ -1447,6 +1447,7 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::TerminalContextRzUpload => "Upload with rz…",
         L10nKey::TransferBarWaitingFiles => "Waiting for files",
         L10nKey::TransferBarPickFiles => "Choose files…",
+        L10nKey::TransferPickDirTitle => "Choose where to save the download",
         L10nKey::TransferDone => "Transfer complete",
         L10nKey::TransferFailed => "Transfer failed",
         L10nKey::TransferCancelled => "Transfer cancelled",

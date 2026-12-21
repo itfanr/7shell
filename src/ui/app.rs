@@ -705,8 +705,8 @@ impl Tab {
     /// someone who is *not* the window showing it — the switcher listing
     /// another window's workspace, `7shell tab ls` on the far side of a socket.
     /// Building one here from the live pane is what stops this window having a
-    /// second opinion: both sides then rank a given name, a title and
-    /// a directory through
+    /// second opinion: both sides then rank a given name, a dialled host,
+    /// a title and a directory through
     /// [`TabView::label`](tty7_core::core::tab_view::TabView::label), so the
     /// strip's answer to "which repo is this?" is the switcher's answer too.
     ///
@@ -737,6 +737,7 @@ impl Tab {
                     name,
                     title: String::new(),
                     osc_title: None,
+                    host: None,
                     cwd: None,
                     live: false,
                     panes: 0,
@@ -756,6 +757,12 @@ impl Tab {
             // those up as the title the pane is showing.
             title: crate::terminal::view::DEFAULT_TITLE.to_string(),
             osc_title: leaf.stated_title().map(str::to_string),
+            // The dialled host sits above the title in the ladder: the shell
+            // on the far side rewrites its own title at every prompt, and a
+            // tab that followed that would rename itself under the user's
+            // eyes. The host is what the tab was opened as, and it holds
+            // still until someone renames the tab by hand.
+            host: leaf.deliberate_title().map(str::to_string),
             cwd: leaf.cwd().map(|p| p.display().to_string()),
             live: !leaf.terminal.exited,
             panes: self.pane.terminals().len(),
@@ -8540,11 +8547,18 @@ fn view_of_layout(
         SessionPane::Leaf { cwd, .. } => cwd.as_ref().map(|p| p.display().to_string()),
         SessionPane::Split { .. } => None,
     });
+    let host = all.iter().find_map(|leaf| match leaf {
+        SessionPane::Leaf { ssh_spec, .. } => {
+            ssh_spec.as_ref().and_then(|s| s.display_name.clone())
+        }
+        SessionPane::Split { .. } => None,
+    });
     tty7_core::core::tab_view::TabView {
         id,
         name: None,
         title: String::new(),
         osc_title: None,
+        host,
         cwd,
         live: false,
         panes: all.len(),

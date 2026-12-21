@@ -152,6 +152,12 @@ pub(crate) enum TransferEvent {
     /// want the file picker raised at once. The bar reads the live snapshot
     /// off [`TransferHub::status`], so no copy rides the event.
     Started { needs_files: bool },
+    /// A download asked where its files should land before any byte of it
+    /// is written here. The view raises a folder picker and answers
+    /// through [`TransferHub::choose_download_dir`] — or declines with
+    /// [`TransferHub::dismiss_download_dir`], which aborts the transfer
+    /// in its own protocol's words.
+    NeedsDir,
     /// The session ended. `message` is a plain-language line for the
     /// pane's notice; `status.saved` names the downloads that landed.
     Finished {
@@ -200,6 +206,11 @@ impl Emitted {
 struct HubInner {
     /// A live session, from the announce that armed it to its end.
     engine: Option<Box<dyn Engine>>,
+    /// A download whose announce arrived but whose landing folder nobody
+    /// chose yet. The far end's bytes pile up here, off the grid, until
+    /// the view answers the folder picker — or gives up on its own and
+    /// the session is cancelled in protocol words.
+    pending: Option<Pending>,
     /// The announce detector, holding what a split sync word needs.
     hunt: Hunt,
     /// Replies waiting for the view to write down the pane's link.
@@ -215,6 +226,17 @@ struct HubInner {
     serial: u64,
 }
 
+/// A download held for the folder question.
+struct Pending {
+    kind: Announce,
+    /// A trzsz announce's direction letter can trail its sync word by a
+    /// batch; until it shows, the download decision is still open.
+    decided: bool,
+    /// The announce bytes, plus whatever the far end sent while nobody
+    /// answered — its retransmits, which the session never needs to see.
+    bytes: Vec<u8>,
+}
+
 /// The per-pane handle. Cheap to clone; every method takes the lock and
 /// returns quickly, so neither the reader nor a paint ever waits on the
 /// other for more than a queue push.
@@ -228,6 +250,7 @@ impl TransferHub {
         TransferHub {
             inner: std::sync::Arc::new(Mutex::new(HubInner {
                 engine: None,
+                pending: None,
                 hunt: Hunt::default(),
                 outbound: std::collections::VecDeque::new(),
                 events: std::collections::VecDeque::new(),
@@ -288,6 +311,35 @@ impl TransferHub {
             return true;
         }
 
+        // A download waiting for its folder eats everything too: nothing
+        // of the transfer belongs on the grid while nobody has answered
+        // where it lands. A trzsz announce whose direction letter trails
+        // in the next batch decides here — an upload arms at once, a
+        // download raises the question.
+        if inner.pending.is_some() {
+            let mut held = inner.pending.take().expect("just checked");
+            held.bytes.extend_from_slice(batch);
+            batch.clear();
+            if !held.decided
+                && let Some(letter) = trzsz_direction_letter(&held.bytes)
+            {
+                held.decided = true;
+                if letter == b'S' {
+                    inner.events.push_back(TransferEvent::NeedsDir);
+                    inner.pending = Some(held);
+                } else {
+                    let dir = inner
+                        .save_dir
+                        .clone()
+                        .unwrap_or_else(crate::ui::sftp::local_download_dir);
+                    inner.arm_from(held.kind, announce_line(held.bytes), dir, now);
+                }
+            } else {
+                inner.pending = Some(held);
+            }
+            return true;
+        }
+
         match inner.hunt.scan(batch) {
             Scan::None => false,
             Scan::Arm {
@@ -311,29 +363,40 @@ impl TransferHub {
                     batch.extend_from_slice(&armed[shown.min(armed.len())..]);
                     return false;
                 }
-                let serial = inner.serial.wrapping_add(1);
-                inner.serial = serial;
-                let save_dir = inner
+                // A download writes to this machine: hold the session
+                // until the view says where. A trzsz announce whose
+                // direction letter has not landed yet holds undecided and
+                // decides when the next batch brings the letter.
+                let download = match kind {
+                    Announce::ZmodemDownload => true,
+                    Announce::ZmodemUpload => false,
+                    Announce::Trzsz => match trzsz_direction_letter(&armed) {
+                        Some(b'S') => true,
+                        Some(_) => false,
+                        None => {
+                            inner.pending = Some(Pending {
+                                kind,
+                                decided: false,
+                                bytes: armed,
+                            });
+                            return true;
+                        }
+                    },
+                };
+                if download {
+                    inner.pending = Some(Pending {
+                        kind,
+                        decided: true,
+                        bytes: armed,
+                    });
+                    inner.events.push_back(TransferEvent::NeedsDir);
+                    return true;
+                }
+                let dir = inner
                     .save_dir
                     .clone()
                     .unwrap_or_else(crate::ui::sftp::local_download_dir);
-                let mut engine: Box<dyn Engine> = match kind {
-                    Announce::Trzsz => Box::new(trzsz::Session::new(serial, save_dir)),
-                    Announce::ZmodemDownload => {
-                        Box::new(zmodem::Session::new_receiver(serial, save_dir))
-                    }
-                    Announce::ZmodemUpload => Box::new(zmodem::Session::new_sender(serial)),
-                };
-                // The engine sees the announce whole — the few bytes of a
-                // split word that leaked to the grid included.
-                let mut out = Emitted::default();
-                engine.feed(&armed, now, &mut out);
-                let needs_files = engine.status().phase == Phase::WaitingFiles;
-                inner.engine = Some(engine);
-                inner
-                    .events
-                    .push_back(TransferEvent::Started { needs_files });
-                queue_emitted(&mut inner, out);
+                inner.arm_from(kind, armed, dir, now);
                 true
             }
         }
@@ -385,6 +448,81 @@ impl TransferHub {
         finish_engine_if_over(&mut inner);
     }
 
+    /// Arm the held download into the folder the user picked. The far
+    /// end has been waiting on the announce's answer the whole time, so
+    /// the session starts from the announce bytes held back at the
+    /// divert — its handshake replies leave at once.
+    pub(crate) fn choose_download_dir(&self, dir: PathBuf, now: Instant) {
+        let Ok(mut inner) = self.inner.lock() else {
+            return;
+        };
+        let Some(pending) = inner.pending.take() else {
+            return;
+        };
+        inner.hunt = Hunt::default();
+        let bytes = if pending.kind == Announce::Trzsz {
+            announce_line(pending.bytes)
+        } else {
+            pending.bytes
+        };
+        inner.arm_from(pending.kind, bytes, dir, now);
+    }
+
+    /// The held download is declined: no folder, no transfer. The
+    /// session is built for one call only — to say no in its own
+    /// protocol's words — and its last status goes out as the usual
+    /// `Finished` notice.
+    pub(crate) fn dismiss_download_dir(&self, now: Instant) {
+        let Ok(mut inner) = self.inner.lock() else {
+            return;
+        };
+        let Some(pending) = inner.pending.take() else {
+            return;
+        };
+        inner.hunt = Hunt::default();
+        let dir = inner
+            .save_dir
+            .clone()
+            .unwrap_or_else(crate::ui::sftp::local_download_dir);
+        let serial = inner.serial.wrapping_add(1);
+        inner.serial = serial;
+        let mut engine: Box<dyn Engine> = match pending.kind {
+            Announce::Trzsz => Box::new(trzsz::Session::new(serial, dir)),
+            Announce::ZmodemDownload => Box::new(zmodem::Session::new_receiver(serial, dir)),
+            Announce::ZmodemUpload => Box::new(zmodem::Session::new_sender(serial)),
+        };
+        let mut out = Emitted::default();
+        engine.cancel(now, &mut out);
+        let status = engine.status().clone();
+        let message = engine
+            .finished()
+            .map(|(_, message)| message)
+            .unwrap_or_else(|| String::from("cancelled"));
+        queue_emitted(&mut inner, out);
+        inner
+            .events
+            .push_back(TransferEvent::Finished { status, message });
+    }
+
+    /// Whether a download sits waiting for its folder — the view's cue
+    /// that a picker answer still belongs to this pane.
+    pub(crate) fn awaiting_dir(&self) -> bool {
+        let Ok(inner) = self.inner.lock() else {
+            return false;
+        };
+        inner.pending.is_some()
+    }
+
+    /// Where the folder dialog starts: the configured download dir, else
+    /// the user's Downloads.
+    pub(crate) fn download_dir_hint(&self) -> PathBuf {
+        self.inner
+            .lock()
+            .ok()
+            .and_then(|inner| inner.save_dir.clone())
+            .unwrap_or_else(crate::ui::sftp::local_download_dir)
+    }
+
     /// Take the bytes the view should write down the pane's link. Drained
     /// every poll; each entry is one protocol frame or a piece of one.
     pub(crate) fn take_outbound(&self) -> Vec<Vec<u8>> {
@@ -425,6 +563,50 @@ impl TransferHub {
 fn queue_emitted(inner: &mut HubInner, out: Emitted) {
     for write in out.writes {
         inner.outbound.push_back(write);
+    }
+}
+
+/// Seat an engine for `kind` and let it loose on the announce bytes. The
+/// one place a session is born; downloads arrive here once a folder is
+/// chosen, uploads straight from the hunt.
+impl HubInner {
+    fn arm_from(&mut self, kind: Announce, bytes: Vec<u8>, dir: PathBuf, now: Instant) {
+        let serial = self.serial.wrapping_add(1);
+        self.serial = serial;
+        let mut engine: Box<dyn Engine> = match kind {
+            Announce::Trzsz => Box::new(trzsz::Session::new(serial, dir)),
+            Announce::ZmodemDownload => Box::new(zmodem::Session::new_receiver(serial, dir)),
+            Announce::ZmodemUpload => Box::new(zmodem::Session::new_sender(serial)),
+        };
+        // The engine sees the announce whole — the few bytes of a split
+        // word that leaked to the grid included.
+        let mut out = Emitted::default();
+        engine.feed(&bytes, now, &mut out);
+        let needs_files = engine.status().phase == Phase::WaitingFiles;
+        self.engine = Some(engine);
+        self.events
+            .push_back(TransferEvent::Started { needs_files });
+        queue_emitted(self, out);
+    }
+}
+
+/// The direction letter a trzsz announce carries: `S` means the far end
+/// sends, `R`/`D` mean it receives. `None` says the letter has not come
+/// through yet — the sync word can complete a batch ahead of it.
+fn trzsz_direction_letter(armed: &[u8]) -> Option<u8> {
+    const WORD: &[u8] = b"\x1b7::TRZSZ:TRANSFER:";
+    let at = memchr::memmem::find(armed, WORD)?;
+    armed.get(at + WORD.len()).copied()
+}
+
+/// The announce line alone: everything through its line end. A held
+/// download's later bytes can only be the far end asking again while
+/// nobody answered, and the session parses them as noise if they ride
+/// along.
+fn announce_line(bytes: Vec<u8>) -> Vec<u8> {
+    match bytes.iter().position(|b| *b == b'\n') {
+        Some(nl) => bytes[..=nl].to_vec(),
+        None => bytes,
     }
 }
 
@@ -763,6 +945,11 @@ mod tests {
         batch.extend_from_slice(&trzsz_announce('S'));
         assert!(hub.divert(&mut batch, now()));
         assert_eq!(batch, b"prompt$ ".to_vec(), "the prompt line stays");
+        // A download waits for its folder; once chosen, the session is a
+        // download.
+        assert!(hub.awaiting_dir());
+        assert!(hub.status().is_none(), "no session until the folder");
+        hub.choose_download_dir(std::env::temp_dir(), now());
         let status = hub.status().expect("armed");
         assert_eq!(status.direction, Direction::Download);
     }
@@ -773,6 +960,15 @@ mod tests {
         let mut batch = zmodem::test_support::hex_header(zmodem::ZRQINIT, &[0; 4]);
         assert!(hub.divert(&mut batch, now()));
         assert!(batch.is_empty());
+        // A download waits for its folder first.
+        assert!(hub.awaiting_dir());
+        assert!(hub.status().is_none());
+        assert!(
+            hub.take_events()
+                .iter()
+                .any(|e| matches!(e, TransferEvent::NeedsDir))
+        );
+        hub.choose_download_dir(std::env::temp_dir(), now());
         let status = hub.status().expect("armed");
         assert_eq!(status.protocol, Protocol::Zmodem);
         assert_eq!(status.direction, Direction::Download);
@@ -781,6 +977,114 @@ mod tests {
         assert!(
             replies.iter().any(|w| w.starts_with(b"**\x18B")),
             "the reply must be a hex header, got {replies:?}"
+        );
+    }
+
+    #[test]
+    fn a_declined_download_aborts_in_the_protocols_own_words() {
+        let hub = hub();
+        let mut batch = zmodem::test_support::hex_header(zmodem::ZRQINIT, &[0; 4]);
+        assert!(hub.divert(&mut batch, now()));
+        assert!(hub.awaiting_dir());
+        hub.dismiss_download_dir(now());
+        assert!(!hub.awaiting_dir(), "the question is settled");
+        assert!(hub.status().is_none(), "no session was ever seated");
+        let cancel = hub.take_outbound();
+        assert!(
+            cancel
+                .iter()
+                .any(|w| w.windows(3).any(|run| run == [0x18, 0x18, 0x18])),
+            "the ZMODEM cancel run goes down the line: {cancel:?}"
+        );
+        let events = hub.take_events();
+        let Some(TransferEvent::Finished { status, .. }) = events
+            .iter()
+            .find(|e| matches!(e, TransferEvent::Finished { .. }))
+        else {
+            panic!("the decline is a Finished notice: {events:?}");
+        };
+        assert_eq!(status.phase, Phase::Cancelled);
+        assert_eq!(status.direction, Direction::Download);
+    }
+
+    #[test]
+    fn a_trzsz_download_decline_sends_the_interrupt() {
+        let hub = hub();
+        let mut batch = trzsz_announce('S');
+        assert!(hub.divert(&mut batch, now()));
+        hub.dismiss_download_dir(now());
+        let cancel = hub.take_outbound();
+        assert!(
+            cancel.iter().any(|w| w == b"\x03\n"),
+            "trzsz's own interrupt goes down the line: {cancel:?}"
+        );
+        let events = hub.take_events();
+        assert!(
+            events
+                .iter()
+                .any(|e| matches!(e, TransferEvent::Finished { status, .. } if status.phase == Phase::Cancelled))
+        );
+    }
+
+    #[test]
+    fn bytes_while_a_download_waits_for_its_folder_stay_off_the_grid() {
+        let hub = hub();
+        let mut batch = zmodem::test_support::hex_header(zmodem::ZRQINIT, &[0; 4]);
+        assert!(hub.divert(&mut batch, now()));
+        // The far end asks again while the dialog stays open; the grid
+        // never sees it.
+        let mut retry = b"\r\nrz\r".to_vec();
+        retry.extend_from_slice(&zmodem::test_support::hex_header(zmodem::ZRQINIT, &[0; 4]));
+        assert!(hub.divert(&mut retry, now()));
+        assert!(retry.is_empty(), "retries are swallowed: {retry:?}");
+        hub.choose_download_dir(std::env::temp_dir(), now());
+        assert!(hub.status().is_some());
+    }
+
+    #[test]
+    fn a_trzsz_letter_in_a_later_batch_decides_upload_without_asking() {
+        let hub = hub();
+        let announce = trzsz_announce('R');
+        // The sync word whole, the letter not yet.
+        let mut first = announce[..19].to_vec();
+        assert!(hub.divert(&mut first, now()), "armed with the word");
+        assert!(first.is_empty());
+        assert!(hub.awaiting_dir(), "held undecided");
+        assert!(
+            hub.take_events().is_empty(),
+            "no question before the letter says which way"
+        );
+        let mut rest = announce[19..].to_vec();
+        assert!(hub.divert(&mut rest, now()));
+        assert!(!hub.awaiting_dir(), "the letter says upload: no question");
+        let status = hub.status().expect("armed at once");
+        assert_eq!(status.direction, Direction::Upload);
+    }
+
+    #[test]
+    fn a_trzsz_letter_in_a_later_batch_asks_for_a_download() {
+        let hub = hub();
+        let announce = trzsz_announce('S');
+        let mut first = announce[..19].to_vec();
+        assert!(hub.divert(&mut first, now()));
+        assert!(hub.awaiting_dir());
+        let mut rest = announce[19..].to_vec();
+        assert!(hub.divert(&mut rest, now()));
+        assert!(
+            hub.take_events()
+                .iter()
+                .any(|e| matches!(e, TransferEvent::NeedsDir)),
+            "the letter says download: the question goes out"
+        );
+        hub.choose_download_dir(std::env::temp_dir(), now());
+        let status = hub.status().expect("armed");
+        assert_eq!(status.direction, Direction::Download);
+        // Only the announce line reached the session: its ACT answer is
+        // out, and nothing else answered the swallowed rest.
+        let replies = hub.take_outbound();
+        assert!(
+            replies.iter().any(|w| w.starts_with(b"#ACT:")),
+            "the ACT frame: {replies:?}"
         );
     }
 
@@ -845,6 +1149,7 @@ mod tests {
         let mut rest = announce[cut..].to_vec();
         assert!(hub.divert(&mut rest, now()), "the rest completes it");
         assert!(rest.is_empty());
+        hub.choose_download_dir(std::env::temp_dir(), now());
         let status = hub.status().expect("armed");
         assert_eq!(status.direction, Direction::Download);
     }
@@ -859,6 +1164,7 @@ mod tests {
         let mut rest = word[5..].to_vec();
         assert!(hub.divert(&mut rest, now()));
         assert!(rest.is_empty());
+        hub.choose_download_dir(std::env::temp_dir(), now());
         let status = hub.status().expect("armed");
         assert_eq!(status.direction, Direction::Download);
     }

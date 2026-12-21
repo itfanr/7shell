@@ -2415,6 +2415,7 @@ mod tests {
             name: Some("  build  ".to_string()),
             title: "zsh".to_string(),
             osc_title: Some("✳ 修复 workspace switcher".to_string()),
+            host: None,
             cwd: Some("/Users/x/repo/7shell".to_string()),
             live: true,
             panes: 1,

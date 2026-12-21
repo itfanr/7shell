@@ -186,6 +186,10 @@ pub(crate) fn label_of(
     };
     match view.label() {
         TabLabel::Named(name) => name.to_string(),
+        // Through `short_title` because a host spelling can be long — a saved
+        // profile's name is whatever the user typed — and because an address
+        // passes through it whole ([`short_title`] keeps `user@host:port`).
+        TabLabel::Host(host) => shortened(host),
         // Through `short_title` because a title is so often a path: the shell
         // integration writes `user@host:~/dir`, and a tab spelling that out in
         // full where the one beside it says "…/dir" would be the same
@@ -214,9 +218,11 @@ fn tooltip_of(
 ) -> Option<SharedString> {
     use crate::ui::machine_mirror::TabLabel;
 
-    // The other rungs are never shortened: a given name and a process name are
-    // printed whole.
+    // A host is printed whole unless `short_title` had to clamp it, in which
+    // case the row says so on hover; a given name and a process name are
+    // never shortened at all.
     let raw = match view.label() {
+        TabLabel::Host(host) => host,
         TabLabel::Osc(title) => title,
         TabLabel::Cwd(cwd) => cwd,
         _ => return None,
@@ -2129,6 +2135,7 @@ mod tests {
             name: None,
             title: crate::terminal::view::DEFAULT_TITLE.to_string(),
             osc_title: None,
+            host: None,
             cwd: None,
             live: true,
             panes: 1,
@@ -2150,6 +2157,30 @@ mod tests {
         tab.cwd = Some("/Users/x/repo/7shell".into());
 
         assert_eq!(label_of(&tab, 0, Some(home())), "build");
+    }
+
+    /// The host a pane was dialled to steadies its tab: the shell on the far
+    /// side rewrites its own title at every prompt, and a tab that followed
+    /// that renames itself under the user's eyes. Renaming the tab by hand is
+    /// still the one thing that moves it.
+    #[test]
+    fn a_tab_on_a_dialled_host_keeps_the_host_over_the_title_chatter() {
+        let mut tab = strip_tab();
+        tab.host = Some("deploy@10.0.0.5:2222".into());
+        tab.osc_title = Some("vim — main.rs".into());
+        tab.cwd = Some("/home/deploy/app".into());
+
+        assert_eq!(label_of(&tab, 0, Some(home())), "deploy@10.0.0.5:2222");
+
+        // The title the shell settles on later changes nothing.
+        tab.osc_title = Some("deploy@10.0.0.5:~/app".into());
+        assert_eq!(label_of(&tab, 0, Some(home())), "deploy@10.0.0.5:2222");
+
+        // An address is shown whole, so the row has nothing more to say.
+        assert_eq!(tooltip_of(&tab, 0, Some(home())), None);
+
+        tab.name = Some("prod".into());
+        assert_eq!(label_of(&tab, 0, Some(home())), "prod");
     }
 
     #[test]
@@ -2275,6 +2306,7 @@ mod tests {
                 name: None,
                 title: "zsh".into(),
                 osc_title: None,
+                host: None,
                 cwd: Some("/work/repo".into()),
                 live: true,
                 panes: 1,
