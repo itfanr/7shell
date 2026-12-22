@@ -254,6 +254,8 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SettingsDimInactivePanesDesc => {
             "Fade unfocused panes so the active one stands out."
         }
+        L10nKey::SettingsActivePaneBorder => "Highlight active pane border",
+        L10nKey::SettingsActivePaneBorderDesc => "Outline the focused pane while the tab is split.",
         L10nKey::SettingsAutoHideTitlebarButtons => "Show title bar buttons on hover",
         L10nKey::SettingsAutoHideTitlebarButtonsDesc => {
             "Keep the new tab and panel buttons out of sight until the pointer is over the title bar."
@@ -674,6 +676,9 @@ pub fn translate_en(key: L10nKey) -> &'static str {
         L10nKey::SettingsSearchDetectUrlsKeywords => "links hyperlink clickable open",
         L10nKey::SettingsSearchDimInactivePanesKeywords => {
             "fade unfocused inactive split pane focus opacity highlight active dimming"
+        }
+        L10nKey::SettingsSearchActivePaneBorderKeywords => {
+            "border outline frame active focused split pane highlight marker"
         }
         L10nKey::SettingsSearchAutoHideTitlebarButtonsKeywords => {
             "auto hide autohide title bar titlebar buttons chrome hover pointer minimal clean new tab toggle"

@@ -237,6 +237,8 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         L10nKey::FollowTheme => "跟随主题",
         L10nKey::SettingsDimInactivePanes => "调暗非活动窗格",
         L10nKey::SettingsDimInactivePanesDesc => "在分屏中淡化未聚焦的窗格，让活动窗格更突出。",
+        L10nKey::SettingsActivePaneBorder => "高亮活动窗格边框",
+        L10nKey::SettingsActivePaneBorderDesc => "分屏时用彩色边框标出当前聚焦的窗格。",
         L10nKey::SettingsAutoHideTitlebarButtons => "悬停时显示标题栏按钮",
         L10nKey::SettingsAutoHideTitlebarButtonsDesc => {
             "新标签页、面板开关等按钮平时隐藏，鼠标移到标题栏上才出现。"
@@ -597,6 +599,9 @@ pub fn translate_zh(key: L10nKey) -> Option<&'static str> {
         }
         L10nKey::SettingsSearchDimInactivePanesKeywords => {
             "调暗 非活动窗格 淡化 未聚焦 分屏 高亮 active dimming pane focus"
+        }
+        L10nKey::SettingsSearchActivePaneBorderKeywords => {
+            "边框 高亮 活动窗格 分屏 聚焦 border active pane outline frame highlight"
         }
         L10nKey::SettingsSearchAutoHideTitlebarButtonsKeywords => {
             "自动隐藏 标题栏 按钮 悬停 鼠标 简洁 新标签页 auto hide title bar buttons hover"

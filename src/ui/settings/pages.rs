@@ -557,6 +557,7 @@ impl Tty7App {
         let config = cx.global::<Config>();
         let overridden = window_overrides_active(config, cfg!(target_os = "windows"));
         let dim_inactive_panes = config.dim_inactive_panes;
+        let active_pane_border = config.active_pane_border;
         let auto_hide_titlebar_buttons = config.auto_hide_titlebar_buttons;
         let opacity = Tty7App::effective_window_opacity(cx);
 
@@ -640,6 +641,12 @@ impl Tty7App {
             cx,
             |this, on, _, cx| this.set_dim_inactive_panes(on, cx),
         );
+        let active_border = self.settings_switch(
+            "active-pane-border",
+            active_pane_border,
+            cx,
+            |this, on, _, cx| this.set_active_pane_border(on, cx),
+        );
         let auto_hide_chrome = self.settings_switch(
             "auto-hide-titlebar-buttons",
             auto_hide_titlebar_buttons,
@@ -694,6 +701,15 @@ impl Tty7App {
                 t(L10nKey::SettingsDimInactivePanes),
                 t(L10nKey::SettingsDimInactivePanesDesc),
                 dim,
+                cx,
+            )
+            .into_any_element(),
+        );
+        rows.push(
+            self.settings_row(
+                t(L10nKey::SettingsActivePaneBorder),
+                t(L10nKey::SettingsActivePaneBorderDesc),
+                active_border,
                 cx,
             )
             .into_any_element(),

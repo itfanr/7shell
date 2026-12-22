@@ -178,6 +178,15 @@ pub struct Config {
     pub window_backdrop: WindowBackdrop,
     #[serde(default = "default_true")]
     pub dim_inactive_panes: bool,
+    /// Outline the focused pane of a split in the accent colour, so the
+    /// active pane names itself by its frame even with the dimming off.
+    /// On by default — a split without any marker answers "which one am
+    /// I typing into" with nothing — and it draws only where a marker
+    /// means something: a tab holding one pane gets no frame. The
+    /// struct-level `serde(default)` reads a file written before the key
+    /// existed as on.
+    #[serde(default = "default_true")]
+    pub active_pane_border: bool,
     /// Paint the title bar's buttons — new tab and the panel toggles —
     /// only while the pointer is over the bar they sit in. Off by default: a
     /// button that is not on screen is a button nobody finds, and the switch
@@ -757,6 +766,7 @@ impl Default for Config {
             window_blur: None,
             window_backdrop: WindowBackdrop::default(),
             dim_inactive_panes: true,
+            active_pane_border: true,
             auto_hide_titlebar_buttons: false,
             show_host_rail: true,
             keybindings: HashMap::new(),
@@ -1861,6 +1871,22 @@ mod tests {
         let json = serde_json::to_string(&off).unwrap();
         let back: Config = serde_json::from_str(&json).unwrap();
         assert!(!back.dim_inactive_panes);
+    }
+
+    #[test]
+    fn active_pane_border_defaults_on_and_round_trips() {
+        assert!(Config::default().active_pane_border);
+
+        // A file written before the key existed: the frame draws, the way a
+        // split has wanted marking all along.
+        let old: Config = serde_json::from_str(r#"{"font_size": 15.0}"#).unwrap();
+        assert!(old.active_pane_border);
+
+        let off: Config = serde_json::from_str(r#"{"active_pane_border": false}"#).unwrap();
+        assert!(!off.active_pane_border);
+        let json = serde_json::to_string(&off).unwrap();
+        let back: Config = serde_json::from_str(&json).unwrap();
+        assert!(!back.active_pane_border);
     }
 
     #[test]

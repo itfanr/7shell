@@ -3181,6 +3181,10 @@ impl Tty7App {
         self.update_config(cx, |cfg| cfg.dim_inactive_panes = on);
     }
 
+    pub(crate) fn set_active_pane_border(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.update_config(cx, |cfg| cfg.active_pane_border = on);
+    }
+
     pub(crate) fn set_auto_hide_titlebar_buttons(&mut self, on: bool, cx: &mut Context<Self>) {
         self.update_config(cx, |cfg| cfg.auto_hide_titlebar_buttons = on);
     }
@@ -5676,6 +5680,9 @@ impl Tty7App {
             L10nKey::SettingsDimInactivePanes => {
                 self.set_dim_inactive_panes(defaults.dim_inactive_panes, cx)
             }
+            L10nKey::SettingsActivePaneBorder => {
+                self.set_active_pane_border(defaults.active_pane_border, cx)
+            }
             L10nKey::SettingsAutoHideTitlebarButtons => {
                 self.set_auto_hide_titlebar_buttons(defaults.auto_hide_titlebar_buttons, cx)
             }
@@ -7622,6 +7629,7 @@ impl Render for Tty7App {
                         let several = active_tab.pane.leaves().len() > 1;
                         let chrome = crate::ui::pane::PaneChrome {
                             dim_inactive: several && cx.global::<Config>().dim_inactive_panes,
+                            active_border: several && cx.global::<Config>().active_pane_border,
                             rearrangeable: several,
                             hovered: self.pane_hover.clone(),
                             lifted: crate::ui::pane_drag::lifted(&self.pane_drag),

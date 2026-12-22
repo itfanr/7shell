@@ -261,6 +261,10 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         L10nKey::FollowTheme => "テーマに従う",
         L10nKey::SettingsDimInactivePanes => "非アクティブなペインを暗くする",
         L10nKey::SettingsDimInactivePanesDesc => "フォーカス外のペインを暗くします",
+        L10nKey::SettingsActivePaneBorder => "アクティブペインの枠を強調表示",
+        L10nKey::SettingsActivePaneBorderDesc => {
+            "分割表示中、フォーカスのあるペインを枠線で示します。"
+        }
         L10nKey::SettingsAutoHideTitlebarButtons => "タイトルバーのボタンをホバー時に表示",
         L10nKey::SettingsAutoHideTitlebarButtonsDesc => {
             "新規タブやパネルのボタンを、ポインタがタイトルバーに乗ったときだけ表示します"
@@ -681,6 +685,9 @@ pub fn translate_ja(key: L10nKey) -> Option<&'static str> {
         }
         L10nKey::SettingsSearchDimInactivePanesKeywords => {
             "非アクティブ ペイン 暗く フォーカス 分割 fade unfocused inactive split pane focus opacity highlight active dimming"
+        }
+        L10nKey::SettingsSearchActivePaneBorderKeywords => {
+            "枠 罫線 アクティブ ペイン フォーカス 分割 border active pane outline frame highlight"
         }
         L10nKey::SettingsSearchAutoHideTitlebarButtonsKeywords => {
             "自動 隠す タイトルバー ボタン ホバー ポインタ すっきり 新規タブ auto hide title bar buttons hover"

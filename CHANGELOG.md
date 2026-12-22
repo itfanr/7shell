@@ -19,6 +19,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The focused pane carries a frame** — In a split, the pane you are typing
+  into now draws a thin accent border, so the active one names itself at a
+  glance — including with the pane dimming off, where a bare split gave no
+  marker at all. The switch sits beside **Dim inactive panes** in
+  Settings → Appearance (`active_pane_border`; on by default), and a tab
+  holding a single pane draws no frame, there being nothing to pick between.
+
 - **Downloads ask where to land** — A `sz` or `tsz` download used to write
   straight into the Downloads folder without a word. The pane now raises a
   folder picker the moment the transfer announces itself; nothing of the

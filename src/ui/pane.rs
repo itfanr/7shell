@@ -117,6 +117,10 @@ impl Dir {
 pub(crate) struct PaneChrome {
     /// Fade every pane but the focused one.
     pub dim_inactive: bool,
+    /// Frame the focused pane in the accent colour. Meaningful only in a
+    /// split — a tab holding one pane is its own active pane — and the
+    /// caller passes that gate already applied.
+    pub active_border: bool,
     /// Whether a pane can be picked up and put somewhere else. False for a tab
     /// holding one pane: there is nowhere to move it to.
     pub rearrangeable: bool,
@@ -1049,6 +1053,21 @@ impl Pane<PaneSlot> {
                             t.update(cx, |v, _cx| v.set_dim(dim));
                             d.child(t.clone())
                         }
+                    })
+                    // The active pane's frame: an overlay, so it adds no
+                    // layout — a border on the container itself would inset
+                    // the terminal a pixel or two and reflow the grid every
+                    // time focus moved. No listeners ride it, so clicks pass
+                    // through to the terminal underneath, the way the drag
+                    // landing's outline does.
+                    .when(chrome.active_border && focused, |d| {
+                        d.child(
+                            div()
+                                .absolute()
+                                .inset_0()
+                                .border_1()
+                                .border_color(cx.theme().drag_border),
+                        )
                     })
                     .when(grip, |d| {
                         d.child(crate::ui::pane_drag::reveal_band(id, &chrome.hovered))

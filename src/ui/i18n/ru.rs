@@ -262,6 +262,10 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         L10nKey::FollowTheme => "Как в теме",
         L10nKey::SettingsDimInactivePanes => "Затемнять неактивные панели",
         L10nKey::SettingsDimInactivePanesDesc => "Приглушать неактивные панели, выделяя текущую.",
+        L10nKey::SettingsActivePaneBorder => "Подсвечивать рамку активной панели",
+        L10nKey::SettingsActivePaneBorderDesc => {
+            "Обводить сфокусированную панель при разделении окна."
+        }
         L10nKey::SettingsAutoHideTitlebarButtons => "Кнопки заголовка при наведении",
         L10nKey::SettingsAutoHideTitlebarButtonsDesc => {
             "Показывать кнопки новой вкладки и панели лишь при наведении на заголовок."
@@ -716,6 +720,9 @@ pub fn translate_ru(key: L10nKey) -> Option<&'static str> {
         }
         L10nKey::SettingsSearchDimInactivePanesKeywords => {
             "приглушение неактивные панели фокус прозрачность выделение fade unfocused inactive split pane focus opacity highlight active dimming"
+        }
+        L10nKey::SettingsSearchActivePaneBorderKeywords => {
+            "рамка граница активная панель фокус разделение border active pane outline frame highlight"
         }
         L10nKey::SettingsSearchAutoHideTitlebarButtonsKeywords => {
             "скрывать автоматически заголовок кнопки наведение указатель новая вкладка auto hide autohide title bar titlebar buttons chrome hover pointer minimal clean new tab toggle"
