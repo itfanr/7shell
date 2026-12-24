@@ -506,6 +506,7 @@ impl TransferHub {
 
     /// Whether a download sits waiting for its folder — the view's cue
     /// that a picker answer still belongs to this pane.
+    #[cfg(test)]
     pub(crate) fn awaiting_dir(&self) -> bool {
         let Ok(inner) = self.inner.lock() else {
             return false;

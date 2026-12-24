@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Ctrl+= / Ctrl+- / Ctrl+wheel zoom only the tab on screen.** The zoom
+  used to resize every tab in the window and wrote itself into the config,
+  so other windows, tabs opened afterwards, and the next launch all
+  inherited it. Now the keys and the wheel move the panes of the tab you
+  are looking at and nothing else, and nothing is persisted — a new tab
+  still opens at the configured size. Ctrl+0 returns the current tab to
+  that size; splitting a zoomed tab hands the new pane the size it was
+  split from; and Settings → Appearance → Font size keeps its old global
+  meaning.
+
 - **A tab on a dialled host keeps its host's name.** A remote tab used to
   follow whatever the shell on the far side wrote into its title, so it
   renamed itself at every prompt — with the directory the prompt chain last

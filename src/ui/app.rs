@@ -2025,6 +2025,56 @@ impl Tty7App {
         self.set_font_size(Config::default().font_size, cx);
     }
 
+    /// Font zoom is a tab's view state, like the pane zoom above it: the
+    /// keyboard and the wheel resize the panes of the tab on screen and
+    /// nothing else — no other tab, no other window, nothing written to
+    /// the config — while the Settings row keeps its global meaning. The
+    /// size a tab zooms from is whatever its panes carry now; a tab the
+    /// layout never zoomed sits at the window's baseline.
+    pub(crate) fn zoom_font_size(&mut self, delta: f32, cx: &mut Context<Self>) {
+        let Some(tab) = self.tabs.get(self.active) else {
+            return;
+        };
+        let leaves = tab.pane.terminals();
+        let Some(first) = leaves.first() else {
+            return;
+        };
+        let current = first.read(cx).font_size.as_f32();
+        let size = (current + delta).clamp(FONT_SIZE_MIN, FONT_SIZE_MAX);
+        if size == current {
+            return;
+        }
+        let px_size = px(size);
+        let tab = &mut self.tabs[self.active];
+        for leaf in tab.pane.terminals() {
+            leaf.update(cx, |v, cx| {
+                v.font_size = px_size;
+                cx.notify();
+            });
+        }
+        cx.notify();
+    }
+
+    /// Return the tab on screen to the window's baseline — the size new
+    /// panes and tabs spawn with — leaving every other tab where it is.
+    pub(crate) fn reset_tab_font_size(&mut self, cx: &mut Context<Self>) {
+        let baseline = px(cx.global::<Config>().font_size);
+        let Some(tab) = self.tabs.get_mut(self.active) else {
+            return;
+        };
+        let leaves = tab.pane.terminals();
+        if leaves.is_empty() {
+            return;
+        }
+        for leaf in leaves {
+            leaf.update(cx, |v, cx| {
+                v.font_size = baseline;
+                cx.notify();
+            });
+        }
+        cx.notify();
+    }
+
     fn set_ui_font_size(&mut self, size: f32, cx: &mut Context<Self>) {
         use crate::core::config::{UI_FONT_SIZE_MAX, UI_FONT_SIZE_MIN};
         let size = size.clamp(UI_FONT_SIZE_MIN, UI_FONT_SIZE_MAX);
@@ -3828,6 +3878,9 @@ impl Tty7App {
             .tabs
             .get(self.active)
             .and_then(|t| t.pane.focused_or_first(window, cx))?;
+        // A split inherits the size of the pane it splits, so a zoomed tab
+        // keeps its zoom through new panes.
+        let font_size = target.read(cx).font_size.as_f32();
         if !self.guard_local_spawn(window, cx) {
             return None;
         }
@@ -3858,29 +3911,27 @@ impl Tty7App {
             inherited_start_dir(opened, target.cwd(), target.remote_context().is_some())
         };
         let new = match spawn {
-            SpawnAs::Ssh(spec) => {
-                match new_terminal_native(self.font_size, cwd, spec, window, cx) {
-                    Ok(view) => PaneSlot::Ready(view),
-                    Err(e) => {
-                        log::error!("native SSH split spawn failed: {e}");
-                        window.push_notification(
-                            crate::ui::host_ops::failure(
-                                t_fmt(
-                                    L10nKey::AppSshConnectionFailed,
-                                    &[("error", &e.to_string())],
-                                ),
-                                &e,
+            SpawnAs::Ssh(spec) => match new_terminal_native(font_size, cwd, spec, window, cx) {
+                Ok(view) => PaneSlot::Ready(view),
+                Err(e) => {
+                    log::error!("native SSH split spawn failed: {e}");
+                    window.push_notification(
+                        crate::ui::host_ops::failure(
+                            t_fmt(
+                                L10nKey::AppSshConnectionFailed,
+                                &[("error", &e.to_string())],
                             ),
-                            cx,
-                        );
-                        return None;
-                    }
+                            &e,
+                        ),
+                        cx,
+                    );
+                    return None;
                 }
-            }
+            },
             SpawnAs::Shell(shell) => {
                 match new_terminal(
                     Some(self.workspace),
-                    self.font_size,
+                    font_size,
                     cwd,
                     None,
                     shell,
@@ -5517,7 +5568,7 @@ impl Tty7App {
             ToggleRightPanel => self.toggle_right_panel(cx),
             ToggleHostRail => self.toggle_host_rail(cx),
             ShowRightPanel(tab) => self.set_right_panel_tab(tab, cx),
-            ResetFontSize => self.reset_font_size(cx),
+            ResetFontSize => self.reset_tab_font_size(cx),
             FindInTerminal => {
                 if let Some(leaf) = self.focused_leaf(window, cx) {
                     leaf.update(cx, |view, cx| view.open_search(window, cx));
@@ -8059,12 +8110,14 @@ impl Render for Tty7App {
                 cx.listener(|this, _: &ActivateTab9, window, cx| this.activate(8, window, cx)),
             )
             .on_action(cx.listener(|this, _: &IncreaseFontSize, _window, cx| {
-                this.change_font_size(FONT_SIZE_STEP, cx)
+                this.zoom_font_size(FONT_SIZE_STEP, cx)
             }))
             .on_action(cx.listener(|this, _: &DecreaseFontSize, _window, cx| {
-                this.change_font_size(-FONT_SIZE_STEP, cx)
+                this.zoom_font_size(-FONT_SIZE_STEP, cx)
             }))
-            .on_action(cx.listener(|this, _: &ResetFontSize, _window, cx| this.reset_font_size(cx)))
+            .on_action(
+                cx.listener(|this, _: &ResetFontSize, _window, cx| this.reset_tab_font_size(cx)),
+            )
             .on_action(
                 cx.listener(|this, _: &TogglePalette, window, cx| this.toggle_search(window, cx)),
             )
@@ -11079,7 +11132,79 @@ mod displayed_gpui_tests {
 mod zoom_gpui_tests {
     use gpui::TestAppContext;
 
+    use crate::core::config::Config;
     use crate::ui::app::test_window::harness_with_tabs;
+
+    /// The keyboard and the wheel zoom only the tab on screen: its panes move,
+    /// every other tab and the window's baseline stay where they were, and
+    /// nothing reaches the config — a new tab still opens at the configured
+    /// size and the next launch does not inherit the zoom.
+    #[gpui::test]
+    fn font_zoom_stays_inside_the_tab_it_lands_in(cx: &mut TestAppContext) {
+        let (app, mut vcx, _streams) = harness_with_tabs(cx, 2);
+
+        app.update_in(&mut vcx, |app, window, cx| {
+            let leaf = |app: &mut super::Tty7App, tab: usize| {
+                app.tabs[tab]
+                    .pane
+                    .first_leaf()
+                    .and_then(|slot| slot.terminal().cloned())
+                    .expect("tab has a pane")
+            };
+            let baseline = cx.global::<Config>().font_size;
+
+            app.zoom_font_size(super::FONT_SIZE_STEP, cx);
+            assert_eq!(
+                leaf(app, 0).read(cx).font_size.as_f32(),
+                baseline + super::FONT_SIZE_STEP,
+                "the tab on screen grew by one step"
+            );
+            assert_eq!(
+                leaf(app, 1).read(cx).font_size.as_f32(),
+                baseline,
+                "the tab off screen kept its size"
+            );
+            assert_eq!(app.font_size, baseline, "the window baseline is untouched");
+            assert_eq!(
+                cx.global::<Config>().font_size,
+                baseline,
+                "the config is untouched — nothing persisted"
+            );
+
+            // Switching away and back keeps the zoom; the other tab zooms
+            // from its own size and the two stay independent.
+            app.activate(1, window, cx);
+            app.zoom_font_size(super::FONT_SIZE_STEP, cx);
+            assert_eq!(
+                leaf(app, 1).read(cx).font_size.as_f32(),
+                baseline + super::FONT_SIZE_STEP,
+                "the second tab zooms from its own size"
+            );
+            assert_eq!(
+                leaf(app, 0).read(cx).font_size.as_f32(),
+                baseline + super::FONT_SIZE_STEP,
+                "tab 0 kept its zoom while tab 1 zoomed too"
+            );
+
+            app.activate(0, window, cx);
+            app.reset_tab_font_size(cx);
+            assert_eq!(
+                leaf(app, 0).read(cx).font_size.as_f32(),
+                baseline,
+                "reset returns the tab to the configured size"
+            );
+            assert_eq!(
+                leaf(app, 1).read(cx).font_size.as_f32(),
+                baseline + super::FONT_SIZE_STEP,
+                "reset leaves the other tab where it is"
+            );
+            assert_eq!(
+                cx.global::<Config>().font_size,
+                baseline,
+                "reset wrote nothing to the config"
+            );
+        });
+    }
 
     #[gpui::test]
     fn a_tabs_zoom_survives_a_round_trip_to_another_tab(cx: &mut TestAppContext) {

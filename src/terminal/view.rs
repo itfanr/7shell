@@ -5801,8 +5801,8 @@ impl TerminalView {
     /// running in it either: zooming is chrome, and showing a pane to someone
     /// standing behind you has to work the same whether or not what is running
     /// asked for the wheel. Steps go out as the same actions the keyboard and
-    /// the View menu send, so the min/max clamp and the saved setting live in
-    /// one place — [`Tty7App::change_font_size`](crate::ui::app::Tty7App).
+    /// the View menu send, so the min/max clamp and the per-tab scope live in
+    /// one place — [`Tty7App::zoom_font_size`](crate::ui::app::Tty7App).
     fn zoom_scroll(
         &mut self,
         ev: &ScrollWheelEvent,

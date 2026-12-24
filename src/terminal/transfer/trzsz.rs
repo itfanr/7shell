@@ -1328,6 +1328,8 @@ impl Engine for Session {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use super::*;
 
     fn now() -> Instant {
@@ -1687,8 +1689,7 @@ mod tests {
     #[test]
     fn a_windows_server_gets_bang_framed_answers() {
         let dir = scratch_dir("win-remote");
-        let announce =
-            format!("\x1b7::TRZSZ:TRANSFER:S:1.1.8:9757741875410:56480\r\r\n").into_bytes();
+        let announce = b"\x1b7::TRZSZ:TRANSFER:S:1.1.8:9757741875410:56480\r\r\n".to_vec();
         let mut session = Session::new(11, dir.clone());
         let t = now();
         let out = replies(&mut session, &announce, t);
@@ -1793,7 +1794,7 @@ mod tests {
     fn drive_real_download(
         mut child: std::process::Child,
         pty_newlines: bool,
-        save_dir: &PathBuf,
+        save_dir: &Path,
     ) -> (
         Option<(TransferStatus, String)>,
         TransferStatus,
@@ -1833,7 +1834,7 @@ mod tests {
             }
         });
 
-        let mut session = Session::new(1, save_dir.clone());
+        let mut session = Session::new(1, save_dir.to_path_buf());
         // The pane's hunt hands the session bytes starting at the sync
         // word; `tsz` writes terminal setup escapes before it. Same strip.
         let mut armed = false;
