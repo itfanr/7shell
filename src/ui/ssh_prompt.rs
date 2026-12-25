@@ -25,6 +25,14 @@ const SHEET_W: f32 = 440.;
 /// carries no Dismiss of its own, so nothing about it asks for a click.
 const BANNER_LINGER: std::time::Duration = std::time::Duration::from_secs(10);
 
+/// How long a banner-only batch waits before it shows at all. A handshake
+/// that carries a banner usually lands well inside this window, and the
+/// settle path takes the held-back batch with it — a notice that came up
+/// and left in the same breath read as a glitch, which is what the grace
+/// is here to stop. A handshake still running when the grace runs out
+/// gets its card with the full linger ahead of it.
+const BANNER_GRACE: std::time::Duration = std::time::Duration::from_millis(500);
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct KiRow {
     pub text: String,
@@ -290,6 +298,13 @@ pub(crate) struct SshPromptState {
     request_id: u64,
     model: Option<PromptModel>,
     banners: Vec<String>,
+    /// Banners collected for a tab with nothing to answer yet, held back
+    /// behind [`BANNER_GRACE`]: if the handshake lands inside the window
+    /// the batch never shows, and the flash of a card raised and taken
+    /// home in the same breath never happens. The grace commits the batch
+    /// to `banners` — the stack the overlay draws — when it runs out, and
+    /// a sheet raised meanwhile adopts the batch at once.
+    staged: Vec<String>,
     /// Bumped every time the banner batch changes hands: a new collection
     /// replaces the old one, and `clear` retires the batch outright. An
     /// outstanding auto-dismiss timer carries the generation it was raised
@@ -315,6 +330,7 @@ impl SshPromptState {
             request_id: 0,
             model: None,
             banners: Vec::new(),
+            staged: Vec::new(),
             banners_gen: 0,
             banners_pane: None,
             inputs: Vec::new(),
@@ -333,10 +349,11 @@ impl SshPromptState {
         // The banners went up with the handshake that carried them. Once the
         // sheet's flow ends they are stale — a server banner that stays up
         // after a successful login dims a terminal that has nothing left to
-        // ask — so they go with the sheet. The bump also retires this flow's
-        // auto-dismiss timer, keeping it from wiping banners a later connect
-        // is collecting.
+        // ask — so they go with the sheet. Whatever the grace was still
+        // holding back goes too, and the bump retires this flow's timers,
+        // keeping them from wiping banners a later connect is collecting.
         self.banners.clear();
+        self.staged.clear();
         self.banners_gen += 1;
         self.banners_pane = None;
         self.inputs.clear();
@@ -389,14 +406,28 @@ impl Tty7App {
             )
         };
 
-        if !banners.is_empty() {
-            // Another batch lands on the stack. The pending timer was raised
+        // Where this call's banners land depends on what is on screen. A
+        // sheet being raised or already up owns them — they sit above it
+        // and go when it goes. With nothing to answer, the batch waits
+        // behind [`BANNER_GRACE`] instead of showing at once: a fast
+        // handshake then never shows its notice at all, rather than
+        // flashing a card up and taking it home in the same breath.
+        let raising_sheet = next.is_some();
+        if !banners.is_empty() || raising_sheet && !self.ssh_prompt.staged.is_empty() {
+            // Another batch changes hands. The pending timer was raised
             // for the batch before it, so the bump retires that timer; the
             // stack below gets a fresh one covering all of it.
             self.ssh_prompt.banners_gen += 1;
             self.ssh_prompt.banners_pane = Some(pane_id);
         }
-        self.ssh_prompt.banners.extend(banners);
+        if raising_sheet || self.ssh_prompt.model.is_some() {
+            self.ssh_prompt
+                .banners
+                .extend(std::mem::take(&mut self.ssh_prompt.staged));
+            self.ssh_prompt.banners.extend(banners);
+        } else {
+            self.ssh_prompt.staged.extend(banners);
+        }
         if phase.is_some() {
             self.ssh_prompt.phase = phase;
         }
@@ -430,12 +461,40 @@ impl Tty7App {
             self.ssh_prompt._subs = subs;
             self.focus_ssh_sheet(window, cx);
         }
-        // Banners with nothing to answer float on their own timer; banners
-        // above a sheet belong to that sheet and go when it goes.
-        if self.ssh_prompt.model.is_none() && !self.ssh_prompt.banners.is_empty() {
-            self.start_banner_auto_dismiss(cx);
+        // Banners with nothing to answer wait out the grace, then float on
+        // their own linger; banners above a sheet belong to that sheet and
+        // go when it goes.
+        if self.ssh_prompt.model.is_none() && !self.ssh_prompt.staged.is_empty() {
+            self.start_banner_grace(cx);
         }
         cx.notify();
+    }
+
+    /// The hold-back half of [`BANNER_GRACE`]: the batch collected with
+    /// nothing to answer stays off screen until the grace runs out, and
+    /// only then commits to the stack the overlay draws and starts its
+    /// linger. The guards keep a stale timer from acting: a settle path
+    /// cleared the hold-back and bumped the generation, a sheet adopted
+    /// the batch, or a newer collection replaced it.
+    fn start_banner_grace(&mut self, cx: &mut Context<Self>) {
+        let batch = self.ssh_prompt.banners_gen;
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(BANNER_GRACE).await;
+            this.update(cx, |this, cx| {
+                if this.ssh_prompt.model.is_none()
+                    && this.ssh_prompt.banners_gen == batch
+                    && !this.ssh_prompt.staged.is_empty()
+                {
+                    this.ssh_prompt
+                        .banners
+                        .extend(std::mem::take(&mut this.ssh_prompt.staged));
+                    this.start_banner_auto_dismiss(cx);
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// Banner-only overlays must not hold the window: a server that sends a
@@ -466,14 +525,19 @@ impl Tty7App {
     /// handshake has an outcome — in, or turned down — the notice has said
     /// everything it will, and holding the card for the rest of the linger
     /// reads as one more dialog waiting out a click, which is exactly what
-    /// the person at the keyboard kept dismissing by hand. A sheet keeps its
-    /// banners: they leave when the answer goes.
+    /// the person at the keyboard kept dismissing by hand. What the grace
+    /// is still holding back goes the same way, so a handshake that lands
+    /// inside the grace window never flashes its card at all. A sheet keeps
+    /// its banners: they leave when the answer goes.
     pub(crate) fn on_ssh_phase_changed(
         &mut self,
         view: Entity<TerminalView>,
         cx: &mut Context<Self>,
     ) {
-        if self.ssh_prompt.model.is_some() || self.ssh_prompt.banners.is_empty() {
+        if self.ssh_prompt.model.is_some() {
+            return;
+        }
+        if self.ssh_prompt.banners.is_empty() && self.ssh_prompt.staged.is_empty() {
             return;
         }
         if self.ssh_prompt.banners_pane != Some(view.read(cx).pane_id) {
@@ -486,6 +550,7 @@ impl Tty7App {
             return;
         }
         self.ssh_prompt.banners.clear();
+        self.ssh_prompt.staged.clear();
         self.ssh_prompt.banners_gen += 1;
         cx.notify();
     }
@@ -1636,7 +1701,8 @@ mod banner_gpui_tests {
 
     /// A server banner on a login that needs no answers — key auth simply
     /// succeeds — used to pin the whole window behind a scrimmed card and
-    /// wait out a click. The batch now takes itself down.
+    /// wait out a click. The batch waits out the grace first, then shows,
+    /// then takes itself down.
     #[gpui::test]
     fn a_banner_with_nothing_to_answer_takes_itself_down(cx: &mut TestAppContext) {
         let (app, mut vcx, _view) = pane_with_banner(
@@ -1647,8 +1713,15 @@ mod banner_gpui_tests {
             }],
         );
         app.update(&mut vcx, |app, _| {
-            assert_eq!(app.ssh_prompt.banners, ["authorized access only"]);
+            assert!(app.ssh_prompt.banners.is_empty(), "held behind the grace");
+            assert_eq!(app.ssh_prompt.staged, ["authorized access only"]);
             assert!(app.ssh_prompt.model.is_none(), "no sheet for a banner");
+        });
+        vcx.executor().advance_clock(BANNER_GRACE);
+        vcx.background_executor.run_until_parked();
+        app.update(&mut vcx, |app, _| {
+            assert_eq!(app.ssh_prompt.banners, ["authorized access only"]);
+            assert!(app.ssh_prompt.staged.is_empty(), "the grace committed it");
         });
         vcx.executor().advance_clock(Duration::from_secs(11));
         vcx.background_executor.run_until_parked();
@@ -1678,6 +1751,10 @@ mod banner_gpui_tests {
         );
         app.update(&mut vcx, |app, _| {
             assert_eq!(app.ssh_prompt.banners, ["legal notice"]);
+            assert!(
+                app.ssh_prompt.staged.is_empty(),
+                "a raised sheet adopts the batch at once"
+            );
             assert!(app.ssh_prompt.model.is_some());
         });
         app.update_in(&mut vcx, |app, window, cx| {
@@ -1727,7 +1804,14 @@ mod banner_gpui_tests {
                 text: "first notice".into(),
             }],
         );
-        // Halfway through the first batch's linger, a second banner lands.
+        // The first batch clears the grace and shows.
+        vcx.executor().advance_clock(BANNER_GRACE);
+        vcx.background_executor.run_until_parked();
+        app.update(&mut vcx, |app, _| {
+            assert_eq!(app.ssh_prompt.banners, ["first notice"]);
+        });
+        // Halfway through the first batch's linger, a second banner lands
+        // and waits behind its own grace.
         vcx.executor().advance_clock(Duration::from_secs(5));
         vcx.background_executor.run_until_parked();
         app.update_in(&mut vcx, |app, window, cx| {
@@ -1740,13 +1824,21 @@ mod banner_gpui_tests {
                 );
             });
             app.on_auth_prompt_ready(view.clone(), window, cx);
+            assert_eq!(app.ssh_prompt.banners, ["first notice"]);
+            assert_eq!(app.ssh_prompt.staged, ["second notice"]);
+        });
+        // The second batch clears the grace and joins the stack.
+        vcx.executor().advance_clock(BANNER_GRACE);
+        vcx.background_executor.run_until_parked();
+        app.update(&mut vcx, |app, _| {
             assert_eq!(
                 app.ssh_prompt.banners,
                 ["first notice", "second notice"],
                 "batches stack"
             );
         });
-        // The first timer comes due now; the generation guard holds it off.
+        // The first timer comes due around now; the generation guard holds
+        // it off.
         vcx.executor().advance_clock(Duration::from_secs(6));
         vcx.background_executor.run_until_parked();
         app.update(&mut vcx, |app, _| {
@@ -1773,6 +1865,9 @@ mod banner_gpui_tests {
                 text: "authorized access only".into(),
             }],
         );
+        // The handshake ran past the grace, so the card is up.
+        vcx.executor().advance_clock(BANNER_GRACE);
+        vcx.background_executor.run_until_parked();
         app.update(&mut vcx, |app, _| {
             assert_eq!(app.ssh_prompt.banners, ["authorized access only"]);
         });
@@ -1787,6 +1882,81 @@ mod banner_gpui_tests {
                 app.ssh_prompt.banners.is_empty(),
                 "a settled handshake needs no banner"
             );
+            assert!(app.ssh_prompt.staged.is_empty());
+        });
+        // The retired linger timer changes nothing.
+        vcx.executor().advance_clock(Duration::from_secs(30));
+        vcx.background_executor.run_until_parked();
+        app.update(&mut vcx, |app, _| {
+            assert!(app.ssh_prompt.banners.is_empty())
+        });
+    }
+
+    /// The flash this hold-back exists for: a handshake that carries a
+    /// banner and lands inside the grace used to raise the card and take
+    /// it home in the same breath — a blink of chrome over a login that
+    /// was never waiting on anything. The settle now takes the held-back
+    /// batch with it, and the notice never shows at all.
+    #[gpui::test]
+    fn a_handshake_that_settles_inside_the_grace_never_shows_its_banner(cx: &mut TestAppContext) {
+        let (app, mut vcx, view) = pane_with_banner(
+            cx,
+            1,
+            vec![AuthPromptKind::Banner {
+                text: "authorized access only".into(),
+            }],
+        );
+        view.update(cx, |view, _| {
+            view.terminal.set_ssh_phase_for_test(SshPhase::Connected);
+        });
+        app.update(&mut vcx, |app, cx| {
+            app.on_ssh_phase_changed(view.clone(), cx);
+            assert!(app.ssh_prompt.staged.is_empty(), "the settle took it");
+            assert!(app.ssh_prompt.banners.is_empty(), "it never showed");
+        });
+        // Outrunning both clocks changes nothing: the stale grace timer
+        // finds nothing to commit.
+        vcx.executor().advance_clock(Duration::from_secs(30));
+        vcx.background_executor.run_until_parked();
+        app.update(&mut vcx, |app, _| {
+            assert!(app.ssh_prompt.banners.is_empty())
+        });
+    }
+
+    /// A batch held behind the grace joins a sheet the moment one is
+    /// raised: banners above a sheet are the sheet's, and holding them
+    /// back would leave the notice off a card the user is already
+    /// answering.
+    #[gpui::test]
+    fn a_held_batch_joins_a_sheet_raised_after_it(cx: &mut TestAppContext) {
+        let (app, mut vcx, view) = pane_with_banner(
+            cx,
+            1,
+            vec![AuthPromptKind::Banner {
+                text: "legal notice".into(),
+            }],
+        );
+        app.update(&mut vcx, |app, _| {
+            assert_eq!(app.ssh_prompt.staged, ["legal notice"]);
+        });
+        view.update(cx, |view, _| {
+            view.terminal.queue_auth_prompt_for_test(
+                2,
+                AuthPromptKind::Password {
+                    user: "deploy".into(),
+                    host: "box".into(),
+                },
+            );
+        });
+        app.update_in(&mut vcx, |app, window, cx| {
+            app.on_auth_prompt_ready(view.clone(), window, cx);
+            assert_eq!(
+                app.ssh_prompt.banners,
+                ["legal notice"],
+                "the grace hands the batch to the sheet"
+            );
+            assert!(app.ssh_prompt.staged.is_empty());
+            assert!(app.ssh_prompt.model.is_some());
         });
     }
 
@@ -1801,6 +1971,8 @@ mod banner_gpui_tests {
                 text: "authorized access only".into(),
             }],
         );
+        vcx.executor().advance_clock(BANNER_GRACE);
+        vcx.background_executor.run_until_parked();
         view.update(cx, |view, _| {
             view.terminal
                 .set_ssh_phase_for_test(SshPhase::Authenticating);
@@ -1812,6 +1984,7 @@ mod banner_gpui_tests {
                 ["authorized access only"],
                 "authenticating is not an outcome"
             );
+            assert!(app.ssh_prompt.staged.is_empty());
         });
     }
 
@@ -1832,6 +2005,12 @@ mod banner_gpui_tests {
                 view.terminal.set_ssh_phase_for_test(SshPhase::Connected);
             });
             stranger
+        });
+        // The batch is up when the stranger's handshake lands.
+        vcx.executor().advance_clock(BANNER_GRACE);
+        vcx.background_executor.run_until_parked();
+        app.update(&mut vcx, |app, _| {
+            assert_eq!(app.ssh_prompt.banners, ["authorized access only"]);
         });
         app.update(&mut vcx, |app, cx| {
             app.on_ssh_phase_changed(stranger.clone(), cx);

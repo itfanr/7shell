@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A connect banner no longer flashes on a fast handshake.** A host that
+  sends a banner with nothing to answer had its card raised the moment the
+  banner landed and taken home the moment the login completed — on quick
+  connections the two were the same instant, and the notice blinked on
+  screen and vanished. Banner-only cards now wait out a short grace
+  (half a second) before showing; a handshake that settles inside it
+  never shows its card at all. A handshake that runs longer raises the
+  card as before, with the full linger ahead of it, and a banner above a
+  password or host-key sheet still shows the instant the sheet does.
+
 ### Changed
 
 - **Ctrl+= / Ctrl+- / Ctrl+wheel zoom only the tab on screen.** The zoom
